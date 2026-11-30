@@ -15,6 +15,8 @@ function makeCwd(version) {
   writeFileSync(join(cwd, "npm-shrinkwrap.json"), JSON.stringify({ name: "paco", version, lockfileVersion: 3, packages: {} }));
   mkdirSync(join(cwd, "dist"), { recursive: true });
   writeFileSync(join(cwd, "dist", "cli.js"), "#!/usr/bin/env node\nconsole.log('paco');\n");
+  mkdirSync(join(cwd, "docs", "model"), { recursive: true });
+  writeFileSync(join(cwd, "docs", "model", "codemode.md"), "# Codemode\n");
   return cwd;
 }
 
@@ -84,6 +86,21 @@ test("packBundle refuses to pack when dist/cli.js is missing", () => {
     assert.throws(
       () => packBundle({ cwd, version: "1.0.0", outputDir: out, exec: () => { throw new Error("should not exec"); } }),
       /dist\/cli\.js not found/,
+    );
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("packBundle refuses to pack without the codemode reference the app points the model at", () => {
+  const cwd = makeCwd("1.0.0");
+  const out = mkdtempSync(join(tmpdir(), "paco-release-out-"));
+  try {
+    rmSync(join(cwd, "docs"), { recursive: true });
+    assert.throws(
+      () => packBundle({ cwd, version: "1.0.0", outputDir: out, exec: () => { throw new Error("should not exec"); } }),
+      /docs\/model\/codemode\.md not found/,
     );
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -162,6 +179,8 @@ test("runRelease builds a Bun bundle, hashes it, renders install.sh, and publish
         assert.equal(existsSync(join(options.cwd, "package.json")), true);
         assert.equal(existsSync(join(options.cwd, "npm-shrinkwrap.json")), true);
         assert.equal(existsSync(join(options.cwd, "dist", "cli.js")), true);
+        // The codemode tool tells the model to read this file (src/extensions/codemode.ts).
+        assert.equal(existsSync(join(options.cwd, "docs", "model", "codemode.md")), true);
         // Simulate bun writing node_modules and a stray bun.lock that packBundle must strip.
         mkdirSync(join(options.cwd, "node_modules"), { recursive: true });
         writeFileSync(join(options.cwd, "bun.lock"), "lock");

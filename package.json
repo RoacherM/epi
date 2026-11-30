@@ -9,6 +9,7 @@
   },
   "files": [
     "dist",
+    "docs/model",
     "npm-shrinkwrap.json"
   ],
   "scripts": {

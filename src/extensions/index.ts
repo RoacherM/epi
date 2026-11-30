@@ -1,12 +1,12 @@
 import { join } from "node:path";
 
 import {
-  createCodemodeExtension,
   createToolSearchExtension,
   type InlineExtension,
 } from "@earendil-works/pi-coding-agent";
 
 import { builtInOffInstruction, type ResolvedAssembly } from "../assembly.js";
+import { createPacoCodemodeExtension } from "./codemode.js";
 import { PacoConfigError } from "../errors.js";
 import type { ResolvedInlineExtension } from "../manifest.js";
 import { resolveEffectiveHooks } from "../hooks-config.js";
@@ -127,7 +127,8 @@ export function buildInlineExtensions(
           // tool inactive (defaultActive: false) and Pi's MCP extension only activates them for
           // configured servers, so with no mcp.json they add no tool and no prompt text -- what
           // keeps default-on paco:mcp invisible to the model (K4; scripts/model-snapshot.mjs).
-          extensions.push({ name: "codemode", factory: createCodemodeExtension() });
+          // codemode's description points at Paco's own reference, not the SDK's docs (src/extensions/codemode.ts).
+          extensions.push({ name: "codemode", factory: createPacoCodemodeExtension() });
           extensions.push({ name: "tool-search", factory: createToolSearchExtension() });
           break;
         }

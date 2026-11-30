@@ -61,7 +61,7 @@ export function tagExists({ cwd, tag, exec = defaultExec }) {
 }
 
 /** Assembles a self-contained universal bundle (`paco-<version>-bundle.tar.gz`) in a clean staging
- * directory: copies `package.json`, `npm-shrinkwrap.json`, and `dist/`, installs production
+ * directory: copies `package.json`, `npm-shrinkwrap.json`, `dist/` and `docs/model/`, installs production
  * dependencies via Bun (migrating `npm-shrinkwrap.json` with `--frozen-lockfile --ignore-scripts`),
  * and archives the `paco/` directory with `COPYFILE_DISABLE=1` so macOS xattrs never leak in. */
 export function packBundle({
@@ -79,6 +79,10 @@ export function packBundle({
   if (!existsSync(shrinkwrapPath)) {
     throw new Error(`cannot pack bundle: ${shrinkwrapPath} not found`);
   }
+  const modelDocsDir = join(cwd, "docs", "model");
+  if (!existsSync(join(modelDocsDir, "codemode.md"))) {
+    throw new Error(`cannot pack bundle: ${join(modelDocsDir, "codemode.md")} not found`);
+  }
 
   const bundleName = `paco-${version}-bundle.tar.gz`;
   const bundlePath = join(outputDir, bundleName);
@@ -89,6 +93,8 @@ export function packBundle({
     cpSync(join(cwd, "package.json"), join(bundleRoot, "package.json"));
     cpSync(shrinkwrapPath, join(bundleRoot, "npm-shrinkwrap.json"));
     cpSync(distDir, join(bundleRoot, "dist"), { recursive: true });
+    // Model-facing references the running app points the model at (src/extensions/codemode.ts).
+    cpSync(modelDocsDir, join(bundleRoot, "docs", "model"), { recursive: true });
 
     const install = exec(
       "bun",

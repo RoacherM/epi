@@ -14,7 +14,7 @@ Paco 不再自带 MCP 实现（去掉 pi-mcp-adapter），改用 Pi 0.99 内置�
 ~/.paco/mcp.json ─────────────┐
 <项目>/.paco/mcp.json ─(仅信任)┤→ Paco 的 loadConfig ─→ createMcpExtension({ loadConfig, logPath, credentials })
                              │                          │  （Pi 代码：连接、OAuth、注册 mcp__<server>__<tool>、/mcp）
-Pi 自己的 ~/.paco/state/mcp.json ✗                          ├─ createCodemodeExtension()   （默认曝光 codemode 需要它）
+Pi 自己的 ~/.paco/state/mcp.json ✗                          ├─ createPacoCodemodeExtension()（默认曝光 codemode 需要它）
 项目 .pi/mcp.json            ✗                          └─ createToolSearchExtension() （deferred 曝光需要它）
 ```
 
@@ -67,6 +67,8 @@ Manifest 声明了第三方 MCP 扩展（例如 pi-mcp-adapter）而 `paco:mcp` 
 沿用 Pi 的默认值 `exposure: "codemode"`：MCP 工具不直接出现在模型的工具列表里，模型通过 `codemode` 工具写脚本调用它们。有 MCP 服务时，Pi 自动启用 `codemode` 工具（`autoEnableCodemode`）。服务多、工具多时这样最省 token。想让模型直接看到某个服务的工具，就在那个服务上写 `"exposure": "direct"`（也可以用 `toolExposure` 逐个工具设置）。
 
 对模型可见内容的影响：`test/snapshots/model-visible.json` 里 pi-mcp-adapter 的 `mcp` 代理工具消失；配了测试服务时出现 `codemode`。用 `scripts/model-snapshot.mjs --diff` 重新生成并逐条审查。
+
+`codemode` 由 `src/extensions/codemode.ts` 的 `createPacoCodemodeExtension` 加载：SDK 的 `createCodemodeExtension` 原样保留（`models` 辅助函数照常开着），只把描述里 `models` 一行的「Read <SDK 包>/docs/codemode.md first.」换成 Paco 自己的 `docs/model/codemode.md`（随发行包一起打包，`scripts/release.mjs`）。注册时的描述和每次 `prepareLoadout` 重建的描述都换（决策 NM5，Issue #18）。SDK 改了这句话时 `test/pi-internals.test.mjs` 的 `codemode-docs-pointer` 会失败；`test/prompt-identity.test.mjs` 配一个 MCP 服务，核对所有工具描述里都没有 SDK 的文档路径。
 
 提示缓存（已认可的代价，不是 bug；U3 review 1 F2）：Pi 每次用户提示都重新渲染 `<mcp_servers>`。Paco 把整段提示固定成开头唯一的一条 system 消息（[pi-internals.md](pi-internals.md) `system-prompt-forced-last`），所以这一段在会话中途一变，开头的文本就变了，provider 的提示缓存会整段失效一次。不像原版 Pi 那样作为会话中途的 system 补丁追加。会变的时机有两种：服务在后台连上后带来 `instructions`，或者用 `/mcp` 启用、停用服务。`-p` 和 benchmark 只有一次用户提示，不受影响。
 

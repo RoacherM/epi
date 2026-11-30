@@ -737,6 +737,22 @@ const registry = [
     },
   },
   {
+    id: "codemode-docs-pointer",
+    async check() {
+      const why = "src/extensions/codemode.ts swaps the SDK docs path in codemode's description for Paco's docs/model/codemode.md (Issue #18); a reworded sentence would reach the model unswapped";
+      const { getDocsPath } = await import("@earendil-works/pi-coding-agent");
+      const sentence = `Read ${join(getDocsPath(), "codemode.md")} first.`;
+      const { createCodemodeToolDefinition } = await importDeep("extensions", "codemode", "tool.js");
+      const definition = createCodemodeToolDefinition({ models: true });
+      assert.ok(definition.description.includes(sentence), `codemode's registered description no longer says "${sentence}" -- ${why}`);
+      const loadout = { declared: [], callable: [], getExposure: () => "codemode", getNamespace: () => undefined, getPromptGuidelines: () => [] };
+      const changes = definition.prepareLoadout(loadout);
+      assert.ok(changes?.descriptions?.codemode?.includes(sentence), `codemode's prepareLoadout no longer rebuilds descriptions.codemode with "${sentence}" -- ${why}`);
+      const indexPath = join(piDist, "extensions", "codemode", "index.js");
+      assert.match(readFileSync(indexPath, "utf8"), /pi\.registerTool\(\{\s*\.\.\.createCodemodeToolDefinition\(/, `${indexPath} no longer registers codemode through pi.registerTool -- ${why}`);
+    },
+  },
+  {
     id: "model-runtime-register-provider",
     async check() {
       const { ModelRuntime } = await import("@earendil-works/pi-coding-agent");

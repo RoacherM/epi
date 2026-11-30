@@ -10,8 +10,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
+import { getDocsPath } from "@earendil-works/pi-coding-agent";
+
 const cliPath = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const captureExtension = fileURLToPath(new URL("./fixtures/prompt-capture-extension.mjs", import.meta.url));
+const mcpServer = fileURLToPath(new URL("./fixtures/mcp-server.mjs", import.meta.url));
 const SDK_IDENTITY = /running inside pi|PI_\*|pi-coding-agent|Pi documentation|<docs>/;
 
 function filesUnder(dir) {
@@ -21,7 +24,7 @@ function filesUnder(dir) {
   });
 }
 
-function run(t, env = {}) {
+function run(t, env = {}, { mcp = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-prompt-identity-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, "home");
@@ -30,6 +33,7 @@ function run(t, env = {}) {
   mkdirSync(pacoHome, { recursive: true });
   mkdirSync(project);
   writeFileSync(join(pacoHome, "paco.json"), JSON.stringify({ version: 1, extensions: [captureExtension] }));
+  if (mcp) writeFileSync(join(pacoHome, "mcp.json"), JSON.stringify({ mcpServers: { fixture: { command: process.execPath, args: [mcpServer] } } }));
   const capture = join(root, "capture.txt");
   const result = spawnSync(process.execPath, [cliPath, "--no-project", "--model", "paco-faux/capture", "--mode", "json", "-p", "hi"], {
     cwd: project,
@@ -41,7 +45,8 @@ function run(t, env = {}) {
   assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
   const sessions = filesUnder(join(pacoHome, "state", "sessions")).filter((path) => path.endsWith(".jsonl"));
   assert.equal(sessions.length, 1, sessions.join("\n"));
-  return { provider: JSON.parse(readFileSync(capture, "utf8")).system, events: result.stdout, session: readFileSync(sessions[0], "utf8") };
+  const captured = JSON.parse(readFileSync(capture, "utf8"));
+  return { provider: captured.system, tools: captured.tools, toolText: captured.toolText, events: result.stdout, session: readFileSync(sessions[0], "utf8") };
 }
 
 test("the provider, the json events and the saved session carry Paco's prompt, never the SDK's", (t) => {
@@ -64,4 +69,17 @@ test("an extension that wraps event.systemPrompt wraps Paco's prompt, with its t
   assert.doesNotMatch(provider, SDK_IDENTITY);
   assert.doesNotMatch(events, SDK_IDENTITY);
   assert.doesNotMatch(session, SDK_IDENTITY);
+});
+
+// The codemode tool only exists once an MCP server is configured; its description used to send the
+// model to the SDK's docs under node_modules (src/extensions/codemode.ts).
+test("with an MCP server, no tool description points the model at the SDK or its docs", (t) => {
+  const { tools, toolText, events, session } = run(t, {}, { mcp: true });
+  assert.ok(tools.includes("codemode"), tools.join(","));
+  assert.match(toolText, /docs\/model\/codemode\.md first\./);
+  assert.equal(toolText.includes(getDocsPath()), false);
+  assert.doesNotMatch(toolText, SDK_IDENTITY);
+  assert.doesNotMatch(toolText, /\bpi\b|\bPi\b/);
+  assert.equal(events.includes(getDocsPath()), false);
+  assert.equal(session.includes(getDocsPath()), false);
 });
