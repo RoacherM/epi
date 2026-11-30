@@ -17,10 +17,6 @@ export declare function paintRuns(cells: readonly {
 }[]): string;
 /** A bell curve: 1 at distance 0, ~0.37 at distance `spread`. */
 export declare function gaussian(distance: number, spread: number): number;
-/** Two highlights sweeping a `width`-column rule in opposite directions; `━` under a highlight,
- * `─` elsewhere, so the rule keeps its line geometry. `phase` offsets one rule from another;
- * `strength` scales the highlights (0 draws the plain `borderMuted` rule). */
-export declare function pulseRule(theme: MotionTheme, width: number, t: number, phase?: number, strength?: number): string;
 /** Seconds on the shared motion clock. One clock keeps every rule and spinner in step. */
 export declare function motionTime(now?: number): number;
 /**

@@ -138,7 +138,7 @@ test("a failed /reload or /new keeps the last valid Rules and Skill roots, not t
   assert.match(report, /skills-two/);
   assert.doesNotMatch(report, /R1\.md/);
   // The startup page /new draws counts the kept Skill root (the startup Manifest had none).
-  assert.match(screens.newPage.join("\n"), /rules 1 · roots 1\b/);
+  assert.match(screens.newPage.join("\n"), /1 rule · 1 skill folder\b/);
   assert.equal(lastSeen("afterFailedNew", "pacoReport"), "SEEN rules=RULES-VTWO skills=probe-skill-two");
 });
 

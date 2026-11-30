@@ -203,7 +203,7 @@ test("/new during compaction drops the queued message instead of flushing it int
     ["type", "queued-msg"], ["key", "enter"],
     ["waitFor", "Follow-up: queued-msg"], ["mark", "queuedDuringCompaction"],
     ["type", "/new"], ["key", "enter"],
-    ["waitFor", "Welcome back"], ["mark", "afterNew"],
+    ["waitFor", "Compose your own coding agent"], ["mark", "afterNew"],
     ["type", "still alive"], ["key", "enter"], ["waitFor", "BEFORE-COMPACT"], ["mark", "afterStillAlive"],
     ["key", "ctrl+d"],
   ], { ...KEEP_NO_RECENT, env: { PACO_TEST_COMPACT_LOG: logPath } });
@@ -214,8 +214,8 @@ test("/new during compaction drops the queued message instead of flushing it int
   // queued-msg" line on every autocomplete keystroke (as in the Alt+Up test above), so the
   // meaningful check is once the new session is actually up, not the whole cumulative output since
   // "queued" (which would still contain those now-stale frames either way).
-  const sinceWelcomeBack = out.slice(out.lastIndexOf("Welcome back"));
-  assert.doesNotMatch(sinceWelcomeBack, /Follow-up: queued-msg/);
+  const sinceWelcome = out.slice(out.lastIndexOf("Compose your own coding agent"));
+  assert.doesNotMatch(sinceWelcome, /Follow-up: queued-msg/);
   // The new session is fully usable: it answers a fresh prompt normally (faux-compact-marker.mjs's
   // factory reruns for the new session -- generation 1 -- so its response queue starts over).
   assert.match(marks.afterStillAlive, /BEFORE-COMPACT/);

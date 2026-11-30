@@ -37,24 +37,6 @@ export function gaussian(distance, spread) {
     const d = distance / spread;
     return Math.exp(-d * d);
 }
-/** Two highlights sweeping a `width`-column rule in opposite directions; `━` under a highlight,
- * `─` elsewhere, so the rule keeps its line geometry. `phase` offsets one rule from another;
- * `strength` scales the highlights (0 draws the plain `borderMuted` rule). */
-export function pulseRule(theme, width, t, phase = 0, strength = 1) {
-    const span = width + 24;
-    const forward = ((t * 28 + phase) % span) - 12;
-    const backward = width - (((t * 20 + span / 2 + phase) % span) - 12);
-    const cells = [];
-    for (let x = 0; x < width; x += 1) {
-        const a = gaussian(x - forward, 5.5) * strength;
-        const b = gaussian(x - backward, 5.5) * strength;
-        const intensity = Math.max(a, b);
-        // Far from both highlights the rule is plain borderMuted: those cells join one run.
-        const amount = intensity < 0.02 ? 0 : intensity;
-        cells.push({ glyph: intensity > 0.55 ? "━" : "─", blend: blend(theme, "borderMuted", a >= b ? "accent" : "syntaxFunction", amount) });
-    }
-    return paintRuns(cells);
-}
 /** Seconds on the shared motion clock. One clock keeps every rule and spinner in step. */
 export function motionTime(now = Date.now()) {
     return now / 1000;

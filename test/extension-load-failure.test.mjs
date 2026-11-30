@@ -111,7 +111,7 @@ export default function () { if (existsSync(${JSON.stringify(flag)})) throw new 
 `);
   const tui = spawnTui(t, root, [fauxEcho, flaky]);
 
-  await tui.waitFor("ASSEMBLY");
+  await tui.waitFor("Compose your own coding agent");
   writeFileSync(flag, "");
   await newSessionKeepsRunning(tui, "flakymarker");
   assert.doesNotMatch(tui.stderr, /flakymarker/);
@@ -135,7 +135,7 @@ export default function (pi) {
 `);
   const tui = spawnTui(t, root, [provider], ["--model", "paco-faux/echo", "--api-key", "test-key"]);
 
-  await tui.waitFor("ASSEMBLY");
+  await tui.waitFor("Compose your own coding agent");
   writeFileSync(flag, "");
   await newSessionKeepsRunning(tui, "providermarker");
   assert.match(tui.stdout, /Model "paco-faux\/echo" not found/);

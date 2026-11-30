@@ -26,7 +26,7 @@
 | # | 节点 | 目标文件 | 现状 | 改造规格 |
 |---|---|---|---|---|
 | **M1** | **启动欢迎页 Hero 区** | `src/startup-page.ts`<br>`src/extensions/runtime.ts` | `LOGO_PIXELS`（当时 34×12 半块像素 → 6 行；现为 14×12 鹦鹉，决策 BR1）纯静态渲染；`setHeader` 忽略了 `tui` 参数 | 默认采用 **双波流光半块 Logo**（高斯高光扫掠；现为鹦鹉的 `syntaxFunction` 蓝头提亮向 `thinkingHigh`、`warning` 金喙提亮向 `text`，决策 BR1）；支持可选 3D 几何体（`torus` / `icosa` / `helix`，10 行高 Z-buffer 渲染）与 5 种 `Look`（`original` / `dots` / `dither` / `ascii` / `binary`）。用户发送首条消息（`messageCount > 0`）后定时器自动停机 |
-| **M2** | **启动页右侧分割线** | `src/startup-page.ts` (`assemblyRows`) | `ASSEMBLY` / `COMPOSITION` / `CONFIGURE` 之间为静态 `─` | 改为 **细线双向流光分割线（`renderPulseRule`）**：保持字符几何为 `─`/`━`（不使用会在部分字体下鼓包的连续 `●`），用 `borderMuted` → `accent` / `syntaxFunction` 的颜色亮度高斯波表现呼吸感 |
+| **M2** | **启动页右侧分割线（已随分割线删除，决策 BR2）** | `src/startup-page.ts` (`assemblyRows`) | `ASSEMBLY` / `COMPOSITION` / `CONFIGURE` 之间为静态 `─` | 改为 **细线双向流光分割线（`renderPulseRule`）**：保持字符几何为 `─`/`━`（不使用会在部分字体下鼓包的连续 `●`），用 `borderMuted` → `accent` / `syntaxFunction` 的颜色亮度高斯波表现呼吸感 |
 | **M3** | **回合等待状态行 (`TurnStatus`)** | `src/tui/chrome.ts`<br>`src/tui/ext-host.ts` | 单字符盲文 `SPINNER = ["⠋", …]`（133ms） | 升级为 6 列宽的微缩动效（默认 `comet`：`···•●` 带高斯拖尾与紫青渐变；可选 `wave` / `braille`）；同时打通 `ext-host.ts:57` 的 `ui.setWorkingIndicator`，允许扩展替换或切换指示器样式 |
 | **M4** | **流式 Thinking 与运行中 Tool / Bash 竖轨** | `src/tui/assistant-block.ts`<br>`src/tui/tools/block.ts`<br>`src/tui/bash-block.ts` | 运行中第 0 列为纯色静态 `theme.fg("accent", "┃")` | 当块处于 `active / running` 状态时，第 0 列渲染自上而下滑动的高光脉冲轨（`│` ↔ `┃`，颜色在 `accent` 与 `thinkingHigh` 间按行高斯插值）；非流式或只有 1 行时退化为单色流光呼吸 |
 | **M5** | **连续只读工具合并行 (`Reading…`)** | `src/tui/tools/group.ts` | 运行中显示静态 `┃  ◈ Reading…` | 运行中时左侧竖轨接入 M4 流光轨，`◈` 随帧脉冲呼吸（0.1.24 起改为旋转的 x，见 [tui-glyphs-design.md](tui-glyphs-design.md)） |
@@ -57,8 +57,7 @@
 │      轻量字符+深度缓冲网格，单帧耗时 < 1.5ms                     │
 │  • restyleLook(grid, look: "original"|"dots"|"dither"|...)     │
 │      按亮度与 Bayer 4x4 矩阵将任意网格实时重绘为点阵/抖动/ASCII   │
-│  • pulseRule(theme, width, t)                                  │
-│      生成 `─`/`━` 双向高斯流光分割线                             │
+│  • (pulseRule 已删：欢迎页不再有分割线，决策 BR2)               │
 │  • (railGlyph 已删：2026-10-29 改成字车，见下表)                 │
 │      状态行彗星指示器与左侧竖轨流光采样函数                       │
 └────────────────────────────────────────────────────────────────┘
@@ -95,7 +94,7 @@
 ### 5.1 测试要求
 1. **宽度与纯文本不变量（`test/startup-page.test.mjs`、`test/tui-chrome.test.mjs`）**：
    - 任意时间参数 `t`、任意 `Look`、在 `12 / 40 / 80 / 108` 列宽下，每行 `visibleWidth(line) <= width`。
-   - `stripTerminalSequences` 后的文字结构与契约字段（`paco v<version>`、`ASSEMBLY`、`COMPOSITION`、`CONFIGURE`）保持不变，确保现有启动页快照测试兼容。
+   - `stripTerminalSequences` 后每一帧的文字和静态页逐行相同（只有颜色在变）。
 2. **欢迎页定时器自停机测试（新增单测）**：
    - 断言 `messageCount === 0` 时定时器正常推进帧；一旦模拟首条消息提交（不再调用 `header.render()`），最多 1 个 tick 后定时器自动停止，不再触发 `tui.requestRender()`。
 3. **运行态竖轨与衰减闪烁测试（`test/tui-thinking.test.mjs`、`test/tui-tools-group.test.mjs`）**：
@@ -113,8 +112,8 @@
 
 | 项 | 实现 | 与上文的差异及理由 |
 |---|---|---|
-| `src/tui/motion.ts` | `blend`/`blendFg`（用 `Theme.colors` + pi-tui `mixColors`/`foregroundAnsi`，跟随 Theme 的 truecolor/256 色模式）、`paintRuns`、`pulseRule`、`FrameTicker`（`railGlyph`/`railBlend` 在 2026-10-29 删掉：脊柱的脉冲换成字车，见下面「脉冲换成字车」一行）（`breathe` 在 0.1.24 去掉：`◈`、`∴` 改成旋转的 x，见 [tui-glyphs-design.md](tui-glyphs-design.md)） | 没做 `Grid`/Z-buffer/`restyleLook`：只服务 3D Hero 与 5 种 Look，而它们还没有选择入口（设置项或命令），先不加无人调用的代码 |
-| M1/M2 欢迎页 | 双波流光 Logo + 两条错相位脉冲分割线，24 FPS（`FrameTicker`，下一拍未被 render 即自停） | **只播一段 4s 开场**（3s 全强度 + 1s ease-out），之后静止在静态帧、定时器停止；`/new`、`/resume`、`/reload` 新建 header 时重播。实测常驻流光在空闲欢迎页约 90–130 KB/s 终端输出，违反 §1「不增加空闲开销」，也让依赖「画面静止」的测试失效。要改回常驻，改 `welcomeMotionStrength` 即可 |
+| `src/tui/motion.ts` | `blend`/`blendFg`（用 `Theme.colors` + pi-tui `mixColors`/`foregroundAnsi`，跟随 Theme 的 truecolor/256 色模式）、`paintRuns`、`FrameTicker`（`pulseRule` 在 2026-11-30 删掉：欢迎页不再有分割线，决策 BR2）（`railGlyph`/`railBlend` 在 2026-10-29 删掉：脊柱的脉冲换成字车，见下面「脉冲换成字车」一行）（`breathe` 在 0.1.24 去掉：`◈`、`∴` 改成旋转的 x，见 [tui-glyphs-design.md](tui-glyphs-design.md)） | 没做 `Grid`/Z-buffer/`restyleLook`：只服务 3D Hero 与 5 种 Look，而它们还没有选择入口（设置项或命令），先不加无人调用的代码 |
+| M1/M2 欢迎页 | 双波流光 Logo（两条错相位脉冲分割线已随 BR2 删除），24 FPS（`FrameTicker`，下一拍未被 render 即自停） | **只播一段 4s 开场**（3s 全强度 + 1s ease-out），之后静止在静态帧、定时器停止；`/new`、`/resume`、`/reload` 新建 header 时重播。实测常驻流光在空闲欢迎页约 90–130 KB/s 终端输出，违反 §1「不增加空闲开销」，也让依赖「画面静止」的测试失效。要改回常驻，改 `welcomeMotionStrength` 即可 |
 | M3 状态行 | 保留原有单字符盲文 spinner（`⠋⠙⠹…`，accent，133ms 一帧），所有宽度相同；`ui.setWorkingIndicator` 已打通（自定义帧原样绘制、`[]` 隐藏、`undefined` 恢复），会话失效时复位 | **不做 comet 等新指示器**：用户实测 6 列 comet 后认为从左到右扫动"不够优雅克制"，试过原地呼吸的 `●` 后，确认更喜欢原来的盲文 spinner（2026-10-21）。状态行右侧（耗时、tokens、速度、`[stop]`）和输入框右下的模型标签保持静态文字。刷新节拍由 133ms 改为 80ms（驱动运行中竖轨），spinner 帧仍按 133ms 取；扩展自定义 `intervalMs` 按 80ms 节拍取整 |
 | M4/M5 运行中竖轨 | 工具块、`!cmd` 块、流式 Thinking、只读分组：`┃` 颜色随脉冲沿行下移（accent ↔ thinkingHigh），分组 `◈` 呼吸；共用 TurnStatus 80ms 节拍，不另开定时器 | **字形固定为 `┃`，不在 `│`/`┃` 间切换**：e2e 测试与用户都以「`┃` 消失」判断块已结束；没有活动回合时（单独的 `!cmd`）竖轨不动画 |
 | M6 完成闪烁 | 前 120ms 满色，之后指数 ease-out 向 `borderMuted`，400ms 消失；80ms 步进重绘，定时器 `unref` | 无 |

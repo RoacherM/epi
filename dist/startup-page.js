@@ -1,8 +1,7 @@
-import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import { blend, gaussian, paintRuns, pulseRule } from "./tui/motion.js";
-const MAX_PANEL_WIDTH = 108;
-const SPLIT_LAYOUT_WIDTH = 84;
-const HERO_WIDTH = 36;
+import { homedir } from "node:os";
+import { sep } from "node:path";
+import { truncateToWidth } from "@earendil-works/pi-tui";
+import { blend, gaussian, paintRuns } from "./tui/motion.js";
 /** The logo (docs/assets/paco-logo-dark.svg), a parrot head, as pixels: `a` head (blue), `b` beak
  * (gold, open: an upper hook and a lower jaw), `.` empty; the eye is an empty pixel. Two pixel rows
  * make one terminal row, drawn with half blocks: a cell is about twice as tall as it is wide, so the
@@ -32,6 +31,16 @@ for (const row of LOGO_PIXELS) {
         throw new Error(`startup logo: pixel row ${JSON.stringify(row)} is not ${LOGO_WIDTH} of ".", "a", "b"`);
     }
 }
+// One terminal cell has one foreground color: a head pixel over a beak pixel would be drawn wrong.
+for (let y = 0; y + 1 < LOGO_PIXELS.length; y += 2) {
+    for (let x = 0; x < LOGO_WIDTH; x += 1) {
+        const upper = LOGO_PIXELS[y][x];
+        const lower = LOGO_PIXELS[y + 1][x];
+        if (upper !== "." && lower !== "." && upper !== lower) {
+            throw new Error(`startup logo: pixel rows ${y} and ${y + 1} mix colors in column ${x}`);
+        }
+    }
+}
 // The welcome page plays a short intro, then rests on the static frame: an endless shimmer would
 // redraw ~8 rows 24 times a second for as long as the page sits idle (docs/tui-motion-design.md §1:
 // no idle cost). Full strength for the first 3s, then an ease-out to nothing at 4s.
@@ -47,59 +56,6 @@ export function welcomeMotionStrength(elapsedMs) {
 function fit(text, width) {
     return truncateToWidth(text, Math.max(0, width), "…", true);
 }
-function center(text, width) {
-    const fitted = truncateToWidth(text, Math.max(0, width), "…");
-    const padding = Math.max(0, width - visibleWidth(fitted));
-    const left = Math.floor(padding / 2);
-    return `${" ".repeat(left)}${fitted}${" ".repeat(padding - left)}`;
-}
-function topBorder(identity, theme, width) {
-    const title = truncateToWidth(theme.fg("muted", ` paco v${identity.runtime.version} `), Math.max(0, width - 3), "");
-    const fillWidth = Math.max(0, width - visibleWidth(title) - 3);
-    return [
-        theme.fg("borderAccent", "╭─"),
-        title,
-        theme.fg("borderAccent", `${"─".repeat(fillWidth)}╮`),
-    ].join("");
-}
-function divider(theme, width) {
-    return theme.fg("borderMuted", `├${"─".repeat(Math.max(0, width - 2))}┤`);
-}
-function bottomBorder(theme, width) {
-    return theme.fg("borderAccent", `╰${"─".repeat(Math.max(0, width - 2))}╯`);
-}
-function framed(content, theme, width) {
-    return [
-        theme.fg("borderMuted", "│"),
-        " ",
-        fit(content, Math.max(0, width - 4)),
-        " ",
-        theme.fg("borderMuted", "│"),
-    ].join("");
-}
-function splitWidths(width) {
-    const available = Math.max(0, width - 7);
-    const left = Math.min(HERO_WIDTH, Math.floor(available * 0.4));
-    return { left, right: available - left };
-}
-function splitLine(left, right, theme, width) {
-    const columns = splitWidths(width);
-    return [
-        theme.fg("borderMuted", "│"),
-        " ",
-        fit(left, columns.left),
-        " ",
-        theme.fg("borderMuted", "│"),
-        " ",
-        fit(right, columns.right),
-        " ",
-        theme.fg("borderMuted", "│"),
-    ].join("");
-}
-function splitBottom(theme, width) {
-    const columns = splitWidths(width);
-    return theme.fg("borderAccent", `╰${"─".repeat(columns.left + 2)}┴${"─".repeat(columns.right + 2)}╯`);
-}
 function halfBlock(upper, lower) {
     if (upper !== "." && lower !== ".")
         return "█";
@@ -113,15 +69,15 @@ function shimmerAt(x, y, t) {
     const second = 44 - (((t * 16) % 60) - 12);
     return Math.min(1, gaussian(x + y * 0.7 - first, 3.8) + 0.6 * gaussian(x - y * 0.5 - second, 4.5));
 }
-/** The logo with the shimmer applied, each cell blended on its own. Unlit cells keep their base
- * color, so at strength 0 this is exactly the static logo. */
-function shimmeringLogoRows(motion, columns) {
+/** The parrot with the shimmer applied, each cell blended on its own. Unlit cells keep their base
+ * color, so at strength 0 this is exactly the static parrot. */
+function shimmeringLogoRows(motion) {
     const rows = [];
     for (let y = 0; y + 1 < LOGO_PIXELS.length; y += 2) {
         const top = LOGO_PIXELS[y];
         const bottom = LOGO_PIXELS[y + 1];
         const cells = [];
-        for (let x = 0; x < columns; x += 1) {
+        for (let x = 0; x < LOGO_WIDTH; x += 1) {
             const upper = top[x];
             const lower = bottom[x];
             const pixel = (upper !== "." ? upper : lower);
@@ -138,17 +94,17 @@ function shimmeringLogoRows(motion, columns) {
     }
     return rows;
 }
-/** The first `columns` pixel columns of the logo, one string per terminal row. */
-function logoRows(theme, columns, motion) {
+/** The parrot, one string of LOGO_WIDTH columns per terminal row. */
+function logoRows(theme, motion) {
     if (motion !== undefined)
-        return shimmeringLogoRows(motion, columns);
+        return shimmeringLogoRows(motion);
     const rows = [];
     for (let y = 0; y + 1 < LOGO_PIXELS.length; y += 2) {
         const top = LOGO_PIXELS[y];
         const bottom = LOGO_PIXELS[y + 1];
-        // One color code per run of glyphs, not per glyph: a row is a few escape codes, not 34.
+        // One color code per run of glyphs, not per glyph.
         const runs = [];
-        for (let x = 0; x < columns; x += 1) {
+        for (let x = 0; x < LOGO_WIDTH; x += 1) {
             const upper = top[x];
             const lower = bottom[x];
             const pixel = upper !== "." ? upper : lower;
@@ -163,146 +119,126 @@ function logoRows(theme, columns, motion) {
     }
     return rows;
 }
-/** The parrot; the name as plain text only when the column is too narrow to draw it. */
-function brandRows(theme, width, motion) {
-    return width >= LOGO_WIDTH
-        ? logoRows(theme, LOGO_WIDTH, motion)
-        : [theme.bold(theme.fg("syntaxFunction", "paco"))];
+/** The page sits two columns in, like the transcript under it. */
+const INDENT = "  ";
+/** Columns between the parrot and the text beside it. */
+const GAP = 4;
+/** The text needs this much room to sit beside the parrot; with less, it goes under the parrot. */
+const TEXT_BESIDE_MIN = 34;
+const LABEL_WIDTH = 9;
+function label(text, theme) {
+    return theme.fg("muted", text.padEnd(LABEL_WIDTH, " "));
 }
-function projectState(identity) {
+function separator(theme) {
+    return theme.fg("dim", " · ");
+}
+function homeRelative(path) {
+    const home = homedir();
+    return path === home || path.startsWith(home + sep) ? `~${path.slice(home.length)}` : path;
+}
+function plural(count, noun) {
+    return `${count} ${count === 1 ? noun : `${noun}s`}`;
+}
+function hasModel(options) {
+    return options.modelName !== undefined || options.modelId !== undefined;
+}
+function modelRow(theme, options) {
+    const name = options.modelName ?? options.modelId;
+    if (name === undefined)
+        return `${label("model", theme)}${theme.fg("warning", "none selected")}`;
+    const provider = options.modelProvider === undefined
+        ? ""
+        : `${separator(theme)}${theme.fg("muted", options.modelProvider)}`;
+    return `${label("model", theme)}${name}${provider}`;
+}
+function configRow(identity, theme) {
+    const global = identity.manifests.global;
+    const path = homeRelative(global.path);
+    return global.loaded
+        ? `${label("config", theme)}${path}`
+        : `${label("config", theme)}${theme.fg("muted", path)}${separator(theme)}${theme.fg("warning", "not created")}`;
+}
+/** The project's paco.json is untrusted: found, but not loaded until /trust. */
+function projectUntrusted(identity) {
     const project = identity.manifests.project;
-    if (project.discovery === "disabled") {
-        return "disabled by --no-project";
-    }
-    if (project.loaded) {
-        return "loaded";
-    }
-    if (project.path !== null) {
-        return "not trusted · /trust";
-    }
-    return "none found";
+    return project.discovery !== "disabled" && project.path !== null && !project.loaded;
 }
-function manifestState(identity, theme) {
-    return identity.manifests.global.loaded
-        ? theme.fg("success", "loaded")
-        : theme.fg("warning", "not configured");
+/** Only when there is something to say: the project has its own paco.json, or --no-project. */
+function projectRow(identity, theme) {
+    const project = identity.manifests.project;
+    if (project.discovery === "disabled")
+        return `${label("project", theme)}${theme.fg("muted", "off (--no-project)")}`;
+    if (project.path === null)
+        return undefined;
+    const path = homeRelative(project.path);
+    return projectUntrusted(identity)
+        ? `${label("project", theme)}${theme.fg("muted", path)}${separator(theme)}${theme.fg("warning", "not trusted")}`
+        : `${label("project", theme)}${path}`;
 }
-function dataLabel(text, theme) {
-    return theme.fg("dim", text.padEnd(10, " "));
-}
-function heading(text, theme) {
-    return theme.bold(theme.fg("accent", text));
-}
-function assemblyRows(identity, theme, width, motion) {
+function loadedRow(identity, theme) {
     const resources = identity.declaredResources;
-    const extensionCount = resources.inlineExtensions.length + resources.externalExtensions.length;
-    const discoveredRootCount = resources.skillRoots.filter((root) => root.discovered !== undefined).length;
-    const rootsLabel = discoveredRootCount > 0
-        ? `roots ${resources.skillRoots.length} (${discoveredRootCount} discovered)`
-        : `roots ${resources.skillRoots.length}`;
-    // The two rules pulse out of step with each other (phase 17 columns apart).
-    const rule = (phase) => motion === undefined
-        ? theme.fg("borderMuted", "─".repeat(width))
-        : pulseRule(motion.theme, width, motion.t, phase, motion.strength);
+    const extensions = resources.inlineExtensions.length + resources.externalExtensions.length;
+    const counts = [
+        plural(resources.rules.length, "rule"),
+        plural(resources.skillRoots.length, "skill folder"),
+        plural(extensions, "extension"),
+    ];
+    return `${label("loaded", theme)}${counts.join(separator(theme))}`;
+}
+/** The name, the tagline and the facts; every detail beyond these is in /paco. */
+function infoRows(identity, theme, options) {
+    const project = projectRow(identity, theme);
     return [
-        heading("ASSEMBLY", theme),
-        `${dataLabel("runtime", theme)}Paco ${identity.runtime.version}`,
-        `${dataLabel("identity", theme)}${theme.fg("success", "paco:runtime active")}`,
-        `${dataLabel("manifest", theme)}${manifestState(identity, theme)}`,
-        `${dataLabel("project", theme)}${projectState(identity)}`,
-        `${dataLabel("resources", theme)}rules ${resources.rules.length} · ${rootsLabel} · ext ${extensionCount}`,
-        rule(0),
-        heading("COMPOSITION", theme),
-        `${theme.fg("mdCode", "rules + skills + extensions")}`,
-        `${theme.fg("dim", "                 └──▶ ")}${theme.bold(theme.fg("accent", "Paco"))}`,
-        rule(17),
-        heading("CONFIGURE", theme),
-        theme.fg("mdCode", identity.manifests.global.path),
-        `${theme.fg("mdCode", "/paco")} inspect · ${theme.fg("mdCode", "/login")} authenticate`,
-        resources.inlineExtensions.some((extension) => extension.name === "paco:web")
-            ? `${theme.fg("mdCode", "/trust")} project · ${theme.fg("mdCode", "/web")} web search`
-            : `${theme.fg("mdCode", "/trust")} project manifest`,
-        `${theme.fg("dim", "/reload Rules + Skills · restart Extensions")}`,
+        `${theme.bold("paco")} ${theme.fg("muted", identity.runtime.version)}`,
+        theme.fg("muted", "Compose your own coding agent"),
+        "",
+        modelRow(theme, options),
+        configRow(identity, theme),
+        ...(project === undefined ? [] : [project]),
+        loadedRow(identity, theme),
     ];
 }
-function modelMeta(options) {
-    return options.modelProvider ?? "/login or /model to pick one";
-}
-function heroRows(theme, options, width, motion) {
-    return [
-        theme.bold("Welcome back"),
-        "",
-        ...brandRows(theme, width, motion),
-        "",
-        theme.italic(theme.fg("muted", "Compose your own coding agent.")),
-        "",
-        theme.fg("text", options.modelName ?? options.modelId ?? "No model selected"),
-        theme.fg("dim", modelMeta(options)),
-        "",
-        theme.fg("dim", "manifest + fixed skill roots · deterministic"),
-        "",
-    ];
-}
-function startupTip(identity, theme, width) {
-    const prefix = theme.italic(theme.fg("warning", "Tip:"));
-    const content = identity.manifests.global.loaded
-        ? "Use /reload after Rule or Skill edits; restart for Extensions."
-        : `Create ${identity.manifests.global.path}, then use /reload.`;
-    return truncateToWidth(`${prefix} ${theme.italic(theme.fg("muted", content))}`, width, "…");
-}
-function renderSplit(identity, theme, width, options, motion) {
-    const columns = splitWidths(width);
-    const left = heroRows(theme, options, columns.left, motion);
-    const right = assemblyRows(identity, theme, columns.right, motion);
-    const rowCount = Math.max(left.length, right.length);
-    const lines = [topBorder(identity, theme, width)];
-    for (let index = 0; index < rowCount; index += 1) {
-        lines.push(splitLine(center(left[index] ?? "", columns.left), right[index] ?? "", theme, width));
+/** One line per thing that needs doing; none on a fully set-up machine. */
+function nextSteps(identity, theme, options) {
+    const command = (name) => theme.fg("accent", name);
+    const say = (text) => theme.fg("muted", text);
+    const steps = [];
+    if (!hasModel(options)) {
+        steps.push(`${say("Type ")}${command("/login")}${say(" or ")}${command("/model")}${say(" to pick a model")}`);
     }
-    lines.push(splitBottom(theme, width));
-    lines.push(startupTip(identity, theme, width), "");
-    return lines;
+    if (!identity.manifests.global.loaded) {
+        const path = homeRelative(identity.manifests.global.path);
+        steps.push(`${say("Create ")}${path}${say(" for your own rules and skills, then ")}${command("/reload")}`);
+    }
+    if (projectUntrusted(identity)) {
+        steps.push(`${say("This project has its own paco.json. Type ")}${command("/trust")}${say(" to load it")}`);
+    }
+    return steps;
 }
-function renderNarrow(identity, theme, width, options, motion) {
-    const innerWidth = Math.max(0, width - 4);
-    const hero = heroRows(theme, options, innerWidth, motion);
-    const visibleHero = innerWidth >= 31
-        ? hero
-        : [
-            theme.bold("Welcome back"),
-            "",
-            ...brandRows(theme, innerWidth, motion),
-            "",
-            theme.italic(theme.fg("muted", "Compose your own coding agent.")),
-            "",
-        ];
-    const lines = [topBorder(identity, theme, width)];
-    for (const row of visibleHero) {
-        lines.push(framed(center(row, innerWidth), theme, width));
+/** The parrot beside the text when both fit, the parrot above it when only the parrot fits, and
+ * just the text below that. */
+function brandBlock(theme, text, room, motion) {
+    if (room >= LOGO_WIDTH + GAP + TEXT_BESIDE_MIN) {
+        const parrot = logoRows(theme, motion);
+        return Array.from({ length: Math.max(parrot.length, text.length) }, (_, index) => `${parrot[index] ?? " ".repeat(LOGO_WIDTH)}${" ".repeat(GAP)}${text[index] ?? ""}`);
     }
-    lines.push(divider(theme, width));
-    for (const row of assemblyRows(identity, theme, innerWidth, motion)) {
-        lines.push(framed(row, theme, width));
-    }
-    lines.push(bottomBorder(theme, width));
-    lines.push(startupTip(identity, theme, width), "");
-    return lines;
+    if (room >= LOGO_WIDTH)
+        return [...logoRows(theme, motion), "", ...text];
+    return text;
 }
 function renderPage(identity, theme, terminalWidth, options, motion) {
-    const width = Math.max(1, Math.min(MAX_PANEL_WIDTH, Math.floor(terminalWidth)));
-    if (width < 12) {
-        return [truncateToWidth("Paco", width, "…")];
-    }
-    return width >= SPLIT_LAYOUT_WIDTH
-        ? renderSplit(identity, theme, width, options, motion)
-        : renderNarrow(identity, theme, width, options, motion);
+    const width = Math.max(1, Math.floor(terminalWidth));
+    const block = brandBlock(theme, infoRows(identity, theme, options), width - INDENT.length, motion);
+    const steps = nextSteps(identity, theme, options);
+    const lines = ["", ...block, ...(steps.length > 0 ? ["", ...steps] : []), ""];
+    return lines.map((line) => (line === "" ? "" : fit(`${INDENT}${line}`, width)));
 }
 /** The static welcome page: the same layout as every animated frame, with nothing lit. */
 export function renderPacoStartupPage(identity, theme, terminalWidth, options = {}) {
     return renderPage(identity, theme, terminalWidth, options, undefined);
 }
-/** One animated frame at `t` seconds: the logo shimmers and the section rules pulse, scaled by
- * `strength` (see welcomeMotionStrength). */
+/** One animated frame at `t` seconds: the parrot shimmers, scaled by `strength` (see
+ * welcomeMotionStrength). */
 export function renderAnimatedPacoStartupPage(identity, theme, terminalWidth, options, t, strength = 1) {
     return renderPage(identity, theme, terminalWidth, options, { theme, t, strength });
 }

@@ -70,7 +70,8 @@ test("no source: the first message asks once; Don't ask again is remembered, and
       ["detach"],
     ],
   });
-  assert.match(shown(screens.welcome), /\/web web search/, "the welcome page names /web");
+  assert.match(shown(screens.welcome), /Compose your own coding agent/);
+  assert.doesNotMatch(shown(screens.welcome), /\/web/, "the welcome page doesn't advertise /web (decision BR2)");
   assert.match(shown(screens.ask), /Set it up now[\s\S]*Later[\s\S]*Don't ask again/);
   assert.equal(JSON.parse(readFileSync(join(pacoHome, "web.json"), "utf8")).prompt, false);
   assert.match(shown(screens.after), /hello/, "the message was sent");
@@ -124,7 +125,9 @@ test("/web: enter a key (masked), its test search runs, and the model can search
       ["waitFor", "test ok", { timeoutMs: 10_000 }], ["screen", "tested"],
       ["key", "esc"], ["wait", 200], ["key", "esc"], ["wait", 300],
       ["type", "search it"], ["key", "enter"],
-      ["waitFor", { regex: "WEB-DONE[\\s\\S]*Worked for" }, { timeoutMs: 20_000 }], ["wait", 300], ["screen", "done"],
+      ["waitFor", { regex: "WEB-DONE[\\s\\S]*Worked for" }, { timeoutMs: 20_000 }],
+      // The search row lands with a short shake (glyphs.ts LANDING_MS) when it sits in the tip.
+      ["waitFor", "├─◆ search", { screen: true }], ["screen", "done"],
       ["detach"],
     ],
   });
