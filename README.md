@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/paco-logo-light.svg">
-    <img src="docs/assets/paco-logo-dark.svg" alt="paco" width="380">
+    <img src="docs/assets/paco-logo-dark.svg" alt="paco" width="140">
   </picture>
 </p>
 

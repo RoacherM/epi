@@ -68,18 +68,17 @@ const assembly = {
   externalExtensions: [],
 };
 
-// The whole logo, row by row: the mark (bars and legs), then the wordmark p, a, c, o.
+// The whole logo, row by row: a parrot head, the eye on row 3 and the beak open on the right (upper hook, lower jaw).
 const LOGO_ROWS = [
-  "██████████████                     ",
-  "                                   ",
-  "██████████████  █▀▀▄  ▀▀▄ ▄▀▀▀ ▄▀▀▄",
-  "  ██      ██    █  █ ▄▀▀█ █    █  █",
-  "  ██      ██    █▄▄▀ ▀▄▄█ ▀▄▄▄ ▀▄▄▀",
-  "  ██      ██    █                  ",
+  "  ▄▄█████▄    ",
+  " ███████████▄ ",
+  "█████  ███████",
+  "█████████   ▀█",
+  "████████▀██   ",
+  " ▀██████      ",
 ];
 const LOGO = new RegExp(LOGO_ROWS.map((row) => `│\\s*${escapeRegExp(row)}\\s*│[^\\n]*`).join("\\n"));
-const MARK_ONLY = /│\s+██████████████\s+│/;
-const WORDMARK_LINE = /\s{2,}paco\s{2,}│/;
+const NAME_LINE = /│\s+paco\s+│/;
 
 function assertFits(lines, width) {
   for (const line of lines) {
@@ -142,15 +141,19 @@ test("narrow startup page remains within the terminal width", () => {
   assert.match(output, /CONFIGURE/);
 });
 
-test("a column narrower than the logo shows the mark with the wordmark under it", () => {
-  // 88 columns: the split layout's left column is 32 wide; 37: the narrow layout's inner width is 33.
-  for (const width of [88, 37]) {
+test("the parrot fits every hero column at least 14 wide; narrower ones show the name as text", () => {
+  // 88: the split layout's left column is 32 wide; 37 and 30: the narrow layout, full and compact hero.
+  for (const width of [88, 37, 30, 18]) {
+    const lines = renderPacoStartupPage(identity, theme, width);
+    assertFits(lines, width);
+    assert.match(lines.join("\n"), LOGO, `parrot at ${width}`);
+  }
+  for (const width of [17, 12]) {
     const lines = renderPacoStartupPage(identity, theme, width);
     const output = lines.join("\n");
     assertFits(lines, width);
-    assert.match(output, MARK_ONLY, `mark at ${width}`);
-    assert.match(output, WORDMARK_LINE, `wordmark at ${width}`);
-    assert.doesNotMatch(output, LOGO, `whole logo at ${width}`);
+    assert.match(output, NAME_LINE, `name at ${width}`);
+    assert.doesNotMatch(output, /█/, `no parrot at ${width}`);
   }
 });
 

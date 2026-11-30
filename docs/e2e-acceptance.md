@@ -29,7 +29,7 @@
 
 | 编号 | 步骤 | 预期结果 |
 |---|---|---|
-| ★ S1 | 在测试项目里启动 | 启动页显示 `paco` 字标、`runtime Paco <版本>`、manifest/project 状态、resources 计数；底部输入框右下角显示模型名和 thinking 档位；没有报错，也没有 Pi 或旧产品名字样 |
+| ★ S1 | 在测试项目里启动 | 启动页显示蓝头金喙的像素鹦鹉（没有 `paco` 字标，决策 BR1）、`runtime Paco <版本>`、manifest/project 状态、resources 计数；底部输入框右下角显示模型名和 thinking 档位；没有报错，也没有 Pi 或旧产品名字样 |
 | S2 | 在一个没信任过、带 `.paco/paco.json` 的新目录启动 | 先问是否信任；选"信任"后记住，下次不再问 |
 | ★ S3 | 空输入框按 Ctrl+D | 退出，回到 shell，终端恢复正常（没有残留画面、光标可见） |
 | S4 | 输入框有字时按 Ctrl+D | 不退出（对齐 Pi） |
