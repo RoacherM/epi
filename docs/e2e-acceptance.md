@@ -29,7 +29,7 @@
 
 | 编号 | 步骤 | 预期结果 |
 |---|---|---|
-| ★ S1 | 在测试项目里启动 | 启动页显示 `runtime Pi <版本>`、manifest/project 状态、resources 计数；底部输入框右下角显示模型名和 thinking 档位；没有报错 |
+| ★ S1 | 在测试项目里启动 | 启动页显示 `paco` 字标、`runtime Paco <版本>`、manifest/project 状态、resources 计数；底部输入框右下角显示模型名和 thinking 档位；没有报错，也没有 Pi 或旧产品名字样 |
 | S2 | 在一个没信任过、带 `.paco/paco.json` 的新目录启动 | 先问是否信任；选"信任"后记住，下次不再问 |
 | ★ S3 | 空输入框按 Ctrl+D | 退出，回到 shell，终端恢复正常（没有残留画面、光标可见） |
 | S4 | 输入框有字时按 Ctrl+D | 不退出（对齐 Pi） |
@@ -95,7 +95,8 @@
 | ★ N1 | `paco -p "reply OK" </dev/null` | 输出 OK，退出码 0（注意要关掉标准输入，否则会一直等） |
 | N2 | `paco --mode json -p "hi" </dev/null` | 标准输出只有 JSON 事件 |
 | N3 | `paco --help`、`paco mcp --help`、`paco install --help` | 只出现 paco 的名字和参数，没有 `pi` |
-| N4 | `paco --version` | 显示 paco 版本和 Pi 版本 |
+| N4 | `paco --version` | 只有一行 `paco <版本>` |
+| N6 | `paco -p "Without running any tools: which agent or harness are you running in, and how is it configured?" </dev/null`；再让它用 task 开一个子代理问同样的问题 | 自称 Paco，说出 `~/.paco/paco.json`（或 `$PACO_HOME/paco.json`）、项目 `.paco/paco.json` 和 `paco` 命令；主会话和子代理都不提 Pi（Issue #18） |
 | N5 | `paco -e x`、`--no-extensions` 等不提供的参数 | 报错并提示改 Manifest |
 
 ### 3.7 配置隔离（每次 Pi 升级必跑）
