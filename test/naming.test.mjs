@@ -33,6 +33,8 @@ const EPI_NAME_ALLOWED = [
   { file: /^docs\/notes\//, reason: "dated research notes" },
   { file: /^test\/naming\.test\.mjs$/, reason: "this guard names the rename it enforces" },
   { file: /^CHANGELOG\.md$/, reason: "release history keeps the name each release shipped under" },
+  { file: /^docs\/showcase\/0\.3\.0\/README\.md$/, reason: "the rename release's own notes" },
+  { file: /^docs\/showcase\/README\.md$/, line: /^\| \[0\.3\.0\]\(0\.3\.0\/README\.md\) \| 改名 [E]pi → Paco/, reason: "the rename release's index row" },
   { file: /^docs\/decisions\.md$/, line: /^\| 20\d\d-/, reason: "dated decision rows" },
   { file: /./, line: /RoacherM\/[e]pi|Projects\/[e]pi\b|sides\/[e]pi\b/, reason: "the GitHub repo and local checkouts still carry the old name" },
   { file: /^docs\/guide\/install\.md$/, section: { from: /^## 从 [E]pi 迁移$/, to: /^## / }, reason: "the migration section" },
