@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paco parrot logo — beak prototype</title>
+<style>
+:root{color-scheme:dark;--lh:19px}
+*{box-sizing:border-box}
+body{margin:0;padding:32px 24px 80px;background:#0e0f11;color:#d4d4d8;font:15px/1.6 -apple-system,"SF Pro Text",sans-serif}
+main{max-width:1280px;margin:0 auto}
+h1{font-size:24px;font-weight:650;color:#ececee;margin:0 0 4px}
+h2{font-size:17px;font-weight:650;color:#ececee;margin:30px 0 8px}
+p{color:#a5a5ad;max-width:90ch;margin:6px 0}
+code{font:12.5px ui-monospace,Menlo,monospace;color:#9db8c4}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+button{font:12.5px ui-monospace,Menlo,monospace;background:#22242a;color:#d0d0d6;border:1px solid #34363c;border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover{border-color:#5a5d66}button.on{background:#3a2f55;border-color:#bb9af7}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:16px}
+.card{background:#141518;border:1px solid #26282d;border-radius:10px;padding:14px}
+.card.picked{border-color:#bb9af7}
+.card h3{margin:0 0 2px;font-size:15px;color:#ececee}
+.card .why{font-size:13.5px;color:#8e8e96;margin:0 0 10px;min-height:42px}
+.term{border-radius:8px;padding:10px 0;font:13px/var(--lh) ui-monospace,"SF Mono",Menlo,monospace;overflow:hidden}
+.term .row{height:var(--lh);text-align:center;white-space:pre}
+.term .px{display:inline-block;width:1ch;height:var(--lh);vertical-align:top}
+.dark .term,.dark .sizes{background:#1c1c1c;color:#e1e1e1}
+.light .term,.light .sizes{background:#fafafa;color:#262626}
+.sizes{display:flex;align-items:end;gap:18px;margin-top:12px;padding:10px 12px;border-radius:8px}
+.sizes svg{display:block}
+.sizes span{font:11px ui-monospace,Menlo,monospace;color:#6c6c6c;display:block;text-align:center;margin-top:4px}
+.pick{margin-top:10px}
+textarea{width:100%;min-height:70px;background:#0e0f11;color:#d4d4d8;border:1px solid #34363c;border-radius:6px;font:13px/1.5 -apple-system,sans-serif;padding:6px}
+#out{font:12px ui-monospace,Menlo,monospace;color:#9ece6a;white-space:pre-wrap}
+</style></head><body class="dark"><main>
+<h1>Paco parrot: beak options (blue + gold)</h1>
+<p>Parrot only. The <code>paco</code> letters are gone from the welcome page and the README logo. Each card draws the welcome-page hero the way the terminal does, with <code>█ ▀ ▄</code> half blocks and the same 4-second intro shimmer. Every color is an existing key in <code>src/tui/theme.ts</code>, so it changes correctly between the dark and light themes.</p>
+
+<div class="ctl">
+  <button data-theme="dark" class="on">dark</button><button data-theme="light">light</button>
+  <span style="width:14px"></span>
+  <button id="replay">▶ replay intro</button>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<h2>Feedback</h2>
+<textarea id="notes" placeholder="Anything to change: a different color pair, a bigger parrot, eye position, etc."></textarea>
+<div class="ctl"><button id="copy">copy feedback</button></div>
+<div id="out"></div>
+</main>
+<script>
+const THEMES = {
+  dark:  { accent:"#bb9af7", syntaxFunction:"#7aa2f7", thinkingHigh:"#7dcfff", success:"#9ece6a", warning:"#FFDB8D", error:"#f7768e", syntaxNumber:"#ff9e64", mdHeading:"#1abc9c", text:"#e1e1e1", muted:"#6c6c6c" },
+  light: { accent:"#7D4BC6", syntaxFunction:"#2F64D2", thinkingHigh:"#0082AA", success:"#378E23", warning:"#A8780A", error:"#CD3048", syntaxNumber:"#C3691E", mdHeading:"#0A8E70", text:"#262626", muted:"#767676" },
+};
+// `a` head, `b` beak, `.` empty (the eye is an empty pixel). Same head in every card; only the beak changes.
+const HEAD_TOP = ["....aaaaa.....","..aaaaaaaa...."];
+const HEAD_BOTTOM = [".aaaaaaa......","..aaaaaa......"];
+const PAL = { head:"syntaxFunction", beak:"warning" }; // C · blue + gold
+const PALETTES = [
+  { id:"hook", name:"1 · Hook (the one you liked)", why:"The upper beak curves down to a point. The mouth is shut.", px:[...HEAD_TOP,
+    ".aaaaaaaaabb..",".aaaaaaaaabbb.","aaaaa..aabbbbb","aaaaa..aabbbbb","aaaaaaaaab..bb","aaaaaaaaab..bb","aaaaaaaa....b.","aaaaaaaa......", ...HEAD_BOTTOM] },
+  { id:"curl", name:"2 · Curled hook", why:"The same hook, but the tip curls back under, like a backwards C. It's rounder and looks more like a real parrot beak.", px:[...HEAD_TOP,
+    ".aaaaaaaaabb..",".aaaaaaaaabbb.","aaaaa..aabbbbb","aaaaa..aabbbbb","aaaaaaaaab..bb","aaaaaaaaab..bb","aaaaaaaa...bb.","aaaaaaaa...b..", ...HEAD_BOTTOM] },
+  { id:"open", name:"3 · Open beak", why:"An upper hook plus a small lower jaw, with the mouth open, as if the parrot is talking.", px:[...HEAD_TOP,
+    ".aaaaaaaaabb..",".aaaaaaaaabbb.","aaaaa..aabbbbb","aaaaa..aabbbbb","aaaaaaaaa...bb","aaaaaaaaa....b","aaaaaaaabbb...","aaaaaaaa.bb...", ...HEAD_BOTTOM] },
+  { id:"short", name:"4 · Short beak", why:"A smaller, blunter beak that stays close to the head, so the head carries the shape.", px:[...HEAD_TOP,
+    ".aaaaaaaaab...",".aaaaaaaaabb..","aaaaa..aabbbb.","aaaaa..aabbbb.","aaaaaaaaab.bb.","aaaaaaaaab.bb.","aaaaaaaa......","aaaaaaaa......", ...HEAD_BOTTOM] },
+];
+
+let theme = "dark", picked = null, t0 = performance.now();
+
+function hexToRgb(h){h=h.replace("#","");return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16));}
+function mix(a,b,k){const A=hexToRgb(a),B=hexToRgb(b);return "rgb("+A.map((v,i)=>Math.round(v+(B[i]-v)*k)).join(",")+")";}
+function gaussian(d,s){return Math.exp(-(d*d)/(2*s*s));}
+function shimmerAt(x,y,t){const f=((t*24)%60)-12;const s=44-(((t*16)%60)-12);return Math.min(1,gaussian(x+y*0.7-f,3.8)+0.6*gaussian(x-y*0.5-s,4.5));}
+function strength(ms){if(ms<=3000)return 1;const r=Math.max(0,4000-ms)/1000;return r*r;}
+function half(u,l){if(u!=="."&&l!==".")return "█";if(u!==".")return "▀";return l!=="."?"▄":" ";}
+function colorOf(p){return THEMES[theme][p==="a"?PAL.head:PAL.beak];}
+
+function renderParrot(el,PARROT,t,k){
+  const T=THEMES[theme]; let html="";
+  for(let y=0;y<PARROT.length;y+=2){
+    html+='<div class="row">';
+    for(let x=0;x<PARROT[y].length;x++){
+      // Drawn as boxes, not glyphs: a terminal fills the whole cell, a browser font leaves gaps.
+      const u=PARROT[y][x], l=PARROT[y+1][x], p=u!=="."?u:l, g=half(u,l);
+      if(p==="."){html+='<span class="px"></span>';continue;}
+      const lit=shimmerAt(x,y,t)*0.6*k, c=mix(colorOf(p),T.text,lit<0.02?0:lit);
+      const bg=g==="█"?c:`linear-gradient(${g==="▀"?c:"transparent"} 50%,${g==="▄"?c:"transparent"} 50%)`;
+      html+=`<span class="px" style="background:${bg}"></span>`;
+    }
+    html+="</div>";
+  }
+  el.innerHTML=html;
+}
+function svgParrot(PARROT,size){
+  let r="";
+  PARROT.forEach((row,y)=>[...row].forEach((p,x)=>{if(p!==".")r+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${colorOf(p)}"/>`;}));
+  return `<svg width="${size}" height="${size*12/14}" viewBox="0 0 14 12" shape-rendering="crispEdges">${r}</svg>`;
+}
+
+function build(){
+  const grid=document.getElementById("grid"); grid.innerHTML="";
+  const T=THEMES[theme];
+  for(const pal of PALETTES){
+    const card=document.createElement("div"); card.className="card"+(picked===pal.id?" picked":"");
+    card.innerHTML=`<h3>${pal.name}</h3><p class="why">${pal.why}</p>
+      <div class="term">
+        <div class="row" style="font-weight:700">Welcome back</div><div class="row"></div>
+        <div class="logo"></div><div class="row"></div>
+        <div class="row" style="color:${T.muted};font-style:italic">Compose your own coding agent.</div>
+      </div>
+      <div class="sizes">
+        <div>${svgParrot(pal.px,16)}<span>16</span></div>
+        <div>${svgParrot(pal.px,32)}<span>32</span></div>
+        <div>${svgParrot(pal.px,64)}<span>64</span></div>
+        <div style="margin-left:auto">${svgParrot(pal.px,140)}<span>README</span></div>
+      </div>
+      ${`<div class="pick"><button data-pick="${pal.id}" class="${picked===pal.id?"on":""}">${picked===pal.id?"✓ picked":"pick this"}</button></div>`}`;
+    card.querySelector(".logo")._px=pal.px;
+    grid.appendChild(card);
+  }
+  grid.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{picked=b.dataset.pick;build();frame();});
+}
+function frame(){
+  const ms=performance.now()-t0, k=strength(ms);
+  document.querySelectorAll(".logo").forEach(el=>renderParrot(el,el._px,ms/1000,k));
+  if(k>0)requestAnimationFrame(frame);
+}
+function replay(){t0=performance.now();requestAnimationFrame(frame);}
+
+document.querySelectorAll("[data-theme]").forEach(b=>b.onclick=()=>{theme=b.dataset.theme;document.body.className=theme;
+  document.querySelectorAll("[data-theme]").forEach(x=>x.classList.toggle("on",x===b));build();replay();});
+document.getElementById("replay").onclick=replay;
+document.getElementById("copy").onclick=()=>{
+  const pal=PALETTES.find(p=>p.id===picked);
+  const txt=`Paco parrot feedback\npicked beak: ${pal?pal.name:"(none)"} (colors: blue + gold)\ntheme checked: ${theme}\nnotes: ${document.getElementById("notes").value||"(none)"}`;
+  navigator.clipboard?.writeText(txt); document.getElementById("out").textContent=txt;
+};
+// A typo in the bitmap would draw garbage silently; fail loudly instead.
+for(const {id,px} of PALETTES){ if(px.length!==12||px.some(r=>r.length!==14||!/^[.ab]+$/.test(r))) throw new Error("bad parrot bitmap "+id);
+  for(let y=0;y<12;y+=2)for(let x=0;x<14;x++){const u=px[y][x],l=px[y+1][x];if(u!=="."&&l!=="."&&u!==l)throw new Error(`${id}: head and beak share cell ${x},${y/2}`);} }
+build(); replay();
+</script></body></html>

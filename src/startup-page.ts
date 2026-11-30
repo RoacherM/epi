@@ -8,29 +8,29 @@ const MAX_PANEL_WIDTH = 108;
 const SPLIT_LAYOUT_WIDTH = 84;
 const HERO_WIDTH = 36;
 
-/** The logo (docs/assets/paco-logo-dark.svg) as pixels: `a` accent (purple), `b` blue, `.` empty.
- * Two pixel rows make one terminal row, drawn with half blocks: a cell is about twice as tall as it
- * is wide, so the pixels come out about square. The mark is the first MARK_COLUMNS columns; the
- * lowercase wordmark `paco` follows. */
+/** The logo (docs/assets/paco-logo-dark.svg), a parrot head, as pixels: `a` head (blue), `b` beak
+ * (gold, open: an upper hook and a lower jaw), `.` empty; the eye is an empty pixel. Two pixel rows
+ * make one terminal row, drawn with half blocks: a cell is about twice as tall as it is wide, so the
+ * pixels come out about square. No pixel pair mixes head and beak, so one foreground color per cell
+ * is enough. */
 const LOGO_PIXELS = [
-  "aaaaaaaaaaaaaa.....................",
-  "aaaaaaaaaaaaaa.....................",
-  "...................................",
-  "...................................",
-  "bbbbbbbbbbbbbb..bbb...aa...bbb..aa.",
-  "bbbbbbbbbbbbbb..b..b....a.b....a..a",
-  "..bb......bb....b..b..aaa.b....a..a",
-  "..bb......bb....b..b.a..a.b....a..a",
-  "..bb......bb....b..b.a..a.b....a..a",
-  "..bb......bb....bbb...aaa..bbb..aa.",
-  "..bb......bb....b..................",
-  "..bb......bb....b..................",
+  "....aaaaa.....",
+  "..aaaaaaaa....",
+  ".aaaaaaaaabb..",
+  ".aaaaaaaaabbb.",
+  "aaaaa..aabbbbb",
+  "aaaaa..aabbbbb",
+  "aaaaaaaaa...bb",
+  "aaaaaaaaa....b",
+  "aaaaaaaabbb...",
+  "aaaaaaaa.bb...",
+  ".aaaaaaa......",
+  "..aaaaaa......",
 ] as const;
 const LOGO_WIDTH = LOGO_PIXELS[0].length;
-const MARK_COLUMNS = 14;
-const PIXEL_COLORS = { a: "accent", b: "syntaxFunction" } as const;
+const PIXEL_COLORS = { a: "syntaxFunction", b: "warning" } as const;
 /** What each pixel color brightens toward under the welcome-page shimmer, and how far. */
-const SHIMMER = { a: { to: "text", amount: 0.6 }, b: { to: "thinkingHigh", amount: 0.8 } } as const;
+const SHIMMER = { a: { to: "thinkingHigh", amount: 0.8 }, b: { to: "text", amount: 0.6 } } as const;
 // A typo in the bitmap would otherwise draw an uncolored block without any error.
 for (const row of LOGO_PIXELS) {
   if (row.length !== LOGO_WIDTH || !/^[.ab]+$/.test(row)) {
@@ -211,16 +211,11 @@ function logoRows(theme: PacoStartupTheme, columns: number, motion: Motion | und
   return rows;
 }
 
-function wordmark(theme: PacoStartupTheme): string {
-  return theme.bold(`${theme.fg("accent", "pa")}${theme.fg("syntaxFunction", "co")}`);
-}
-
-/** The mark and the wordmark side by side; just the mark, with the wordmark as text under it, when
- * the column is narrower than the whole logo. */
+/** The parrot; the name as plain text only when the column is too narrow to draw it. */
 function brandRows(theme: PacoStartupTheme, width: number, motion: Motion | undefined): string[] {
   return width >= LOGO_WIDTH
     ? logoRows(theme, LOGO_WIDTH, motion)
-    : [...logoRows(theme, MARK_COLUMNS, motion), "", wordmark(theme)];
+    : [theme.bold(theme.fg("syntaxFunction", "paco"))];
 }
 
 function projectState(identity: PacoRuntimeIdentity): string {
@@ -373,7 +368,8 @@ function renderNarrow(
     : [
         theme.bold("Welcome back"),
         "",
-        wordmark(theme),
+        ...brandRows(theme, innerWidth, motion),
+        "",
         theme.italic(theme.fg("muted", "Compose your own coding agent.")),
         "",
       ];

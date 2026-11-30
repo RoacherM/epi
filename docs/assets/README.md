@@ -16,4 +16,4 @@ node scripts/docs/capture-ui.mjs
 
 同一个 `render-terminal.py` 也用于各版本的 [特性展示](../showcase/README.md)录屏（多帧模式）；框线字符和盲文 spinner 由脚本自己画满格子，和终端一致。
 
-`paco-logo-dark.svg` 和 `paco-logo-light.svg` 是 README 顶部的 logo（按浏览器的深浅色主题切换）。标志是三个矩形加两条腿，比例以横杠粗细为单位：宽 7、高 6；字标 `paco` 用系统等宽字体，紫到蓝渐变。启动页里的同一个 logo 是 `src/startup-page.ts` 的 `LOGO_PIXELS`，用半格块字符画出。截图脚本把 `█▀▄` 画成实心矩形，和终端一样填满格子；用字体字形画会在行与行之间留缝。
+`paco-logo-dark.svg` 和 `paco-logo-light.svg` 是 README 顶部的 logo（按浏览器的深浅色主题切换）：一只像素鹦鹉头，14×12 像素，每像素 20px；头是主题的 `syntaxFunction` 蓝，喙是 `warning` 金、张着嘴（上喙带钩，下面一小块下颚），眼睛是留空的像素，没有字标（决策 BR1）。启动页里的同一个 logo 是 `src/startup-page.ts` 的 `LOGO_PIXELS`，用半格块字符画出；改像素时两边一起改。截图脚本把 `█▀▄` 画成实心矩形，和终端一样填满格子；用字体字形画会在行与行之间留缝。

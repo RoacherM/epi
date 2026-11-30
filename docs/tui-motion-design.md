@@ -25,7 +25,7 @@
 
 | # | 节点 | 目标文件 | 现状 | 改造规格 |
 |---|---|---|---|---|
-| **M1** | **启动欢迎页 Hero 区** | `src/startup-page.ts`<br>`src/extensions/runtime.ts` | `LOGO_PIXELS`（34×12 半块像素 → 6 行）纯静态渲染；`setHeader` 忽略了 `tui` 参数 | 默认采用 **双波流光半块 Logo**（高斯高光沿 `accent` 紫与 `syntaxFunction` 蓝扫掠）；支持可选 3D 几何体（`torus` / `icosa` / `helix`，10 行高 Z-buffer 渲染）与 5 种 `Look`（`original` / `dots` / `dither` / `ascii` / `binary`）。用户发送首条消息（`messageCount > 0`）后定时器自动停机 |
+| **M1** | **启动欢迎页 Hero 区** | `src/startup-page.ts`<br>`src/extensions/runtime.ts` | `LOGO_PIXELS`（当时 34×12 半块像素 → 6 行；现为 14×12 鹦鹉，决策 BR1）纯静态渲染；`setHeader` 忽略了 `tui` 参数 | 默认采用 **双波流光半块 Logo**（高斯高光沿 `accent` 紫与 `syntaxFunction` 蓝扫掠）；支持可选 3D 几何体（`torus` / `icosa` / `helix`，10 行高 Z-buffer 渲染）与 5 种 `Look`（`original` / `dots` / `dither` / `ascii` / `binary`）。用户发送首条消息（`messageCount > 0`）后定时器自动停机 |
 | **M2** | **启动页右侧分割线** | `src/startup-page.ts` (`assemblyRows`) | `ASSEMBLY` / `COMPOSITION` / `CONFIGURE` 之间为静态 `─` | 改为 **细线双向流光分割线（`renderPulseRule`）**：保持字符几何为 `─`/`━`（不使用会在部分字体下鼓包的连续 `●`），用 `borderMuted` → `accent` / `syntaxFunction` 的颜色亮度高斯波表现呼吸感 |
 | **M3** | **回合等待状态行 (`TurnStatus`)** | `src/tui/chrome.ts`<br>`src/tui/ext-host.ts` | 单字符盲文 `SPINNER = ["⠋", …]`（133ms） | 升级为 6 列宽的微缩动效（默认 `comet`：`···•●` 带高斯拖尾与紫青渐变；可选 `wave` / `braille`）；同时打通 `ext-host.ts:57` 的 `ui.setWorkingIndicator`，允许扩展替换或切换指示器样式 |
 | **M4** | **流式 Thinking 与运行中 Tool / Bash 竖轨** | `src/tui/assistant-block.ts`<br>`src/tui/tools/block.ts`<br>`src/tui/bash-block.ts` | 运行中第 0 列为纯色静态 `theme.fg("accent", "┃")` | 当块处于 `active / running` 状态时，第 0 列渲染自上而下滑动的高光脉冲轨（`│` ↔ `┃`，颜色在 `accent` 与 `thinkingHigh` 间按行高斯插值）；非流式或只有 1 行时退化为单色流光呼吸 |
