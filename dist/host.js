@@ -10,7 +10,7 @@ import { buildInlineExtensions } from "./extensions/index.js";
 import { isInteractivePiRun } from "./interactive.js";
 import { isListModelsRun, runListModels } from "./list-models.js";
 import { resolvePacoPaths } from "./paths.js";
-import { rewritePiOutput } from "./pi-output.js";
+import { defaultExportPath, rewritePiOutput, rewritePiText } from "./pi-output.js";
 import { findNearestProjectManifest, readProjectTrustDecision } from "./project.js";
 import { installProviderCostValidation } from "./provider-validation.js";
 import { createMagpieInlineExtension } from "./providers/magpie-extension.js";
@@ -289,7 +289,7 @@ export async function runPaco(argv) {
     if (isInteractivePiRun(args.passthrough, process.stdin.isTTY === true, process.stdout.isTTY === true)) {
         const tui = await import("./tui/start.js");
         // A failed startup (bind() rejecting) is reported here rather than by cli.ts, so it exits too.
-        const code = await tui.runTuiV2(prepared, extensionFactories).catch(reportRunFailure);
+        const code = await tui.runTuiV2(prepared, extensionFactories).catch((error) => reportRunFailure(error, rewritePiText));
         // Pi's interactive shutdown() ends in process.exit(0) too. Waiting for the event loop to drain
         // instead left the process running with the TUI gone whenever anything still held it open, such
         // as a compaction request that ignored its abort (dogfood D35, D41).
@@ -314,7 +314,9 @@ async function runNonTuiMode(prepared, extensionFactories) {
     // `--export` is the one run still left to Pi's CLI: it converts a session file and exits before
     // any session, extension or provider exists (decision N1).
     if (parsedPiArgs.export !== undefined) {
-        await piMain(prepared.piArgs, { extensionFactories });
+        // Without an output path the SDK names the file pi-session-<name>.html: give it Paco's name.
+        const outputArgs = parsedPiArgs.messages.length > 0 ? [] : [defaultExportPath(parsedPiArgs.export)];
+        await piMain([...prepared.piArgs, ...outputArgs], { extensionFactories });
         return;
     }
     // Before stdout is taken over: Pi's output guard binds process.stdout.write then (D54).

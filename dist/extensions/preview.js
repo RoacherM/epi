@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 import { ChangeLedger } from "./preview/ledger.js";
-import { isReviewNote, REVIEW_NOTE_ENTRY, ReviewNoteStore } from "./preview/notes.js";
+import { isReviewNote, isReviewNoteEntryType, REVIEW_NOTE_ENTRY, ReviewNoteStore } from "./preview/notes.js";
 /** The extension's own version, apart from Paco's (docs/architecture.md: built-in extensions are
  * versioned on their own; the change log is in docs/guide/preview.md, the tags are preview-v*). */
 export const PREVIEW_VERSION = "0.4.0";
@@ -142,7 +142,7 @@ export function createPreviewInlineExtension() {
                     // Notes are persisted as custom entries; a /reload or /resume rebuilds the store from the
                     // current branch only, so a note from an abandoned branch is not merged back in.
                     for (const entry of ctx.sessionManager.getBranch()) {
-                        if (entry.type === "custom" && entry.customType === REVIEW_NOTE_ENTRY && isReviewNote(entry.data)) {
+                        if (entry.type === "custom" && isReviewNoteEntryType(entry.customType) && isReviewNote(entry.data)) {
                             reviewNotes.restore(entry.data);
                         }
                     }

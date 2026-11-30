@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { createBashToolDefinition } from "@earendil-works/pi-coding-agent";
 
-import { renderPacoBasePrompt } from "../dist/system-prompt.js";
+import { PACO_PREAMBLE, renderPacoBasePrompt } from "../dist/system-prompt.js";
 
 // The SDK's own renderer, reached by file URL (the package's exports map hides it). Used only to
 // check that Paco's rebuilt prompt keeps the SDK's section layout apart from the parts Paco drops.
@@ -40,37 +40,60 @@ test("the SDK's bash guideline still names PI_*, so the filter that drops it is 
   assert.ok(guidelines.some((rule) => /\bPI_\*/.test(rule)), JSON.stringify(guidelines));
 });
 
-test("Paco's base prompt is the SDK layout with Paco's preamble, no SDK docs and no PI_* guideline", () => {
-  const input = options({
-    toolGuidelines: {
-      read: ["Use read to examine files."],
-      bash: createBashToolDefinition("/fixture/work").promptGuidelines ?? [],
-    },
-  });
-  const paco = renderPacoBasePrompt(input);
-  const sdkSections = sdkPrompt.buildSystemPromptSections(options());
-  delete sdkSections.docs;
-  sdkSections.preamble = "You are Paco, a terminal coding agent. Help users inspect files, run commands, and modify code.";
+const bashGuidelines = createBashToolDefinition("/fixture/work").promptGuidelines ?? [];
 
-  assert.equal(paco, Object.values(sdkSections).join("\n\n"));
+/** The SDK's own rendering of `input` (no custom prompt), with only what Paco drops removed: its
+ * preamble (Paco's instead), its <docs> section and the bash `PI_*` guideline line. */
+function sdkLayout(input) {
+  const sections = sdkPrompt.buildSystemPromptSections({ ...input, customPrompt: undefined });
+  delete sections.docs;
+  sections.preamble = PACO_PREAMBLE;
+  if (sections.rules !== undefined) sections.rules = sections.rules.replace(/\n- [^\n]*\bPI_\*[^\n]*/, "");
+  return Object.values(sections).join("\n\n");
+}
+
+/** What a Paco session hands the renderer: Paco's preamble as the SDK's custom base prompt. */
+const session = (overrides = {}) => options({ customPrompt: PACO_PREAMBLE, ...overrides });
+
+test("Paco's prompt is the SDK layout with Paco's preamble, no SDK docs and no PI_* guideline", () => {
+  const input = { toolGuidelines: { read: ["Use read to examine files."], bash: bashGuidelines } };
+  const paco = renderPacoBasePrompt(session(input));
+  assert.equal(paco, sdkLayout(options(input)));
+  assert.match(paco, /<tools>[\s\S]*<rules>/);
   assert.doesNotMatch(paco, /running inside pi|PI_\*|pi-coding-agent|\bPi\b|<docs>/);
   assert.match(paco, /<mcp_servers>\n- docs: documentation server\n<\/mcp_servers>$/);
 });
 
-test("a section of the same name replaces Paco's in place; a forced prompt passes through untouched", () => {
-  const replaced = renderPacoBasePrompt(options({ sections: { cwd: "/elsewhere" } }));
-  assert.match(replaced, /<cwd>\n\/elsewhere\n<\/cwd>$/);
-  assert.equal(replaced.match(/<cwd>/g).length, 1);
-
-  assert.equal(renderPacoBasePrompt(options({ forceSystemPrompt: "FORCED" })), "FORCED");
+test("a section of the same name replaces Paco's in place, not at the end", () => {
+  const input = { sections: { rules: "- Own rule.", mcp_servers: "- docs: documentation server" } };
+  const replaced = renderPacoBasePrompt(session(input));
+  assert.equal(replaced, sdkLayout(options(input)));
+  assert.match(replaced, /<\/tools>\n\n<rules>\n- Own rule\.\n<\/rules>\n\n<project_context>/);
+  assert.equal(replaced.match(/<rules>/g).length, 1);
 });
 
-test("a custom prompt replaces the preamble, tools and rules; hidden tools stay out of the list", () => {
+test("hidden readers keep the SDK's skill hint: the other reader, or no tool named", () => {
+  for (const hiddenTools of [["read"], ["read", "bash"]]) {
+    const input = { hiddenTools };
+    assert.equal(renderPacoBasePrompt(session(input)), sdkLayout(options(input)), hiddenTools.join(","));
+  }
+});
+
+test("a prompt an extension wrapped gets Paco's tools and rules back; a full replacement is kept", () => {
+  const input = session({ toolGuidelines: { bash: bashGuidelines } });
+  // What the SDK shows the extension as event.systemPrompt: Paco's base, no tools or rules.
+  const shown = sdkPrompt.buildSystemPrompt(input);
+  assert.match(shown, /^You are Paco[^\n]*\n\n<project_context>/);
+  const wrapped = renderPacoBasePrompt({ ...input, forceSystemPrompt: `${shown}\n\nSUFFIX` });
+  assert.equal(wrapped, `${renderPacoBasePrompt(input)}\n\nSUFFIX`);
+  assert.doesNotMatch(wrapped, /PI_\*/);
+
+  assert.equal(renderPacoBasePrompt({ ...input, forceSystemPrompt: "FORCED" }), "FORCED");
+});
+
+test("any other custom prompt replaces the preamble, tools and rules, as in the SDK", () => {
   const custom = renderPacoBasePrompt(options({ customPrompt: "CUSTOM" }));
   assert.match(custom, /^CUSTOM\n\n<project_context>/);
   assert.doesNotMatch(custom, /<tools>|<rules>/);
-
-  const hidden = renderPacoBasePrompt(options({ hiddenTools: ["edit"] }));
-  assert.doesNotMatch(hidden, /- edit: Edit files/);
-  assert.match(hidden, /- read: Read file contents\n- bash: Execute bash commands\n/);
+  assert.equal(custom, Object.values(sdkPrompt.buildSystemPromptSections(options({ customPrompt: "CUSTOM" }))).join("\n\n"));
 });

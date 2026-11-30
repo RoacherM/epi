@@ -29,6 +29,12 @@ function createFixture() {
   writeFileSync(join(bundle, "state", "auth.json"), '{"secret":"must-not-copy"}\n', "utf8");
   writeFileSync(join(bundle, "state", "trust.json"), '{"trusted":true}\n', "utf8");
   writeFileSync(join(bundle, "state", "sessions", "old.jsonl"), "stale\n", "utf8");
+  writeFileSync(join(bundle, "state", "mcp-auth.json"), '{"token":"must-not-copy"}\n', "utf8");
+  writeFileSync(join(bundle, "web-auth.json"), '{"exa":"must-not-copy"}\n', "utf8");
+  // A bundle from before the state dir was renamed (decision NM4).
+  mkdirSync(join(bundle, "pi", "sessions"), { recursive: true });
+  writeFileSync(join(bundle, "pi", "auth.json"), '{"secret":"must-not-copy"}\n', "utf8");
+  writeFileSync(join(bundle, "pi", "sessions", "legacy.jsonl"), "stale\n", "utf8");
   writeFileSync(join(bundle, "runtime", "stale"), "stale\n", "utf8");
   writeFileSync(join(bundle, ".env"), "SECRET=must-not-copy\n", "utf8");
   return { fixtureRoot, bundle };
@@ -119,6 +125,11 @@ test("benchmark adapter emits reproducible isolated trial artifacts without glob
     assert.equal(existsSync(join(first.outputDir, "paco-home", "state", "trust.json")), false);
     assert.equal(existsSync(join(first.outputDir, "paco-home", "state", "sessions", "old.jsonl")), false);
     assert.equal(existsSync(join(first.outputDir, "paco-home", "runtime", "stale")), false);
+    for (const outputDir of [first.outputDir, baseline.outputDir]) {
+      assert.equal(existsSync(join(outputDir, "paco-home", "state", "mcp-auth.json")), false, outputDir);
+      assert.equal(existsSync(join(outputDir, "paco-home", "web-auth.json")), false, outputDir);
+      assert.equal(existsSync(join(outputDir, "paco-home", "pi")), false, outputDir);
+    }
     assert.equal(existsSync(join(first.outputDir, "paco-home", ".env")), false);
     const events = readFileSync(join(first.outputDir, "events.jsonl"), "utf8")
       .trim()

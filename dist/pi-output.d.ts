@@ -26,6 +26,9 @@ export declare function piProviderLoginHelp(): string;
  * (D57); Paco's guidance is one line, so the codes inside Pi's go with it.
  */
 export declare function rewritePiText(text: string): string;
+/** The default `--export` / `/export` file name. The SDK's is `<APP_NAME>-session-<name>.html`
+ * (core/export-html/index.js), i.e. `pi-session-...`, so Paco always passes its own. */
+export declare function defaultExportPath(sessionFile: string): string;
 /**
  * For print/json/rpc, where Pi's mode runners write: `-p`'s errors on stderr, and rpc/json's JSON
  * lines on stdout (output-guard.js takes the stdout write installed here as its raw write). There

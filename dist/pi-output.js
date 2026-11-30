@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { getDocsPath } from "@earendil-works/pi-coding-agent";
 import { builtInOffInstruction } from "./assembly.js";
 /** Paco's own hint after an extension load failure, in every mode. Pi's (`Start without extensions
@@ -68,6 +68,18 @@ const SGR_LINE_BREAK = String.raw `(?:\x1b\[[\d;]*m)*\r?\n(?:\x1b\[[\d;]*m)*`;
  * (D57); Paco's guidance is one line, so the codes inside Pi's go with it.
  */
 export function rewritePiText(text) {
+    return rewriteLoginHelp(text).replaceAll(SDK_SESSION_FILE_ERROR, PACO_SESSION_FILE_ERROR);
+}
+/** The SDK names itself (its package's `APP_NAME`) when `--session` or `--export` gets a file that
+ * is not a session (core/session-manager.js). */
+const SDK_SESSION_FILE_ERROR = "Session file is not a valid pi session: ";
+const PACO_SESSION_FILE_ERROR = "Session file is not a valid Paco session: ";
+/** The default `--export` / `/export` file name. The SDK's is `<APP_NAME>-session-<name>.html`
+ * (core/export-html/index.js), i.e. `pi-session-...`, so Paco always passes its own. */
+export function defaultExportPath(sessionFile) {
+    return `paco-session-${basename(sessionFile, ".jsonl")}.html`;
+}
+function rewriteLoginHelp(text) {
     if (!text.includes("Use /login to log into a provider"))
         return text;
     const pi = piProviderLoginHelp();

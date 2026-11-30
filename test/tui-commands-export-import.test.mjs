@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -127,4 +127,19 @@ test("/import refuses a session file whose cwd belongs to a different project", 
   // The current session is unaffected: it still answers normally.
   assert.match(marks.afterStillHere.slice(marks.afterImportAttempt.length), /ECHO:still here\?/);
   assert.match(out, /EXIT=0/);
+});
+
+// Issue #18: the SDK's default name is pi-session-<name>.html (its APP_NAME); Paco's is its own.
+test("/export without a path names the file paco-session-<session>.html", (t) => {
+  const { marks, root } = runApp(t, [fixture("switchto-extension.mjs")], [
+    ["waitReady"],
+    ["type", "hello there"], ["key", "enter"], ["wait", 800], ["mark", "afterReply"],
+    ["type", "/export"], ["key", "enter"], ["wait", 400], ["mark", "afterExport"],
+    ["key", "ctrl+d"],
+  ]);
+  assert.match(marks.afterExport.slice(marks.afterReply.length), /Session exported to: paco-session-[^\s]+\.html/);
+  const html = readdirSync(root).filter((name) => name.endsWith(".html"));
+  assert.equal(html.length, 1, html.join(", "));
+  assert.match(html[0], /^paco-session-.+\.html$/);
+  assert.match(decodedSessionData(join(root, html[0])), /ECHO:hello there/);
 });

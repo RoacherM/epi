@@ -5,7 +5,7 @@ import { basename, dirname, resolve } from "node:path";
 import type { InlineExtension } from "@earendil-works/pi-coding-agent";
 
 import { ChangeLedger } from "./preview/ledger.js";
-import { isReviewNote, REVIEW_NOTE_ENTRY, ReviewNoteStore } from "./preview/notes.js";
+import { isReviewNote, isReviewNoteEntryType, REVIEW_NOTE_ENTRY, ReviewNoteStore } from "./preview/notes.js";
 import type { PageStart } from "./preview/page.js";
 import type { PaneSource, PlayerHost, PlayerPane } from "./preview/player-pane.js";
 
@@ -154,7 +154,7 @@ export function createPreviewInlineExtension(): InlineExtension {
           // Notes are persisted as custom entries; a /reload or /resume rebuilds the store from the
           // current branch only, so a note from an abandoned branch is not merged back in.
           for (const entry of ctx.sessionManager.getBranch()) {
-            if (entry.type === "custom" && entry.customType === REVIEW_NOTE_ENTRY && isReviewNote(entry.data)) {
+            if (entry.type === "custom" && isReviewNoteEntryType(entry.customType) && isReviewNote(entry.data)) {
               reviewNotes.restore(entry.data);
             }
           }

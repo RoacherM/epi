@@ -272,8 +272,29 @@ case "$expected_sha256" in
 esac
 [ "${#expected_sha256}" -eq 64 ] || die "invalid package SHA-256 length"
 
-bin_dir=${custom_dir:-${PACO_BIN_DIR:-${PACO_LAUNCHER_BIN_DIR:-$HOME/.local/bin}}}
+# Paco was called Epi up to 0.2.10 (decision NM4). That version's `epi update` runs this script
+# with Epi's own names for the launcher it replaces: the paco launcher goes next to the epi one and
+# reuses its Bun, unless that Bun is Epi's private copy, which goes away with Epi's directory.
+# Epi's release root (EPI_INSTALL_DIR) is never reused: its `current` link must keep pointing at
+# Epi so the epi command works until the user removes it.
+legacy_epi_home=${EPI_HOME:-$HOME/.epi}
+legacy_epi_install=${EPI_INSTALL_DIR:-$legacy_epi_home}
+if [ -z "${PACO_BUN:-}${PACO_LAUNCHER_BUN:-}" ] && [ -n "${EPI_BUN:-}" ]; then
+  case "$EPI_BUN" in
+    "$legacy_epi_install"/*) ;;
+    *) PACO_LAUNCHER_BUN=$EPI_BUN ;;
+  esac
+fi
+
+bin_dir=${custom_dir:-${PACO_BIN_DIR:-${PACO_LAUNCHER_BIN_DIR:-${EPI_BIN_DIR:-$HOME/.local/bin}}}}
 install_dir=${PACO_INSTALL_DIR:-${PACO_LAUNCHER_INSTALL_DIR:-${PACO_HOME:-$HOME/.paco}}}
+# Where paco itself reads its data: PACO_HOME, else ~/.paco (src/paths.ts), whatever install_dir is.
+paco_home=${PACO_HOME:-$HOME/.paco}
+# Decided before paco first runs below, so the reminder never depends on what that run creates.
+epi_migration_needed=false
+if [ -d "$legacy_epi_home" ] && [ ! -e "$paco_home/state" ]; then
+  epi_migration_needed=true
+fi
 
 case "$bin_dir" in
   /*) ;;
@@ -404,12 +425,16 @@ if [ -n "$resolved_paco" ] && [ "$resolved_paco" != "$paco_bin" ]; then
   printf 'If it is from an older npm install, remove it with "npm uninstall -g paco" or place %s earlier in PATH.\n' "${clean_bin_dir}"
 fi
 
-# Paco was called Epi up to 0.2.10 and kept its data in ~/.epi. Paco never reads it; say how to
-# carry it over instead of moving a user's logins and sessions behind their back.
-if [ -d "$HOME/.epi" ] && [ ! -e "$install_dir/state" ]; then
-  printf '\nFound Epi data at %s. Paco does not read it. To keep logins, sessions and your Manifest:\n' "$HOME/.epi"
-  printf '  mv ~/.epi/pi %s/state\n' "$install_dir"
-  printf '  mv ~/.epi/epi.json %s/paco.json   # then rename "epi:*" built-ins to "paco:*"\n' "$install_dir"
-  printf 'Move ~/.epi/{skills,agents,mcp.json,hooks.json} too if you have them, and rename each project'"'"'s .epi/epi.json to .paco/paco.json.\n'
-  printf 'The old epi command keeps working until you delete ~/.epi and its launcher.\n'
+# Paco never reads Epi's data; say how to carry it over instead of moving a user's logins and
+# sessions behind their back. Nothing is deleted or overwritten: the destination does not exist yet.
+if [ "$epi_migration_needed" = true ]; then
+  epi_q=$(sh_quote "$legacy_epi_home")
+  paco_q=$(sh_quote "$paco_home")
+  printf '\nFound Epi data at %s. Paco does not read it. To keep your logins, sessions and Manifest, before you run paco:\n' "$legacy_epi_home"
+  printf '  mkdir -p %s\n' "$paco_q"
+  printf '  mv -n %s/pi %s/state\n' "$epi_q" "$paco_q"
+  printf '  mv -n %s/epi.json %s/paco.json\n' "$epi_q" "$paco_q"
+  printf 'Then move whatever else you keep in %s into %s (skills, agents, mcp.json, hooks.json, web.json, web-auth.json, files your Manifest names by relative path, runtime/dispatch/sessions),\n' "$legacy_epi_home" "$paco_home"
+  printf 'rename "epi:*" built-ins to "paco:*" in your Manifests, and each project'"'"'s .epi/epi.json to .paco/paco.json.\n'
+  printf 'Keep %s until paco works; the old epi command keeps working until you remove it. Details: docs/guide/install.md in the Paco repository.\n' "$legacy_epi_home"
 fi

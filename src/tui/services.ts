@@ -29,6 +29,7 @@ import { BUILT_IN_EXTENSION_NAMES, type BuiltInExtensionName } from "../manifest
 import { PacoArgumentError } from "../errors.js";
 import { extensionLoadFailureHint } from "../pi-output.js";
 import { notRunningWarnings, settleRegisteredProviders } from "../provider-startup.js";
+import { PACO_PREAMBLE } from "../system-prompt.js";
 import { crossProjectRefusal, type ProjectIdentity } from "./project-guard.js";
 
 export interface PacoSessionOptions {
@@ -488,6 +489,8 @@ export async function createPacoRuntime(options: PacoSessionOptions): Promise<Ag
         noThemes: true,
         noContextFiles: true,
         systemPrompt: "",
+        // Paco's base prompt, never the SDK default: see src/system-prompt.ts.
+        systemPromptOverride: () => PACO_PREAMBLE,
         appendSystemPrompt: [""],
         additionalExtensionPaths: options.externalExtensionPaths,
         extensionFactories: options.extensionFactories,

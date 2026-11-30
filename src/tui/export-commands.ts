@@ -2,6 +2,7 @@
 // Mirrors Pi's handleExportCommand, handleImportCommand (interactive-mode.js).
 import type { CommandHost } from "./command-host.js";
 import { confirmInEditorSlot } from "./dialogs.js";
+import { defaultExportPath } from "../pi-output.js";
 import { errorText } from "./errors.js";
 import { crossProjectRefusal } from "./project-guard.js";
 
@@ -25,7 +26,9 @@ export async function runExport(host: CommandHost, args: string): Promise<void> 
       const filePath = host.session().exportToJsonl(outputPath);
       host.notice(`Session exported to: ${filePath}`);
     } else {
-      const filePath = await host.session().exportToHtml(outputPath, { ...(host.theme.name === undefined ? {} : { themeName: host.theme.name }) });
+      const sessionFile = host.session().sessionFile;
+      const target = outputPath ?? (sessionFile === undefined ? undefined : defaultExportPath(sessionFile));
+      const filePath = await host.session().exportToHtml(target, { ...(host.theme.name === undefined ? {} : { themeName: host.theme.name }) });
       host.notice(`Session exported to: ${filePath}`);
     }
   } catch (error) {

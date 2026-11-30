@@ -1,1 +1,1 @@
-{"version":3,"file":"system-prompt.d.ts","sourceRoot":"","sources":["../src/system-prompt.ts"],"names":[],"mappings":"AAAA,OAAO,EAEL,KAAK,kCAAkC,EACxC,MAAM,iCAAiC,CAAC;AAoEzC;;yFAEyF;AACzF,wBAAgB,oBAAoB,CAAC,OAAO,EAAE,kCAAkC,GAAG,MAAM,CA4BxF"}
+{"version":3,"file":"system-prompt.d.ts","sourceRoot":"","sources":["../src/system-prompt.ts"],"names":[],"mappings":"AAAA,OAAO,EAEL,KAAK,kCAAkC,EACxC,MAAM,iCAAiC,CAAC;AAEzC;;;;;;;;;;;;;;;;;;;GAmBG;AAEH,eAAO,MAAM,aAAa,oGACyE,CAAC;AAwEpG;;yBAEyB;AACzB,wBAAgB,oBAAoB,CAAC,OAAO,EAAE,kCAAkC,GAAG,MAAM,CA0BxF"}

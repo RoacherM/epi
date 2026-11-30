@@ -152,6 +152,9 @@ export interface DispatchHostAdapter {
   sharedDaemonNames?: readonly string[];
   /** Binds this root to a named external inbox and schedule target. */
   inboxTarget?: string;
+  /** How a user binds the target, for the `schedule` error when none is bound (default: this
+   * adapter's `inboxTarget` or `PI_DISPATCH_INBOX`). */
+  inboxHint?: string;
   /** Upper bound of the print-mode / worker settle drain. */
   drainMaxMs?: number;
   /** Sync window before `bash` in `"auto"` mode detaches as `bg_<id>` (default 120000 ms). */

@@ -317,5 +317,6 @@ Environment:
   PACO_TUI_ESC_TIMEOUT        Milliseconds to wait after a lone ESC (default 10, 100 over SSH)
   PACO_CLIPBOARD_OSC52        Set to 1 to also copy through the terminal (OSC 52)
   PACO_CODEMODE_MAX_WORKERS   Maximum codemode workers alive at once (default 2)
+  PACO_DISPATCH_INBOX         Name of the external inbox and schedule target this session serves
 `;
 }

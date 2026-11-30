@@ -12,6 +12,7 @@ import { BUILT_IN_EXTENSION_NAMES } from "../manifest.js";
 import { PacoArgumentError } from "../errors.js";
 import { extensionLoadFailureHint } from "../pi-output.js";
 import { notRunningWarnings, settleRegisteredProviders } from "../provider-startup.js";
+import { PACO_PREAMBLE } from "../system-prompt.js";
 import { crossProjectRefusal } from "./project-guard.js";
 /** The initial runtime's error diagnostics. `message` is what the TUI path prints; a host that
  * prints diagnostics its own way (print/json/rpc: Pi's `Error: ` / `Warning: ` lines) reads the rest. */
@@ -385,6 +386,8 @@ export async function createPacoRuntime(options) {
                 noThemes: true,
                 noContextFiles: true,
                 systemPrompt: "",
+                // Paco's base prompt, never the SDK default: see src/system-prompt.ts.
+                systemPromptOverride: () => PACO_PREAMBLE,
                 appendSystemPrompt: [""],
                 additionalExtensionPaths: options.externalExtensionPaths,
                 extensionFactories: options.extensionFactories,

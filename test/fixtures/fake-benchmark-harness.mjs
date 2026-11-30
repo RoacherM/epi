@@ -2,24 +2,21 @@
 
 import { setTimeout as delay } from "node:timers/promises";
 
-import { VERSION as PI_VERSION } from "@earendil-works/pi-coding-agent";
-
 import { PACO_PACKAGE_VERSION as PACO_VERSION } from "./paco-package-version.mjs";
 
 const args = process.argv.slice(2);
 if (args.includes("--dry-run")) {
   process.stdout.write(`${JSON.stringify({
     pacoVersion: PACO_VERSION,
-    piVersion: PI_VERSION,
     pacoHome: process.env.PACO_HOME,
-    agentDir: `${process.env.PACO_HOME}/pi`,
+    agentDir: `${process.env.PACO_HOME}/state`,
     globalManifest: `${process.env.PACO_HOME}/paco.json`,
     projectDiscovery: "ignored",
     rules: [],
     skills: [],
     inlineExtensions: [],
     externalExtensions: [],
-    piArgs: ["--no-extensions", "--no-skills"],
+    resourceArgs: ["--no-extensions", "--no-skills"],
   }, null, 2)}\n`);
   process.exit(0);
 }

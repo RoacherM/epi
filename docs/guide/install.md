@@ -51,28 +51,38 @@ paco update
 
 ## 从 Epi 迁移
 
-Paco 在 0.2.10 及以前叫 Epi。Paco 不读取 `~/.epi`，也不自动迁移任何东西；安装时发现 `~/.epi` 会打印一条提醒。要保留登录、会话和 Manifest，在装好 Paco 之后、第一次启动 `paco` 之前手动搬迁（已经有 `~/.paco/state` 时，先把它删掉或改名，否则 `mv` 会把旧目录放进它里面）：
+Paco 在 0.2.10 及以前叫 Epi。Paco 不读取 `~/.epi`，也不自动迁移任何东西；安装时发现 `~/.epi` 而 Paco 还没有 `state/` 目录，会打印下面这些命令（路径按你的 `EPI_HOME`、`PACO_HOME` 算好）。用 Epi 0.2.10 的 `epi update` 升级时，`paco` 启动器装在 `epi` 旁边，并沿用它的 Bun（Epi 私有的那份除外）；`epi` 本身保持可用。
+
+在第一次启动 `paco` 之前搬。下面的 `mv -n` 不会覆盖已有文件；如果 `~/.paco/state` 已经存在（已经用过 `paco`），先把它改名留着（`mv ~/.paco/state ~/.paco/state.paco`），不要删：
 
 ```bash
-mv ~/.epi/pi ~/.paco/state
-mv ~/.epi/epi.json ~/.paco/paco.json
-# 有哪个搬哪个
-mv ~/.epi/skills ~/.epi/agents ~/.epi/mcp.json ~/.epi/hooks.json ~/.paco/
+mkdir -p ~/.paco
+mv -n ~/.epi/pi ~/.paco/state            # 登录、设置、模型目录、会话、项目信任
+mv -n ~/.epi/epi.json ~/.paco/paco.json  # 全局 Manifest
 ```
+
+`~/.epi` 里其他你自己的东西也搬到 `~/.paco` 同样的位置，有哪个搬哪个：
+
+- `skills/`、`agents/`、`mcp.json`、`hooks.json`
+- `web.json`、`web-auth.json`（Web 检索的配置和 API key）
+- Manifest 里用相对路径引用的文件（如 `RULES.md`、本地扩展），相对路径按 `paco.json` 所在目录解析
+- `runtime/dispatch/sessions/`（子任务的对话，按 id 恢复时要用）
+
+`releases/`、`current`、`runtime/bun` 是 Epi 自己的安装，不要搬。
 
 每个用过 Epi 的项目里：
 
 ```bash
-mv .epi .paco && mv .paco/epi.json .paco/paco.json
+mv -n .epi .paco && mv -n .paco/epi.json .paco/paco.json
 ```
 
 然后：
 
 - 把全局和项目 Manifest 里的内建能力名 `epi:task`、`epi:mcp`、`epi:hooks`、`epi:web` 改成 `paco:task`、`paco:mcp`、`paco:hooks`、`paco:web`（`disable`、`extensions` 里都要改）。
 - 把环境变量 `EPI_*` 改成对应的 `PACO_*`（如 `EPI_HOME` → `PACO_HOME`）。
-- 确认 `paco` 正常后，删掉旧启动器和旧目录：`rm ~/.local/bin/epi`，再删 `~/.epi`。
+- 用 `paco` 确认登录、`/resume` 和 `/review` 里的批注都在之后，再删旧启动器（`rm ~/.local/bin/epi`，或 `epi update` 时的那个目录）和 `~/.epi`。
 
-会话存在 `state/sessions` 下，搬迁后 `/resume`、`-c` 照常可用。
+会话存在 `state/sessions` 下，搬迁后 `/resume`、`-c` 照常可用；Epi 写下的 `/review` 批注也照常显示。
 
 ## 从源码构建
 

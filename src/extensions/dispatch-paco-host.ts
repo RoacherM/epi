@@ -56,6 +56,8 @@ export function createPacoDispatchHost(
     rewriteOutputText: rewritePiText,
     sharedDaemonNames: PACO_SHARED_DAEMON_NAMES,
     usageEntryType: "paco:task-usage",
+    // src/pi-env.ts bridges it to the dispatch extension's own variable at paco's entry.
+    inboxHint: "set PACO_DISPATCH_INBOX when starting paco",
     workerBootstrapModule: pacoWorkerBootstrapUrl(),
     workerBootstrapOptions: (request) => ({
       ...request,

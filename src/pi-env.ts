@@ -53,6 +53,23 @@ export const PI_ENV_RULES: Readonly<Record<string, PiEnvRule>> = {
 };
 
 /**
+ * The built-in dispatch extension's own `PI_DISPATCH_*` settings (src/extensions/dispatch/types.ts,
+ * runtime.ts), isolated the same way at paco's entry (issue #18): a value left in the user's shell
+ * must not change which tools the model gets (`PI_DISPATCH_DEPTH` removes `task`,
+ * `PI_DISPATCH_INBOX` adds `outbox`) or which extensions a worker loads. Workers are not paco
+ * entries and keep what their host gives them: the worker host sets `PI_DISPATCH_DEPTH=1`, and
+ * src/dispatch-paco-worker.ts mirrors it as `PACO_DISPATCH_DEPTH`, so a `paco` started inside a
+ * worker still cannot delegate (docs/dispatch-design.md §2.2). Dispatch's process bookkeeping
+ * (pgid ledgers, cookie, chained BASH_ENV: src/extensions/dispatch/reaper.ts) is a parent-to-child
+ * protocol, not configuration, and passes through so a parent still reaps a nested paco's children.
+ */
+export const DISPATCH_ENV_RULES: Readonly<Record<string, PiEnvRule>> = {
+  PI_DISPATCH_DEPTH: { kind: "bridged", paco: "PACO_DISPATCH_DEPTH" },
+  PI_DISPATCH_INBOX: { kind: "bridged", paco: "PACO_DISPATCH_INBOX" },
+  PI_DISPATCH_WORKER_EXTENSIONS: { kind: "cleared" },
+};
+
+/**
  * `PI_*` names that appear in Pi's code but are not inputs Pi reads: Pi writes them for child
  * processes, or the name is not an environment variable at all. Listed so the pin test can tell
  * them apart from an unclassified read.
@@ -94,10 +111,11 @@ export const PI_ENV_NOT_READ: readonly string[] = [
  * fails on that error before any tool runs, while --help/--version still work.
  */
 export function isolatePiEnvironment(env: NodeJS.ProcessEnv): void {
-  for (const name of Object.keys(PI_ENV_RULES)) {
+  const rules = { ...PI_ENV_RULES, ...DISPATCH_ENV_RULES };
+  for (const name of Object.keys(rules)) {
     delete env[name];
   }
-  for (const [name, rule] of Object.entries(PI_ENV_RULES)) {
+  for (const [name, rule] of Object.entries(rules)) {
     if (rule.kind === "bridged" && env[rule.paco] !== undefined) {
       env[name] = env[rule.paco];
     }

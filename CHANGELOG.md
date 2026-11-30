@@ -7,7 +7,9 @@
 - **全链路改名 Epi → Paco**：命令 `paco`、`~/.paco`、项目 `.paco/`、`paco.json`、`PACO_*` 环境变量、`paco:*` 内置扩展、`/paco`、Hook 频道 `paco/hooks/task/v1`。旧的 `~/.epi` 不读也不自动搬，安装时会打印手动迁移步骤，见 [从 Epi 迁移](docs/guide/install.md#从-epi-迁移)。
 - **运行状态目录改为 `~/.paco/state`**（原 `<home>/pi`）；Skill 自动发现只拒绝指向状态目录的根，不再对 `~/.pi`、`.pi/` 做任何特殊处理。
 - **系统提示词由 Paco 自己生成**：不再沿用 SDK 默认 prompt（`running inside pi`、`PI_*` 提示、指向 SDK 文档的 `<docs>`），主会话与子代理的 Runtime Contract 只说 Paco，清单去掉 `engine` 等字段，`paths.agentDir` 改名 `paths.stateDir`。
-- **面向用户的输出不再提 Pi**：`paco --version` 只打一行 `paco <版本>`；`--dry-run` 去掉 `piVersion`、`sdkEntry`，`piResourceArgs` 改名 `resourceArgs`；`--help` 环境变量逐个说明；启动页换成 paco 字标。
+- **SDK 的默认提示词哪里都看不到**：会话文件、`--mode json`、rpc、导出和 Manifest 扩展读到的提示词也是 Paco 的；扩展在提示词外包一层时，工具和规则段照常保留。shell 里留下的 `PI_DISPATCH_*` 不再改变模型拿到的工具，外部收件箱改用 `PACO_DISPATCH_INBOX`。
+- **从 Epi 升级**：Epi 0.2.10 的 `epi update` 会把 `paco` 装在 `epi` 旁边并保留 `epi`；安装提示按 `PACO_HOME` 给出不覆盖文件的 `mv -n` 命令；Epi 写下的 `/review` 批注照常显示；基准测试不再把 MCP、Web 检索的凭据和旧 `pi/` 目录复制进结果。
+- **面向用户的输出不再提 Pi**：`not a valid pi session` 改为 Paco，导出的默认文件名改为 `paco-session-*.html`；`paco --version` 只打一行 `paco <版本>`；`--dry-run` 去掉 `piVersion`、`sdkEntry`，`piResourceArgs` 改名 `resourceArgs`；`--help` 环境变量逐个说明；启动页换成 paco 字标。
 
 **0.2.10：异步调度路由与 KV-Cache 稳定化（DP2）、定点死循环提醒与 Magpie 会话亲和**
 

@@ -189,3 +189,44 @@ test("isolatePiEnvironment: an unusable PACO_HOME leaves the agent dir unset; PA
   // "" stays "": Pi itself treats an empty PI_CODING_AGENT_SESSION_DIR as unset.
   assert.deepEqual(env, { PACO_HOME: "relative", PACO_SESSION_DIR: "", PI_CODING_AGENT_SESSION_DIR: "", OTHER: "kept" });
 });
+
+// Issue #18: the dispatch extension's own PI_DISPATCH_* settings are isolated like Pi's, its
+// process bookkeeping is not (src/pi-env.ts DISPATCH_ENV_RULES).
+test("isolatePiEnvironment: PI_DISPATCH_* settings come only from PACO_DISPATCH_*; bookkeeping passes through", () => {
+  const env = {
+    PI_DISPATCH_DEPTH: "1", PI_DISPATCH_INBOX: "shell", PI_DISPATCH_WORKER_EXTENSIONS: "/x.mjs",
+    PI_DISPATCH_COOKIE: "cookie", PI_DISPATCH_PGID_LEDGER: "/ledger", PACO_DISPATCH_INBOX: "paco", PACO_HOME: "relative",
+  };
+  isolatePiEnvironment(env);
+  assert.deepEqual(env, {
+    PI_DISPATCH_INBOX: "paco", PI_DISPATCH_COOKIE: "cookie", PI_DISPATCH_PGID_LEDGER: "/ledger",
+    PACO_DISPATCH_INBOX: "paco", PACO_HOME: "relative",
+  });
+});
+
+const captureExtension = fileURLToPath(new URL("./fixtures/prompt-capture-extension.mjs", import.meta.url));
+
+/** The tool names `paco -p` declares to the model, with `env` on top of a clean environment. */
+function declaredTools(t, env) {
+  const f = fixture(t, [captureExtension]);
+  const capture = join(f.root, "capture.json");
+  const result = spawnSync(process.execPath, [cliPath, "--no-project", "--model", "paco-faux/capture", "-p", "hi"], {
+    cwd: f.project,
+    env: { PATH: process.env.PATH, HOME: f.home, PACO_HOME: f.pacoHome, PACO_OFFLINE: "1", PACO_PROMPT_CAPTURE_OUT: capture, ...env },
+    input: "",
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+  assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+  return JSON.parse(readFileSync(capture, "utf8")).tools;
+}
+
+test("PI_DISPATCH_DEPTH and PI_DISPATCH_INBOX left in the shell do not change the model's tools; PACO_DISPATCH_* do", (t) => {
+  const clean = declaredTools(t, {});
+  assert.ok(clean.includes("task"), clean.join(","));
+  assert.equal(clean.includes("outbox"), false, clean.join(","));
+  assert.deepEqual(declaredTools(t, { PI_DISPATCH_DEPTH: "1", PI_DISPATCH_INBOX: "shell-inbox" }), clean);
+
+  assert.equal(declaredTools(t, { PACO_DISPATCH_DEPTH: "1" }).includes("task"), false);
+  assert.ok(declaredTools(t, { PACO_DISPATCH_INBOX: "paco-inbox" }).includes("outbox"));
+});

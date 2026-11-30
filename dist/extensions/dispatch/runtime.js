@@ -133,7 +133,7 @@ export class DispatchRuntime {
     }
     createTimers() {
         return new TimerRuntime({
-            role: this.effectiveRole, stateDir: () => this.stateDir(), inboxTarget: () => this.inboxTarget(), deadlineAt: this.worker?.capsule.deadlineAt,
+            role: this.effectiveRole, stateDir: () => this.stateDir(), inboxTarget: () => this.inboxTarget(), inboxHint: this.host.inboxHint ?? "host inboxTarget or PI_DISPATCH_INBOX", deadlineAt: this.worker?.capsule.deadlineAt,
             persist: this.canDelegate ? (data) => {
                 try {
                     this.gate.pi?.appendEntry(DISPATCH_TIMER_ENTRY, data);

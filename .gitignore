@@ -8,6 +8,9 @@ coverage/
 !.env.example
 .pi/
 .paco/
+# Epi's project dir (Paco up to 0.2.10, decision NM4): until a project is migrated it may still hold
+# .epi/mcp.json with credentials.
+.epi/
 
 # Agent-local context
 .agents/
@@ -17,6 +20,12 @@ reports/
 
 # Runtime files generated inside acceptance fixtures
 test/fixtures/**/runtime/
+test/fixtures/**/state/auth.json
+test/fixtures/**/state/trust.json
+test/fixtures/**/state/sessions/
+test/fixtures/**/state/models-store.json
+test/fixtures/**/state/mcp-cache.json
+# The same files under the state dir's name before decision NM4, in existing checkouts.
 test/fixtures/**/pi/auth.json
 test/fixtures/**/pi/trust.json
 test/fixtures/**/pi/sessions/

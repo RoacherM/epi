@@ -268,6 +268,11 @@ function resolveOptions(raw) {
   };
 }
 
+// Credential and trust stores, wherever a bundle has them: the state dir's login and project trust,
+// MCP OAuth tokens, and web search keys (`<PACO_HOME>/web-auth.json`). Model credentials reach a
+// trial through the runner's environment only.
+const CREDENTIAL_FILES = new Set(["auth.json", "trust.json", "mcp-auth.json", "web-auth.json"]);
+
 function sensitiveBundlePath(source, bundle) {
   const rel = relative(bundle, source);
   if (rel === "") {
@@ -277,9 +282,14 @@ function sensitiveBundlePath(source, bundle) {
   if (parts.includes(".DS_Store") || parts.some((part) => part === ".env" || part.startsWith(".env."))) {
     return true;
   }
+  if (CREDENTIAL_FILES.has(parts.at(-1))) {
+    return true;
+  }
   const normalized = parts.join("/");
-  return normalized === "state/auth.json" ||
-    normalized === "state/trust.json" ||
+  // `pi/` is the state dir's name before Paco (decision NM4): a bundle made then carries logins
+  // and sessions Paco never reads, so none of it is copied.
+  return normalized === "pi" ||
+    normalized.startsWith("pi/") ||
     normalized.startsWith("state/sessions/") ||
     normalized === "runtime" ||
     normalized.startsWith("runtime/") ||

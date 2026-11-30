@@ -34,6 +34,8 @@ export interface NewNote {
 }
 /** Custom session entry type for a persisted review note (docs/review-design.md §4). */
 export declare const REVIEW_NOTE_ENTRY = "paco.review.note.v1";
+/** Whether a custom session entry of this type holds a review note. */
+export declare function isReviewNoteEntryType(customType: string): boolean;
 /** Structural check for a note read back from a session entry; unknown shapes are ignored. */
 export declare function isReviewNote(value: unknown): value is ReviewNote;
 export declare class ReviewNoteStore {

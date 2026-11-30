@@ -9,11 +9,12 @@ import {
   mkdtempSync,
   readFileSync,
   readlinkSync,
+  symlinkSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 
@@ -425,4 +426,82 @@ test("install.sh --help prints usage without requiring placeholders", () => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /--dir <path>/);
+});
+
+// Epi 0.2.10's `epi update` runs the latest release's install.sh with Epi's own variable names
+// (src/update.ts at that version): EPI_BIN_DIR, EPI_INSTALL_DIR and EPI_BUN, never PACO_*.
+function epiUpdateEnv(f, epiBun) {
+  const epiHome = join(f.home, ".epi");
+  mkdirSync(join(epiHome, "releases", "0.2.10"), { recursive: true });
+  mkdirSync(join(epiHome, "pi"), { recursive: true });
+  symlinkSync("releases/0.2.10", join(epiHome, "current"));
+  return {
+    epiHome,
+    env: {
+      PATH: SYSTEM_ONLY_PATH,
+      HOME: f.home,
+      PACO_DOWNLOAD_URL: f.bundle.url,
+      EPI_BIN_DIR: f.binDir,
+      EPI_INSTALL_DIR: epiHome,
+      EPI_BUN: epiBun,
+    },
+  };
+}
+
+test("epi update from Epi 0.2.10 installs paco next to epi with its Bun, leaving Epi's install alone", (t) => {
+  const f = createFixture(t);
+  const { epiHome, env } = epiUpdateEnv(f, f.fakeBun);
+  const result = spawnSync("/bin/sh", [f.installerPath], { cwd: projectRoot, encoding: "utf8", env });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, new RegExp(`Installed Paco at ${f.binDir}/paco \\(runtime: ${f.fakeBun}\\)`));
+  const pacoHome = join(f.home, ".paco");
+  assert.equal(readlinkSync(join(pacoHome, "current")), `releases/${pacoVersion}`);
+  assert.equal(readlinkSync(join(epiHome, "current")), "releases/0.2.10");
+  // The reminder names the directory paco reads (~/.paco here), quoted, and overwrites nothing.
+  assert.match(result.stdout, new RegExp(`Found Epi data at ${epiHome}\\.`));
+  assert.ok(result.stdout.includes(`  mv -n '${epiHome}'/pi '${pacoHome}'/state\n`), result.stdout);
+  assert.ok(result.stdout.includes(`  mv -n '${epiHome}'/epi.json '${pacoHome}'/paco.json\n`), result.stdout);
+  assert.match(result.stdout, /web-auth\.json/);
+  assert.match(result.stdout, new RegExp(`Keep ${epiHome} until paco works`));
+});
+
+test("epi update never reuses Epi's private Bun, which goes away with ~/.epi", (t) => {
+  const f = createFixture(t);
+  const { epiHome, env } = epiUpdateEnv(f, "");
+  const epiBun = join(epiHome, "runtime", "bun", "bin", "bun");
+  mkdirSync(dirname(epiBun), { recursive: true });
+  writeFakeBun(epiBun, "epi\\n");
+  const systemBin = join(f.root, "system-bin");
+  mkdirSync(systemBin);
+  writeFakeBun(join(systemBin, "bun"), `paco ${pacoVersion}\\n`);
+  const result = spawnSync("/bin/sh", [f.installerPath], {
+    cwd: projectRoot,
+    encoding: "utf8",
+    env: { ...env, EPI_BUN: epiBun, PATH: `${systemBin}${delimiter}${SYSTEM_ONLY_PATH}` },
+  });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, new RegExp(`\\(runtime: ${systemBin}/bun\\)`));
+});
+
+test("the Epi reminder points at PACO_HOME, not a separate PACO_INSTALL_DIR, and is skipped once state exists", (t) => {
+  const f = createFixture(t);
+  const pacoHome = join(f.root, "data");
+  const run = () => spawnSync("/bin/sh", [f.installerPath, "--dir", f.binDir], {
+    cwd: projectRoot,
+    encoding: "utf8",
+    env: { PATH: SYSTEM_ONLY_PATH, HOME: f.home, PACO_HOME: pacoHome, PACO_INSTALL_DIR: f.installDir, PACO_DOWNLOAD_URL: f.bundle.url, PACO_BUN: f.fakeBun },
+  });
+  mkdirSync(join(f.home, ".epi", "pi"), { recursive: true });
+
+  const first = run();
+  assert.equal(first.status, 0, first.stderr);
+  assert.ok(first.stdout.includes(`'${pacoHome}'/state`), first.stdout);
+  assert.doesNotMatch(first.stdout, new RegExp(f.installDir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "'?/state"));
+
+  mkdirSync(join(pacoHome, "state"), { recursive: true });
+  const second = run();
+  assert.equal(second.status, 0, second.stderr);
+  assert.doesNotMatch(second.stdout, /Found Epi data/);
 });

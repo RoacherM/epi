@@ -21,7 +21,7 @@ import { discoverSkillRoots } from "./skill-discovery.js";
 export interface ResolveAssemblyOptions {
   agentDir: string;
   globalManifestPath: string;
-  /** Paco's own home (parent of `pi/` and `paco.json`); `<pacoHome>/skills` is one of the three fixed
+  /** Paco's own home (parent of `state/` and `paco.json`); `<pacoHome>/skills` is one of the three fixed
    * auto-discovery roots (docs/decisions.md S1). */
   pacoHome: string;
   cwd: string;

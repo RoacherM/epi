@@ -1,4 +1,5 @@
 import { confirmInEditorSlot } from "./dialogs.js";
+import { defaultExportPath } from "../pi-output.js";
 import { errorText } from "./errors.js";
 import { crossProjectRefusal } from "./project-guard.js";
 /** Pi's getPathCommandArgument, simplified: Paco only needs the whole remainder, optionally quoted
@@ -22,7 +23,9 @@ export async function runExport(host, args) {
             host.notice(`Session exported to: ${filePath}`);
         }
         else {
-            const filePath = await host.session().exportToHtml(outputPath, { ...(host.theme.name === undefined ? {} : { themeName: host.theme.name }) });
+            const sessionFile = host.session().sessionFile;
+            const target = outputPath ?? (sessionFile === undefined ? undefined : defaultExportPath(sessionFile));
+            const filePath = await host.session().exportToHtml(target, { ...(host.theme.name === undefined ? {} : { themeName: host.theme.name }) });
             host.notice(`Session exported to: ${filePath}`);
         }
     }

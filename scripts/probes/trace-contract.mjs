@@ -10,7 +10,7 @@ const scratch = mkdtempSync(join(tmpdir(), 'paco-trace-probe-'));
 // Set before dynamic SDK imports, which resolve some paths at module load.
 process.env.HOME = join(scratch, 'home');
 process.env.PACO_HOME = join(scratch, 'paco');
-process.env.PI_CODING_AGENT_DIR = join(scratch, 'paco', 'pi');
+process.env.PI_CODING_AGENT_DIR = join(scratch, 'paco', 'state');
 process.env.PI_OFFLINE = '1';
 mkdirSync(process.env.HOME, { recursive: true });
 
