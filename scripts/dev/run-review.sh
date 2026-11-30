@@ -8,9 +8,9 @@ if [[ -f "$ROOT/.githooks/pre-commit" ]]; then
     git config core.hooksPath .githooks 2>/dev/null || true
   fi
 fi
-[[ -n ${EPI_AGY_BIN:-} && -z ${REVIEW_AGY_BIN:-} ]] && export REVIEW_AGY_BIN="$EPI_AGY_BIN"
-[[ -n ${EPI_REVIEW_SLOTS:-} && -z ${REVIEW_SLOTS:-} ]] && export REVIEW_SLOTS="$EPI_REVIEW_SLOTS"
-[[ -n ${EPI_REVIEW_CARBON_MODEL:-} && -z ${REVIEW_CARBON_MODEL:-} ]] && export REVIEW_CARBON_MODEL="$EPI_REVIEW_CARBON_MODEL"
-[[ -n ${EPI_REVIEW_ARGON_MODEL:-} && -z ${REVIEW_ARGON_MODEL:-} ]] && export REVIEW_ARGON_MODEL="$EPI_REVIEW_ARGON_MODEL"
-[[ -n ${EPI_REVIEW_TIMEOUT:-} && -z ${REVIEW_TIMEOUT:-} ]] && export REVIEW_TIMEOUT="$EPI_REVIEW_TIMEOUT"
+[[ -n ${PACO_AGY_BIN:-} && -z ${REVIEW_AGY_BIN:-} ]] && export REVIEW_AGY_BIN="$PACO_AGY_BIN"
+[[ -n ${PACO_REVIEW_SLOTS:-} && -z ${REVIEW_SLOTS:-} ]] && export REVIEW_SLOTS="$PACO_REVIEW_SLOTS"
+[[ -n ${PACO_REVIEW_CARBON_MODEL:-} && -z ${REVIEW_CARBON_MODEL:-} ]] && export REVIEW_CARBON_MODEL="$PACO_REVIEW_CARBON_MODEL"
+[[ -n ${PACO_REVIEW_ARGON_MODEL:-} && -z ${REVIEW_ARGON_MODEL:-} ]] && export REVIEW_ARGON_MODEL="$PACO_REVIEW_ARGON_MODEL"
+[[ -n ${PACO_REVIEW_TIMEOUT:-} && -z ${REVIEW_TIMEOUT:-} ]] && export REVIEW_TIMEOUT="$PACO_REVIEW_TIMEOUT"
 exec "$ROOT/scripts/review.sh" "$@"

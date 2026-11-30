@@ -5,17 +5,17 @@ import { basename, dirname, resolve } from "node:path";
 import type { InlineExtension } from "@earendil-works/pi-coding-agent";
 
 import { ChangeLedger } from "./preview/ledger.js";
-import { isReviewNote, REVIEW_NOTE_ENTRY, ReviewNoteStore } from "./preview/notes.js";
+import { isReviewNote, isReviewNoteEntryType, REVIEW_NOTE_ENTRY, ReviewNoteStore } from "./preview/notes.js";
 import type { PageStart } from "./preview/page.js";
 import type { PaneSource, PlayerHost, PlayerPane } from "./preview/player-pane.js";
 
-/** The extension's own version, apart from Epi's (docs/architecture.md: built-in extensions are
+/** The extension's own version, apart from Paco's (docs/architecture.md: built-in extensions are
  * versioned on their own; the change log is in docs/guide/preview.md, the tags are preview-v*). */
 export const PREVIEW_VERSION = "0.4.0";
 
 /** The pi.events channel other extensions ask for the video player on (docs/preview-design.md §5.2):
  * they emit `{}` and find `player` filled in when emit returns. */
-export const PREVIEW_PLAYER_CHANNEL = "epi/preview/player/v1";
+export const PREVIEW_PLAYER_CHANNEL = "paco/preview/player/v1";
 
 export interface PreviewPlayerApi {
   createPane(source: PaneSource, host: PlayerHost): Promise<PlayerPane>;
@@ -34,7 +34,7 @@ function checkPaneSource(source: PaneSource): void {
 
 /**
  * `/preview [path]`: the page for seeing what the agent changed, and any other file, without
- * leaving Epi (docs/preview-design.md): the agent's changes with their diffs, and a three-pane file
+ * leaving Paco (docs/preview-design.md): the agent's changes with their diffs, and a three-pane file
  * browser with a viewer for text, Markdown, binaries, images and video. A bundled interface feature
  * for the interactive TUI, not a Manifest capability: it registers one command and event handlers,
  * and nothing the model sees. The page (pi-tui components, ffmpeg handling) loads on first use.
@@ -46,7 +46,7 @@ function fileReference(path: string): string {
 
 export function createPreviewInlineExtension(): InlineExtension {
   return {
-    name: "epi:preview",
+    name: "paco:preview",
     factory: (pi) => {
       // One ledger per session: the factory runs again for /new, /resume, /fork and /reload.
       const ledger = new ChangeLedger();
@@ -154,7 +154,7 @@ export function createPreviewInlineExtension(): InlineExtension {
           // Notes are persisted as custom entries; a /reload or /resume rebuilds the store from the
           // current branch only, so a note from an abandoned branch is not merged back in.
           for (const entry of ctx.sessionManager.getBranch()) {
-            if (entry.type === "custom" && entry.customType === REVIEW_NOTE_ENTRY && isReviewNote(entry.data)) {
+            if (entry.type === "custom" && isReviewNoteEntryType(entry.customType) && isReviewNote(entry.data)) {
               reviewNotes.restore(entry.data);
             }
           }

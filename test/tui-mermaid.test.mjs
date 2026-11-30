@@ -8,10 +8,10 @@ import { initTheme } from "@earendil-works/pi-coding-agent";
 import { MeasuredMarkdown } from "../dist/tui/markdown-layout.js";
 import { renderMermaid } from "../dist/tui/mermaid.js";
 import { piTui } from "../dist/tui/pi-tui.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 
 initTheme("dark");
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const strip = (text) => text.replace(/\x1b\[[0-9;]*m|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, "");
 const identity = (markdown) => markdown;
 const rows = (text, width, transform = identity) => new MeasuredMarkdown(theme, text, transform).render(width);
@@ -20,7 +20,7 @@ const plain = (text, width, transform) => rows(text, width, transform).map((row)
 const opener = (color) => theme.fg(color, "\u0000").split("\u0000")[0];
 const fence = (source, lang = "mermaid") => `\`\`\`${lang}\n${source}\n\`\`\``;
 
-const FLOW = "flowchart LR\n  A[Pi SDK] --> B[epi TUI]\n  B --> C{LayerFS}";
+const FLOW = "flowchart LR\n  A[Pi SDK] --> B[paco TUI]\n  B --> C{LayerFS}";
 const SEQUENCE = "sequenceDiagram\n  participant M as Model\n  participant X as Extension\n  M->>X: edit(path)\n  X-->>M: result";
 // Eight boxes in a row: wide left-to-right, narrow top-down.
 const LONG_FLOW = `flowchart LR\n  ${Array.from({ length: 8 }, (_, index) => `N${index}[Node number ${index}]`).join(" --> ")}`;

@@ -1,7 +1,7 @@
-// Records a release's feature showcase (docs/showcase/<version>/) from the real Epi TUI.
+// Records a release's feature showcase (docs/showcase/<version>/) from the real Paco TUI.
 // Usage and prerequisites: docs/showcase/README.md. `node scripts/docs/capture-showcase.mjs 0.1.22`
 //
-// The scenario (scripts/docs/showcase/<version>.mjs) is an ordinary Epi extension that registers a
+// The scenario (scripts/docs/showcase/<version>.mjs) is an ordinary Paco extension that registers a
 // scripted, offline model; its named exports describe the demo project, what to type, and which
 // clips and stills to cut. Tools really run, inside a temporary HOME. Frames are xterm's cells,
 // sampled while the app runs and rasterized by render-terminal.py; nothing on screen is re-created.
@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const scenarioFile = (version) => join(root, "scripts/docs/showcase", `${version}.mjs`);
 
-if (process.env.EPI_SHOWCASE_RECORD) await record(JSON.parse(process.env.EPI_SHOWCASE_RECORD));
+if (process.env.PACO_SHOWCASE_RECORD) await record(JSON.parse(process.env.PACO_SHOWCASE_RECORD));
 else await main(process.argv[2]);
 
 async function main(version) {
@@ -27,25 +27,25 @@ async function main(version) {
   assert.ok(existsSync(scenarioFile(version)), `no scenario at ${scenarioFile(version)}`);
   const scenario = await import(pathToFileURL(scenarioFile(version)).href);
   const outDir = join(root, "docs/showcase", version);
-  const temp = mkdtempSync(join(tmpdir(), "epi-showcase-"));
+  const temp = mkdtempSync(join(tmpdir(), "paco-showcase-"));
   const home = join(temp, "home");
   // A fixed path: the scenario's commands refer to it (`cd ~/Projects/epi && …`).
-  const cwd = join(home, "Projects", "epi");
+  const cwd = join(home, "Projects", "paco");
   try {
     for (const [path, content] of Object.entries(scenario.files)) {
       mkdirSync(dirname(join(cwd, path)), { recursive: true });
       writeFileSync(join(cwd, path), content);
     }
-    mkdirSync(join(home, ".epi", "pi"), { recursive: true });
-    writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions: [scenarioFile(version)] }));
+    mkdirSync(join(home, ".paco", "state"), { recursive: true });
+    writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [scenarioFile(version)] }));
     const capture = join(temp, "capture.json");
     // Deliberately allowlisted: no credentials, user config, or NODE_OPTIONS. A scenario may add (a
     // demo key for a fake search API on localhost) or drop (null) entries, never pass real ones.
     const env = Object.fromEntries(Object.entries({
         PATH: dirname(process.execPath) + ":/usr/bin:/bin",
-        HOME: home, EPI_HOME: join(home, ".epi"), EPI_OFFLINE: "1", EPI_DISABLE_UPDATE_CHECK: "1",
+        HOME: home, PACO_HOME: join(home, ".paco"), PACO_OFFLINE: "1", PACO_DISABLE_UPDATE_CHECK: "1",
         TERM: "xterm-256color", COLORTERM: "truecolor", COLORFGBG: "15;0",
-        EPI_SHOWCASE_RECORD: JSON.stringify({ version, cwd, out: capture }),
+        PACO_SHOWCASE_RECORD: JSON.stringify({ version, cwd, out: capture }),
         ...(scenario.env ?? {}),
       }).filter(([, value]) => value !== null));
     const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
@@ -97,13 +97,13 @@ async function main(version) {
 }
 
 async function record({ version, cwd, out }) {
-  // First, like dist/cli.js: EPI_* -> PI_* before any Pi module loads (src/pi-env.ts).
+  // First, like dist/cli.js: PACO_* -> PI_* before any Pi module loads (src/pi-env.ts).
   await import("../../dist/isolate-pi-env.js");
   const { default: xterm } = await import("@xterm/headless");
-  const { prepareEpiRun } = await import("../../dist/host.js");
+  const { preparePacoRun } = await import("../../dist/host.js");
   const { runTuiApp } = await import("../../dist/tui/app.js");
   const { createRuntimeFromPrepared, projectIdentityFromPrepared } = await import("../../dist/tui/start.js");
-  const { installEpiTheme } = await import("../../dist/tui/theme.js");
+  const { installPacoTheme } = await import("../../dist/tui/theme.js");
   const scenario = await import(pathToFileURL(scenarioFile(version)).href);
   const { columns = 104, rows = 30 } = scenario;
   const SAMPLE_MS = 50;
@@ -123,9 +123,9 @@ async function record({ version, cwd, out }) {
     setTitle() {}, setProgress() {},
   };
 
-  // --offline unless the scenario talks to a local fake service (it unsets EPI_OFFLINE in its env).
-  const prepared = prepareEpiRun(["--no-project", ...(process.env.EPI_OFFLINE ? ["--offline"] : []), "--thinking", "medium"]);
-  const theme = installEpiTheme(prepared.agentDir, "dark");
+  // --offline unless the scenario talks to a local fake service (it unsets PACO_OFFLINE in its env).
+  const prepared = preparePacoRun(["--no-project", ...(process.env.PACO_OFFLINE ? ["--offline"] : []), "--thinking", "medium"]);
+  const theme = installPacoTheme(prepared.agentDir, "dark");
   const runtime = await createRuntimeFromPrepared(prepared, cwd);
   // Ready once the first model refresh settles (tui-harness.mjs's waitReady).
   let ready = false;

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Interactive 30 FPS live prototype & offline probe for integrating `ascii-magic-art` into Epi TUI.
+// Interactive 30 FPS live prototype & offline probe for integrating `ascii-magic-art` into Paco TUI.
 //
 // Usage:
 //   ./scripts/probes/ascii-tui-prototype.mjs           # Starts live 30 FPS animation in terminal!
@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 
-import { createEpiTheme } from "../../dist/tui/theme.js";
+import { createPacoTheme } from "../../dist/tui/theme.js";
 import { piTui } from "../../dist/tui/pi-tui.js";
 
 const { visibleWidth, truncateToWidth } = piTui;
@@ -49,7 +49,7 @@ function fgBgRgb([tr, tg, tb], [br, bg, bb], text) {
   return `\x1b[38;2;${tr};${tg};${tb}m\x1b[48;2;${br};${bg};${bb}m${text}\x1b[0m`;
 }
 
-const EPI_PALETTE = {
+const PACO_PALETTE = {
   bg: hexToRgb("#1c1c1c"),
   borderMuted: hexToRgb("#323237"),
   dim: hexToRgb("#585858"),
@@ -70,8 +70,8 @@ function gradientStops(stops, t) {
   return lerpRgb(stops[idx], stops[idx + 1], scaled - idx);
 }
 
-const PURPLE_RAMP = [EPI_PALETTE.borderMuted, EPI_PALETTE.blue, EPI_PALETTE.purple, EPI_PALETTE.white];
-const CYAN_RAMP = [EPI_PALETTE.borderMuted, EPI_PALETTE.blue, EPI_PALETTE.cyan, EPI_PALETTE.white];
+const PURPLE_RAMP = [PACO_PALETTE.borderMuted, PACO_PALETTE.blue, PACO_PALETTE.purple, PACO_PALETTE.white];
+const CYAN_RAMP = [PACO_PALETTE.borderMuted, PACO_PALETTE.blue, PACO_PALETTE.cyan, PACO_PALETTE.white];
 
 // -----------------------------------------------------------------------------
 // 1. Depth-buffered ASCII Grid with Look Restyler (`ascii-magic-art` core)
@@ -146,8 +146,8 @@ class Grid {
 }
 
 // -----------------------------------------------------------------------------
-// 2. Four Hero Animations for Epi Startup Page (`[h]` cycles them in live mode)
-//    - Hero 1: `logo`    — Epi Pixel Logo with diagonal specular light wave + plasma halo
+// 2. Four Hero Animations for Paco Startup Page (`[h]` cycles them in live mode)
+//    - Hero 1: `logo`    — Paco Pixel Logo with diagonal specular light wave + plasma halo
 //    - Hero 2: `torus`   — Port of `ascii-magic-art/pieces/spinning-torus.js`
 //    - Hero 3: `icosa`   — Port of `ascii-magic-art/pieces/icosahedron.js` (flat-lit 3D facets)
 //    - Hero 4: `helix`   — Port of `ascii-magic-art/pieces/double-helix.js` (rotating 3D DNA)
@@ -168,7 +168,7 @@ const LOGO_PIXELS = [
   "..bb......bb...........b..........",
 ];
 
-export function renderAnimatedEpiLogo(t, look = "original") {
+export function renderAnimatedPacoLogo(t, look = "original") {
   const rows = [];
   const wave1 = ((t * 24) % 60) - 12;
   const wave2 = 44 - (((t * 16) % 60) - 12);
@@ -192,11 +192,11 @@ export function renderAnimatedEpiLogo(t, look = "original") {
       const colorFor = (pixel, rowY) => {
         const pulse = 0.5 + 0.5 * Math.sin(t * 3.2 - x * 0.18 + rowY * 0.3);
         if (pixel === "a") {
-          const base = lerpRgb(EPI_PALETTE.purple, EPI_PALETTE.blue, pulse * 0.35);
-          return lerpRgb(base, EPI_PALETTE.white, shimmer * 0.75);
+          const base = lerpRgb(PACO_PALETTE.purple, PACO_PALETTE.blue, pulse * 0.35);
+          return lerpRgb(base, PACO_PALETTE.white, shimmer * 0.75);
         }
-        const base = lerpRgb(EPI_PALETTE.blue, EPI_PALETTE.purple, pulse * 0.35);
-        return lerpRgb(base, EPI_PALETTE.cyan, shimmer * 0.8);
+        const base = lerpRgb(PACO_PALETTE.blue, PACO_PALETTE.purple, pulse * 0.35);
+        return lerpRgb(base, PACO_PALETTE.cyan, shimmer * 0.8);
       };
 
       if (look !== "original" && LOOKS[look]?.ramp) {
@@ -221,8 +221,8 @@ export function renderAnimatedEpiLogo(t, look = "original") {
   return rows;
 }
 
-/** Port of `ascii-magic-art/pieces/spinning-torus.js` with Epi dual-tone lighting. */
-export function renderEpiTorusHero(t, look = "original", cols = 34, rows = 11) {
+/** Port of `ascii-magic-art/pieces/spinning-torus.js` with Paco dual-tone lighting. */
+export function renderPacoTorusHero(t, look = "original", cols = 34, rows = 11) {
   const g = new Grid(cols, rows);
   const R1 = 0.95, R2 = 1.95, K2 = 5.5;
   const K1 = (cols * K2 * 0.36) / (R1 + R2);
@@ -280,7 +280,7 @@ const ICOSA_GEO = (() => {
   return { verts, faces };
 })();
 
-export function renderEpiIcosahedronHero(t, look = "original", cols = 34, rows = 11) {
+export function renderPacoIcosahedronHero(t, look = "original", cols = 34, rows = 11) {
   const g = new Grid(cols, rows);
   const rx = ([x, y, z], a) => [x, y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)];
   const ry = ([x, y, z], a) => [x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)];
@@ -331,7 +331,7 @@ export function renderEpiIcosahedronHero(t, look = "original", cols = 34, rows =
 }
 
 /** Port of `ascii-magic-art/pieces/double-helix.js` (twisting 3D DNA strands + base-pair rungs). */
-export function renderEpiHelixHero(t, look = "original", cols = 34, rows = 11) {
+export function renderPacoHelixHero(t, look = "original", cols = 34, rows = 11) {
   const g = new Grid(cols, rows);
   const spin = t * 1.6;
   const steps = 90;
@@ -356,8 +356,8 @@ export function renderEpiHelixHero(t, look = "original", cols = 34, rows = 11) {
         const rx = sx1 + (sx2 - sx1) * rf;
         const rz = z1 + (z2 - z1) * rf;
         const lum = 0.45 + 0.35 * (rz * 0.5 + 0.5);
-        const rgb = rf < 0.5 ? EPI_PALETTE.cyan : EPI_PALETTE.amber;
-        g.setZ(rx, sy, rz - 0.1, "═", lerpRgb(EPI_PALETTE.borderMuted, rgb, lum), lum);
+        const rgb = rf < 0.5 ? PACO_PALETTE.cyan : PACO_PALETTE.amber;
+        g.setZ(rx, sy, rz - 0.1, "═", lerpRgb(PACO_PALETTE.borderMuted, rgb, lum), lum);
       }
     }
 
@@ -391,8 +391,8 @@ export function renderPulseRule(width, t, look = "original") {
     const ib = Math.exp(-db * db);
     const intensity = Math.max(ia, ib);
     const rgb = ia >= ib
-      ? lerpRgb(EPI_PALETTE.borderMuted, EPI_PALETTE.purple, Math.min(1, intensity * 1.15))
-      : lerpRgb(EPI_PALETTE.borderMuted, EPI_PALETTE.cyan, Math.min(1, intensity * 1.15));
+      ? lerpRgb(PACO_PALETTE.borderMuted, PACO_PALETTE.purple, Math.min(1, intensity * 1.15))
+      : lerpRgb(PACO_PALETTE.borderMuted, PACO_PALETTE.cyan, Math.min(1, intensity * 1.15));
     const ch = intensity > 0.55 ? "━" : "─";
     g.set(x, 0, ch, rgb, Math.max(0.18, intensity));
   }
@@ -409,7 +409,7 @@ const TURN_SPINNERS = {
       const d = Math.abs(i - pos);
       const v = Math.exp(-d * d * 0.95);
       const ch = v > 0.72 ? glyphs[2] : v > 0.32 ? glyphs[1] : glyphs[0];
-      const rgb = lerpRgb(EPI_PALETTE.dim, i % 2 === 0 ? EPI_PALETTE.purple : EPI_PALETTE.cyan, v);
+      const rgb = lerpRgb(PACO_PALETTE.dim, i % 2 === 0 ? PACO_PALETTE.purple : PACO_PALETTE.cyan, v);
       out += fgRgb(rgb, ch);
     }
     return out;
@@ -420,7 +420,7 @@ const TURN_SPINNERS = {
     for (let i = 0; i < 6; i += 1) {
       const v = 0.5 + 0.5 * Math.sin(t * 7.5 - i * 0.85);
       const ch = bars[Math.min(bars.length - 1, Math.floor(v * bars.length))];
-      const rgb = lerpRgb(EPI_PALETTE.blue, EPI_PALETTE.purple, v);
+      const rgb = lerpRgb(PACO_PALETTE.blue, PACO_PALETTE.purple, v);
       out += fgRgb(rgb, ch);
     }
     return out;
@@ -431,7 +431,7 @@ const TURN_SPINNERS = {
     for (let i = 0; i < 6; i += 1) {
       const f = Math.floor(t * 14 + i * 1.5) % braille.length;
       const v = 0.5 + 0.5 * Math.sin(t * 6 - i * 0.7);
-      const rgb = lerpRgb(EPI_PALETTE.dim, EPI_PALETTE.purple, v);
+      const rgb = lerpRgb(PACO_PALETTE.dim, PACO_PALETTE.purple, v);
       out += fgRgb(rgb, braille[f]);
     }
     return out;
@@ -453,14 +453,14 @@ export function renderStreamingBlockPrototype(theme, width, t) {
   const rawLines = [
     `${theme.fg("accent", "◆")} ${theme.fg("muted", "Thinking…")}`,
     theme.fg("thinkingText", "Inspecting TuiAltScreen frame coalescing and component invalidation…"),
-    theme.fg("thinkingText", "Mapping ascii-magic-art Grid ramps onto Epi grok-night theme tokens…"),
+    theme.fg("thinkingText", "Mapping ascii-magic-art Grid ramps onto Paco grok-night theme tokens…"),
     theme.fg("thinkingText", "Verifying visibleWidth() invariants across 40/80/108 columns…"),
   ];
   const pulseRow = ((t * 4.8) % (rawLines.length + 1.5)) - 0.5;
   return rawLines.map((content, row) => {
     const d = (row - pulseRow) / 1.1;
     const v = Math.exp(-d * d);
-    const railColor = lerpRgb(EPI_PALETTE.purple, EPI_PALETTE.cyan, v);
+    const railColor = lerpRgb(PACO_PALETTE.purple, PACO_PALETTE.cyan, v);
     const railGlyph = v > 0.65 ? "┃" : "│";
     return truncateToWidth(`${fgRgb(railColor, railGlyph)}  ${content}`, width, "…");
   });
@@ -491,7 +491,7 @@ export function renderFullStartupPrototype(theme, width, t, look = "original", h
     leftRows = [
       theme.bold("Welcome back"),
       "",
-      ...renderAnimatedEpiLogo(t, look),
+      ...renderAnimatedPacoLogo(t, look),
       "",
       theme.italic(theme.fg("muted", "Compose Pi your way.")),
       "",
@@ -504,10 +504,10 @@ export function renderFullStartupPrototype(theme, width, t, look = "original", h
     // Give 3D solids 10 full rows so they render with crisp aspect ratio!
     const artW = Math.min(34, leftW);
     const artRows = heroMode === "torus"
-      ? renderEpiTorusHero(t, look, artW, 10)
+      ? renderPacoTorusHero(t, look, artW, 10)
       : heroMode === "icosa"
-        ? renderEpiIcosahedronHero(t, look, artW, 10)
-        : renderEpiHelixHero(t, look, artW, 10);
+        ? renderPacoIcosahedronHero(t, look, artW, 10)
+        : renderPacoHelixHero(t, look, artW, 10);
     leftRows = [
       theme.bold("Welcome back"),
       ...artRows,
@@ -524,22 +524,22 @@ export function renderFullStartupPrototype(theme, width, t, look = "original", h
   const rightRows = [
     head("ASSEMBLY"),
     `${label("runtime")}Pi 1.1.0`,
-    `${label("identity")}${theme.fg("success", "epi:runtime active")}`,
+    `${label("identity")}${theme.fg("success", "paco:runtime active")}`,
     `${label("manifest")}${theme.fg("success", "loaded")}`,
     `${label("project")}none found`,
     `${label("resources")}rules 0 · roots 1 (1 discovered) · ext 3`,
     rule,
     head("COMPOSITION"),
     theme.fg("mdCode", "rules + skills + extensions"),
-    `${theme.fg("dim", "                 └──▶ ")}${theme.bold(theme.fg("accent", "Epi"))}${theme.fg("dim", " ──▶ ")}${theme.bold("Pi")}`,
+    `${theme.fg("dim", "                 └──▶ ")}${theme.bold(theme.fg("accent", "Paco"))}${theme.fg("dim", " ──▶ ")}${theme.bold("Pi")}`,
     rule,
     head("CONFIGURE"),
-    theme.fg("mdCode", "~/.epi/epi.json"),
-    `${theme.fg("mdCode", "/epi")} inspect · ${theme.fg("mdCode", "/login")} authenticate`,
+    theme.fg("mdCode", "~/.paco/paco.json"),
+    `${theme.fg("mdCode", "/paco")} inspect · ${theme.fg("mdCode", "/login")} authenticate`,
     `${theme.fg("mdCode", "/trust")} project manifest`,
   ];
 
-  const title = theme.fg("muted", " epi v0.1.20 ");
+  const title = theme.fg("muted", " paco v0.1.20 ");
   const topFill = Math.max(0, panelWidth - visibleWidth(title) - 3);
   const out = [
     `${theme.fg("borderAccent", "╭─")}${title}${theme.fg("borderAccent", `${"─".repeat(topFill)}╮`)}`,
@@ -569,7 +569,7 @@ export function renderFullStartupPrototype(theme, width, t, look = "original", h
 // -----------------------------------------------------------------------------
 
 function runLivePreview() {
-  const theme = createEpiTheme("dark");
+  const theme = createPacoTheme("dark");
   const lookKeys = Object.keys(LOOKS);
   let lookIdx = 0;
   let heroIdx = 0; // 0: logo, 1: torus, 2: icosahedron, 3: double-helix
@@ -651,7 +651,7 @@ function runLivePreview() {
 // -----------------------------------------------------------------------------
 
 async function runAutomatedProbe() {
-  const theme = createEpiTheme("dark");
+  const theme = createPacoTheme("dark");
   const widths = [40, 80, 96];
   const looks = Object.keys(LOOKS);
   const timings = [];
@@ -681,7 +681,7 @@ async function runAutomatedProbe() {
   const frame = renderFullStartupPrototype(theme, 92, 1.1, "original", "icosa");
   await new Promise((resolve) => term.write(frame.join("\r\n"), resolve));
   const row0 = term.buffer.active.getLine(0)?.translateToString(true) ?? "";
-  assert.ok(row0.includes("╭─ epi v0.1.20"), `xterm row 0 rendered: ${row0}`);
+  assert.ok(row0.includes("╭─ paco v0.1.20"), `xterm row 0 rendered: ${row0}`);
   term.dispose();
 
   const maxMs = Math.max(...timings);

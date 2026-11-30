@@ -8,9 +8,9 @@ import { googleGenerativeAIApi } from "@earendil-works/pi-ai/api/google-generati
 const DISCOVERY_TIMEOUT_MS = 2000;
 /** Loopback Magpie accepts any key; `/login` stores a real one in auth.json, which takes precedence. */
 const MAGPIE_DEFAULT_KEY = "magpie";
-/** Test seam: EPI_TEST_MAGPIE_URL points Epi at a local fake gateway instead of the real one. */
+/** Test seam: PACO_TEST_MAGPIE_URL points Paco at a local fake gateway instead of the real one. */
 export function magpieBaseUrl() {
-    return process.env.EPI_TEST_MAGPIE_URL ?? "http://127.0.0.1:3425";
+    return process.env.PACO_TEST_MAGPIE_URL ?? "http://127.0.0.1:3425";
 }
 /** USD per token as the gateway sends it: a non-negative decimal string. */
 const priceSchema = z.string().refine((value) => value.trim() !== "" && Number.isFinite(Number(value)) && Number(value) >= 0);
@@ -262,8 +262,8 @@ const blocksOf = (message) => typeof message.content === "string" ? [{ type: "te
 /** Anthropic caps tool IDs at 64 characters (pi-ai's normalizeToolCallId fills them up to that
  * for other providers' IDs), so a long ID becomes a hash instead of growing past the cap. */
 function renamedToolId(id) {
-    const prefixed = `epi_${id}`;
-    return prefixed.length <= 64 ? prefixed : `epi_${createHash("sha256").update(id).digest("hex").slice(0, 40)}`;
+    const prefixed = `paco_${id}`;
+    return prefixed.length <= 64 ? prefixed : `paco_${createHash("sha256").update(id).digest("hex").slice(0, 40)}`;
 }
 function renameAnthropicToolBlock(block) {
     if (block.type === "tool_use" && typeof block.id === "string") {
@@ -771,7 +771,7 @@ function changedCatalogEntry(stored, baseUrl, fresh) {
         : { models: fresh, checkedAt: Date.now(), etag: tag };
 }
 /** Catalog writes still running, so a session shutdown can wait for them: a process that exits
- * while Pi is taking the models-store lock leaves models-store.json.lock behind, and the next epi
+ * while Pi is taking the models-store lock leaves models-store.json.lock behind, and the next paco
  * waits up to 30 s for it (Fable F5: rpc's background refresh, then the client closes stdin). */
 export function createWriteTracker() {
     const pending = new Set();

@@ -28,18 +28,18 @@
 
 结论：TUI first 选 lovely-mermaid。Ondine 的 SVG 很好看，适合以后的图片模式（§6）。两个引擎都在 1ms 以内，一帧有 16ms，速度不是瓶颈；差别在终端字符的效果和依赖体积。
 
-依赖方式：Epi 直接依赖 `lovely-mermaid`，锁定 `0.3.3`（同 0.1.20 起的规则：直接依赖精确锁定，`npm-shrinkwrap.json` 同步更新）。它零依赖，不会引入新的间接依赖。不依赖 `mmd2txt`：它的可执行文件一被 import 就会执行命令行逻辑、读取 stdin（源码实测），而它多出来的功能（放不下时换方向、源码框）在 Epi 里各十几行就能写。
+依赖方式：Paco 直接依赖 `lovely-mermaid`，锁定 `0.3.3`（同 0.1.20 起的规则：直接依赖精确锁定，`npm-shrinkwrap.json` 同步更新）。它零依赖，不会引入新的间接依赖。不依赖 `mmd2txt`：它的可执行文件一被 import 就会执行命令行逻辑、读取 stdin（源码实测），而它多出来的功能（放不下时换方向、源码框）在 Paco 里各十几行就能写。
 
 ## 3. 放在哪里
 
-**在 Epi 的正文排版组件里原生实现，不走 Pi 的 Markdown 转换接口。**
+**在 Paco 的正文排版组件里原生实现，不走 Pi 的 Markdown 转换接口。**
 
 Pi 的 `registerMarkdownTransformer` 只能把一段 markdown 换成另一段 markdown。Mermaid 换成 ```` ```text ```` 以后，`MeasuredMarkdown.codeRows()` 会把它当普通代码：整块套上 `mdCodeBlock` 颜色，宽度超了还会折行（`wrapTextWithAnsi`），框线图会被折断；也没法按用途给边框、连线分别上色。
 
 所以在 `src/tui/markdown-layout.ts` 里处理：`splitMarkdownSegments` 已经把顶层代码块单独切成段，`renderSegment` 遇到语言为 `mermaid` 的代码段时交给新的图表渲染函数（新文件 `src/tui/mermaid.ts`）。
 
-- 不是 Manifest 能力，也不是扩展：同 `/preview`，属于随 Epi 一起提供的界面功能，模型看不到。Manifest v1 不变。
-- 扩展注册的 Markdown 转换照常先执行：如果有扩展把 mermaid 代码块改写成了别的内容，就按改写后的内容显示，Epi 不再画图。
+- 不是 Manifest 能力，也不是扩展：同 `/preview`，属于随 Paco 一起提供的界面功能，模型看不到。Manifest v1 不变。
+- 扩展注册的 Markdown 转换照常先执行：如果有扩展把 mermaid 代码块改写成了别的内容，就按改写后的内容显示，Paco 不再画图。
 
 ## 4. 显示规则
 
@@ -95,7 +95,7 @@ Pi 的 `registerMarkdownTransformer` 只能把一段 markdown 换成另一段 ma
 
 ## 6. 以后：图片模式
 
-在支持图形协议的终端（Ghostty、kitty、iTerm2）里，可以选择把图表显示成图片：Ondine 生成 SVG，resvg 转成 PNG，再用 kitty 或 iTerm2 协议显示。实测效果很好：注入 Epi 夜间主题色、用 JetBrains Mono 字体，转一张图 8–33ms。前提：
+在支持图形协议的终端（Ghostty、kitty、iTerm2）里，可以选择把图表显示成图片：Ondine 生成 SVG，resvg 转成 PNG，再用 kitty 或 iTerm2 协议显示。实测效果很好：注入 Paco 夜间主题色、用 JetBrains Mono 字体，转一张图 8–33ms。前提：
 
 - 主题色要注入 SVG 根样式里的 `--ondine-*` 变量，再把 `var()` 替换成具体颜色（resvg 不认 CSS 变量；Ondine 自带的 `flatten` 只支持浅色）。
 - 渲染是异步的，需要在排版组件里先显示文字版，图片好了再替换。

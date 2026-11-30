@@ -14,9 +14,9 @@ const usage = () => ({
 });
 
 export default function (pi) {
-  const core = createFauxCore({ provider: "epi-nocost", models: [{ id: "echo" }] });
+  const core = createFauxCore({ provider: "paco-nocost", models: [{ id: "echo" }] });
   core.setResponses([() => fauxAssistantMessage(fauxText("ECHO"))]);
-  pi.registerProvider("epi-nocost", {
+  pi.registerProvider("paco-nocost", {
     baseUrl: "http://localhost:0",
     apiKey: "faux-test-key",
     api: core.api,

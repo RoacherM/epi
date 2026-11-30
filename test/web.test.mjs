@@ -1,4 +1,4 @@
-// epi:web (docs/web-search-design.md): dates, the merge, the config files, the two HTTP sources
+// paco:web (docs/web-search-design.md): dates, the merge, the config files, the two HTTP sources
 // against local fake APIs (tests never go online), MCP sources, and the extension's tools.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -14,15 +14,15 @@ import { chooseSources, fetchPage, hybridSearch, resolveRange, SeenDates, WebPar
 import { createSource, deepseekQuery, parseMcpResults, SourceError } from "../dist/web/sources.js";
 import { createWebInlineExtension, WEB_VERSION } from "../dist/extensions/web.js";
 import { webRenderers } from "../dist/web/render.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const strip = (text) => text.replace(/\x1b\[[0-9;]*m/g, "");
 // A fixed local moment: 2026-10-22 15:40 local time.
 const NOW = new Date(2026, 9, 22, 15, 40).getTime();
 
 function home(t) {
-  const dir = mkdtempSync(join(tmpdir(), "epi-web-"));
+  const dir = mkdtempSync(join(tmpdir(), "paco-web-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -159,7 +159,7 @@ test("keys: stored apart (0600), the environment wins, never the model provider'
   storeSourceKey(dir, "exa", "exa-key-1234");
   assert.equal(statSync(join(dir, "web-auth.json")).mode & 0o777, 0o600);
   assert.deepEqual(sourceKey(dir, "exa", {}), { key: "exa-key-1234", origin: "web-auth.json" });
-  assert.deepEqual(sourceKey(dir, "exa", { EPI_WEB_EXA_API_KEY: "from-env" }), { key: "from-env", origin: "EPI_WEB_EXA_API_KEY" });
+  assert.deepEqual(sourceKey(dir, "exa", { PACO_WEB_EXA_API_KEY: "from-env" }), { key: "from-env", origin: "PACO_WEB_EXA_API_KEY" });
   assert.equal(sourceKey(dir, "deepseek", { DEEPSEEK_API_KEY: "model-key", PI_WEB_DEEPSEEK_API_KEY: "pi" }).key, undefined, "a model provider's or Pi's variable is not read");
   storeSourceKey(dir, "exa", undefined);
   assert.equal(sourceKey(dir, "exa", {}).key, undefined);
@@ -187,9 +187,9 @@ async function fakeApis(t, routes) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const url = `http://127.0.0.1:${server.address().port}`;
-  process.env.EPI_TEST_WEB_DEEPSEEK_URL = url;
-  process.env.EPI_TEST_WEB_EXA_URL = url;
-  t.after(() => { delete process.env.EPI_TEST_WEB_DEEPSEEK_URL; delete process.env.EPI_TEST_WEB_EXA_URL; });
+  process.env.PACO_TEST_WEB_DEEPSEEK_URL = url;
+  process.env.PACO_TEST_WEB_EXA_URL = url;
+  t.after(() => { delete process.env.PACO_TEST_WEB_DEEPSEEK_URL; delete process.env.PACO_TEST_WEB_EXA_URL; });
   return requests;
 }
 
@@ -313,7 +313,7 @@ test("chooseSources: all by default; a named one must exist and be usable", () =
 
 // ── the extension ────────────────────────────────────────────────────────────
 
-test("epi:web has its own version (docs/architecture.md §3.6)", () => {
+test("paco:web has its own version (docs/architecture.md §3.6)", () => {
   assert.match(WEB_VERSION, /^\d+\.\d+\.\d+$/);
   assert.match(readFileSync(new URL("../docs/guide/web.md", import.meta.url), "utf8"), new RegExp(`\\| ${WEB_VERSION.replace(/\./g, "\\.")} \\|`));
 });
@@ -336,17 +336,17 @@ function fakePi() {
 
 test("extension: no source with a key registers no tool; one key registers both, described with its sources", (t) => {
   const dir = home(t);
-  const saved = process.env.EPI_WEB_EXA_API_KEY;
-  delete process.env.EPI_WEB_EXA_API_KEY;
-  delete process.env.EPI_WEB_DEEPSEEK_API_KEY;
-  t.after(() => { if (saved !== undefined) process.env.EPI_WEB_EXA_API_KEY = saved; });
+  const saved = process.env.PACO_WEB_EXA_API_KEY;
+  delete process.env.PACO_WEB_EXA_API_KEY;
+  delete process.env.PACO_WEB_DEEPSEEK_API_KEY;
+  t.after(() => { if (saved !== undefined) process.env.PACO_WEB_EXA_API_KEY = saved; });
   const none = fakePi();
-  createWebInlineExtension({ epiHome: dir }).factory(none);
+  createWebInlineExtension({ pacoHome: dir }).factory(none);
   assert.deepEqual([...none.tools.keys()], []);
 
   storeSourceKey(dir, "exa", "k");
   const one = fakePi();
-  createWebInlineExtension({ epiHome: dir }).factory(one);
+  createWebInlineExtension({ pacoHome: dir }).factory(one);
   assert.deepEqual([...one.tools.keys()].sort(), ["web_fetch", "web_search"]);
   assert.match(one.tools.get("web_search").description, /Sources: exa\./);
 });
@@ -354,14 +354,14 @@ test("extension: no source with a key registers no tool; one key registers both,
 test("extension: a broken web.json fails at load with the file named", (t) => {
   const dir = home(t);
   writeFileSync(join(dir, "web.json"), "{");
-  assert.throws(() => createWebInlineExtension({ epiHome: dir }), /web\.json: not valid JSON/);
+  assert.throws(() => createWebInlineExtension({ pacoHome: dir }), /web\.json: not valid JSON/);
 });
 
 test("extension: offline, and bad parameters, are tool errors the model can read", async (t) => {
   const dir = home(t);
   storeSourceKey(dir, "exa", "k");
   const pi = fakePi();
-  createWebInlineExtension({ epiHome: dir }).factory(pi);
+  createWebInlineExtension({ pacoHome: dir }).factory(pi);
   const search = pi.tools.get("web_search");
   const saved = process.env.PI_OFFLINE;
   process.env.PI_OFFLINE = "1";
@@ -377,7 +377,7 @@ test("extension: offline, and bad parameters, are tool errors the model can read
 
 test("extension: /web registers, re-describes, removes and restores the tools without a restart", async (t) => {
   const dir = home(t);
-  for (const name of ["EPI_WEB_EXA_API_KEY", "EPI_WEB_DEEPSEEK_API_KEY"]) {
+  for (const name of ["PACO_WEB_EXA_API_KEY", "PACO_WEB_DEEPSEEK_API_KEY"]) {
     const saved = process.env[name];
     delete process.env[name];
     t.after(() => { if (saved !== undefined) process.env[name] = saved; });
@@ -385,7 +385,7 @@ test("extension: /web registers, re-describes, removes and restores the tools wi
   const pi = fakePi();
   let command;
   pi.registerCommand = (_name, options) => { command = options; };
-  createWebInlineExtension({ epiHome: dir }).factory(pi);
+  createWebInlineExtension({ pacoHome: dir }).factory(pi);
   // A /web that is opened and closed again: what the panel changed (or a hand edit) takes effect.
   const web = () => command.handler("", { mode: "tui", ui: { select: async () => "Done", notify() {} } });
   assert.ok(!pi.active.includes("web_search"));
@@ -410,7 +410,7 @@ test("review 1 P1-1: a key never reaches a result, details or an error message",
   // A key fetch can't send: refused where it comes from, with a reason that doesn't quote it.
   writeFileSync(join(dir, "web-auth.json"), JSON.stringify({ exa: { key: "sk-SECRET-abc\u0000def" } }));
   assert.throws(() => sourceKey(dir, "exa", {}), (error) => /control or non-ASCII/.test(error.message) && !error.message.includes("SECRET"));
-  assert.throws(() => sourceKey(dir, "exa", { EPI_WEB_EXA_API_KEY: "sk-SECRET\ndef" }), (error) => /EPI_WEB_EXA_API_KEY/.test(error.message) && !error.message.includes("SECRET"));
+  assert.throws(() => sourceKey(dir, "exa", { PACO_WEB_EXA_API_KEY: "sk-SECRET\ndef" }), (error) => /PACO_WEB_EXA_API_KEY/.test(error.message) && !error.message.includes("SECRET"));
   assert.throws(() => storeSourceKey(dir, "deepseek", "sk-SECRET def"), (error) => !error.message.includes("SECRET"));
   // A broken web-auth.json: the place, never V8's quote of the text around it (the key).
   writeFileSync(join(dir, "web-auth.json"), '{ "exa": { "key": sk-SECRET-xyz } }');
@@ -451,7 +451,7 @@ test("review 1 P3-7: with no usable source left, a call says why", async (t) => 
   const dir = home(t);
   storeSourceKey(dir, "exa", "k");
   const pi = fakePi();
-  createWebInlineExtension({ epiHome: dir }).factory(pi);
+  createWebInlineExtension({ pacoHome: dir }).factory(pi);
   storeSourceKey(dir, "exa", undefined);
   const search = await pi.tools.get("web_search").execute("c", { query: "q" }, undefined, undefined, { executeTool: async () => ({}) });
   assert.equal(search.isError, true);

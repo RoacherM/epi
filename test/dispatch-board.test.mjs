@@ -15,7 +15,7 @@ import { waitFor } from "./helpers/dispatch-fake-pi.mjs";
 import { mountRuntime, resultText, tempDir } from "./helpers/dispatch-runtime.mjs";
 
 const faux = fileURLToPath(new URL("./fixtures/dispatch-faux-task.mjs", import.meta.url));
-const MODEL = "epi-faux/tools";
+const MODEL = "paco-faux/tools";
 
 function peerFixture(t, { idleMs = 60_000 } = {}) {
   const dir = tempDir(t, "dispatch-peer-");

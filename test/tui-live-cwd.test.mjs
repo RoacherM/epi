@@ -30,11 +30,11 @@ function writeSessionFile(path, cwd) {
 }
 
 test("header, /trust's cwd, and !pwd all agree after switching to a session in a different cwd", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "epi-tui-cwd-"));
+  const root = mkdtempSync(join(tmpdir(), "paco-tui-cwd-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, "home");
-  mkdirSync(join(home, ".epi"), { recursive: true });
-  writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions: [fixture("switch-cwd-extension.mjs")] }));
+  mkdirSync(join(home, ".paco"), { recursive: true });
+  writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fixture("switch-cwd-extension.mjs")] }));
 
   const subCwd = join(root, "subproject");
   mkdirSync(subCwd, { recursive: true });
@@ -46,10 +46,10 @@ test("header, /trust's cwd, and !pwd all agree after switching to a session in a
     env: {
       PATH: process.env.PATH,
       HOME: home,
-      EPI_HOME: join(home, ".epi"),
-      EPI_OFFLINE: "1",
-      EPI_TEST_SWITCH_SESSION_PATH: otherSessionFile,
-      EPI_TUI_HARNESS: JSON.stringify({
+      PACO_HOME: join(home, ".paco"),
+      PACO_OFFLINE: "1",
+      PACO_TEST_SWITCH_SESSION_PATH: otherSessionFile,
+      PACO_TUI_HARNESS: JSON.stringify({
         steps: [
           ["waitReady"], ["mark", "before"],
           ["type", "/gotoSubdir"], ["key", "enter"], ["wait", 800], ["mark", "afterSwitch"],

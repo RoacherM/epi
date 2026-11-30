@@ -3,10 +3,10 @@ import test from "node:test";
 
 import { VERSION as PI_VERSION } from "@earendil-works/pi-coding-agent";
 
-import { createEpiRuntimeExtensions } from "../dist/extensions/runtime.js";
+import { createPacoRuntimeExtensions } from "../dist/extensions/runtime.js";
 import { FixedPointGuard, rawResultKey, REPEAT_NOTE } from "../dist/repeat-guard.js";
-import { createEpiRuntimeIdentity } from "../dist/runtime-identity.js";
-import { EPI_PACKAGE_VERSION as EPI_VERSION } from "./fixtures/epi-package-version.mjs";
+import { createPacoRuntimeIdentity } from "../dist/runtime-identity.js";
+import { PACO_PACKAGE_VERSION as PACO_VERSION } from "./fixtures/paco-package-version.mjs";
 
 function dispatchHandlers(handlers, event, payload) {
   let out;
@@ -24,8 +24,8 @@ function dispatchHandlers(handlers, event, payload) {
 
 function runtimeRepeatFixture() {
   const assembly = {
-    agentDir: "/fixture/epi/pi",
-    globalManifest: "/fixture/epi/epi.json",
+    agentDir: "/fixture/paco/pi",
+    globalManifest: "/fixture/paco/paco.json",
     globalManifestLoaded: true,
     projectDiscovery: "none",
     projectManifest: undefined,
@@ -36,14 +36,14 @@ function runtimeRepeatFixture() {
     externalExtensions: [],
     disabledExtensions: [],
   };
-  const identity = createEpiRuntimeIdentity({
-    epiVersion: EPI_VERSION,
+  const identity = createPacoRuntimeIdentity({
+    pacoVersion: PACO_VERSION,
     piVersion: PI_VERSION,
-    epiHome: "/fixture/epi",
+    pacoHome: "/fixture/paco",
     assembly,
   });
   const handlers = new Map();
-  const extensions = createEpiRuntimeExtensions(identity, assembly);
+  const extensions = createPacoRuntimeExtensions(identity, assembly);
   extensions.runtime.factory({
     on(event, handler) {
       const list = handlers.get(event) ?? [];
@@ -72,7 +72,7 @@ test("FixedPointGuard triggers only on consecutive byte-identical exchanges with
   assert.equal(guard.observe("bash", { a: 1, b: 2 }, false, rawResultKey([{ type: "text", text: "different" }])), false);
 });
 
-test("epi:runtime tool_result appends REPEAT_NOTE on repeat and resets on user input, session_start, and session_compact", () => {
+test("paco:runtime tool_result appends REPEAT_NOTE on repeat and resets on user input, session_start, and session_compact", () => {
   const handlers = runtimeRepeatFixture();
   const structured = { exitCode: 2 };
   const event = (id) => ({

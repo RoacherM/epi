@@ -14,7 +14,7 @@ import { CONTENT_COLUMN, DEFAULT_MEASURE } from "./measure.js";
 import { renderMermaid } from "./mermaid.js";
 import { piTui } from "./pi-tui.js";
 
-/** The block-level token fields this file reads; marked's own types aren't an Epi dependency. */
+/** The block-level token fields this file reads; marked's own types aren't a Paco dependency. */
 interface BlockToken {
   type: string;
   raw: string;
@@ -23,7 +23,7 @@ interface BlockToken {
 }
 
 // The marked copy pi-tui parses with (pi-internals row `pi-tui-marked`: a dependency of pi-tui, not of
-// Epi), so a segment boundary falls where Pi's own Markdown sees a block boundary.
+// Paco), so a segment boundary falls where Pi's own Markdown sees a block boundary.
 const piEntry = import.meta.resolve("@earendil-works/pi-coding-agent");
 const piTuiEntry = createRequire(piEntry).resolve("@earendil-works/pi-tui");
 const { Lexer } = (await import(pathToFileURL(createRequire(piTuiEntry).resolve("marked")).href)) as {

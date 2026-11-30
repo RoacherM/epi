@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>长文折叠 · 查看与编辑 · 子任务进度 —— Epi TUI 原型</title>
+<title>长文折叠 · 查看与编辑 · 子任务进度 —— Paco TUI 原型</title>
 <style>
 :root{color-scheme:dark;--cw:8px;--lh:19px}
 *{box-sizing:border-box}
@@ -39,7 +39,7 @@ textarea.notes{width:100%;min-height:80px;background:#0e0f11;color:#d4d4d8;borde
 #editta{position:absolute;display:none;background:#1c1c1c;color:#e1e1e1;border:0;outline:0;resize:none;padding:0;margin:0;
 font:13px/var(--lh) ui-monospace,"SF Mono",Menlo,"PingFang SC",monospace;caret-color:#e1e1e1;white-space:pre-wrap}
 #measure{position:absolute;visibility:hidden;white-space:pre;font:13px ui-monospace,"SF Mono",Menlo,"PingFang SC",monospace}
-/* Epi dark theme (src/tui/theme.ts) */
+/* Paco dark theme (src/tui/theme.ts) */
 .t{color:#e1e1e1}.o{color:#c8c8c8}.m{color:#6c6c6c}.d{color:#585858}.a{color:#bb9af7}.b{color:#505058}.bm{color:#323237}
 .ok{color:#9ece6a}.er{color:#f7768e}.wa{color:#FFDB8D}.sh{color:#e0af68}.bl{color:#7aa2f7}.bo{font-weight:700}
 .ub{background:#242424}.ov{background:#1c1c1c}.cur{background:#e1e1e1!important;color:#1c1c1c!important}
@@ -49,7 +49,7 @@ font:13px/var(--lh) ui-monospace,"SF Mono",Menlo,"PingFang SC",monospace;caret-c
 </style></head><body><main>
 
 <h1>长文折叠 · 查看与编辑 · 子任务进度</h1>
-<p class="sub">Epi TUI 交互原型（2026-10-28，决策 WF6）。按这份原型验收；你试过同意后，再按它改实现。下面的「终端」由一个渲染函数画出，配色取自 <code>src/tui/theme.ts</code>（dark）。模拟的子任务会自己往前跑（约 1.4 秒一步）。</p>
+<p class="sub">Paco TUI 交互原型（2026-10-28，决策 WF6）。按这份原型验收；你试过同意后，再按它改实现。下面的「终端」由一个渲染函数画出，配色取自 <code>src/tui/theme.ts</code>（dark）。模拟的子任务会自己往前跑（约 1.4 秒一步）。</p>
 
 <h2>怎么用</h2>
 <p>先点一下终端，然后就能打字、粘贴（<kbd>⌘V</kbd>，可以贴你自己的长文）、用方向键、按 <kbd>Enter</kbd>。鼠标可以单击、双击、滚轮。右边有<b>待你拍板的选项</b>，切换后行为立刻变化；下面的<b>测试清单</b>可以边试边勾选。最后点「复制反馈」，把结果贴回给我。</p>
@@ -62,7 +62,7 @@ font:13px/var(--lh) ui-monospace,"SF Mono",Menlo,"PingFang SC",monospace;caret-c
     <button id="s3">填入：三段长文</button><button id="s200">填入：200 行日志</button><button id="spawn">模型再派一个子任务</button>
     <button id="pause">暂停模拟</button><button id="reset">重置</button>
   </div>
-  <div id="termwrap"><div id="cap"><span><b style="color:#c9c9cf">epi</b> · 原型终端 <span id="dims"></span></span><span id="hint">点一下终端再打字 / 粘贴</span></div>
+  <div id="termwrap"><div id="cap"><span><b style="color:#c9c9cf">paco</b> · 原型终端 <span id="dims"></span></span><span id="hint">点一下终端再打字 / 粘贴</span></div>
     <div id="term"></div><textarea id="kbd" autocomplete="off" spellcheck="false"></textarea><textarea id="editta" spellcheck="false"></textarea>
   </div>
   <span id="measure"></span>
@@ -292,7 +292,7 @@ function resultPage(job){const lines=(job.result||"").split("\n");return{title:(
 function jobLines(job){const out=[];
   out.push({t:`${job.agent} ${job.status}  turn ${job.turns} · ${job.steps} steps`,k:job.status==="running"?"a":"ok"});
   if(job.activity)out.push({t:`now: ${job.activity}`,k:"m"});
-  out.push({t:`session: ~/.epi/runtime/task/sessions/${job.id}.jsonl`,k:"d"},{t:"",k:""});
+  out.push({t:`session: ~/.paco/runtime/task/sessions/${job.id}.jsonl`,k:"d"},{t:"",k:""});
   if(S.opts.d4==="recent"){out.push({t:"recent:",k:"m"});for(const r of job.recent)out.push({t:r,k:r.startsWith("✓")?"o":"a"});if(job.result)out.push({t:"",k:""},{t:job.result,k:"t"});return out;}
   for(const ev of job.log){
     if(ev.t==="user")out.push({t:"❯ user",k:"a"},...ev.text.split("\n").map((t)=>({t,k:"t"})),{t:"",k:""});
@@ -448,7 +448,7 @@ function drawOverlay(g){const v=topView(),p=v.page,W=S.W,H=S.H;
 
 function render(){const W=S.W,H=S.H,g=new Grid(W,H);
   // header
-  g.put(0,2,"~/P/s/epi  dev/fold-view-tasks","m");const ctx="13.1K / 128K";g.put(0,W-2-sw(ctx),ctx,"m");
+  g.put(0,2,"~/P/s/paco  dev/fold-view-tasks","m");const ctx="13.1K / 128K";g.put(0,W-2-sw(ctx),ctx,"m");
   // bottom area
   const on=S.editDialog||S.overlay?null:chipOn();
   const taRows=Math.max(6,Math.floor(H*0.3)),maxPromptRows=Math.max(5,Math.floor(H*0.3));

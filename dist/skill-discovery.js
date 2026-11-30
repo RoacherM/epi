@@ -1,12 +1,10 @@
 // Auto-discovery of skill roots beyond the Manifest (docs/decisions.md S1). Exactly three fixed
-// directories are ever consulted -- never Pi's own skill locations (~/.pi/agent/skills, a
-// project's .pi/skills) and never a project's .agents/skills (not a location the user chose for
-// Epi). None of them may resolve into, or contain, Pi's state: <EPI_HOME>/pi (where Epi keeps
-// Pi's auth, sessions, model catalog and settings) or ~/.pi. A missing directory is skipped, not
-// an error.
+// directories are ever consulted -- never a project's .agents/skills (not a location the user chose
+// for Paco). None of them may resolve into, or contain, Paco's state directory (<PACO_HOME>/state:
+// auth, sessions, model catalog, settings). A missing directory is skipped, not an error.
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
-import { EpiConfigError } from "./errors.js";
+import { PacoConfigError } from "./errors.js";
 import { resolveHomeDir } from "./paths.js";
 /** Resolves `dir` to a canonical, existing directory path, or undefined if it doesn't exist, isn't
  * a directory, or can't be resolved (a dangling symlink) -- never throws. */
@@ -26,7 +24,7 @@ function canonicalDirectory(dir) {
  * ancestor plus the rest. On macOS /tmp and /var are symlinks into /private, so comparing a
  * realpath'd candidate against a literal path would miss a match. `.native` (here and in
  * canonicalDirectory) returns the on-disk case: plain realpathSync keeps the caller's case, so on a
- * case-insensitive filesystem `~/.PI/agent` would not compare equal to `~/.pi/agent`. */
+ * case-insensitive filesystem `~/.PACO/state` would not compare equal to `~/.paco/state`. */
 function canonicalPath(path) {
     const suffix = [];
     let current = resolve(path);
@@ -45,57 +43,38 @@ function isUnderOrEqual(canonicalPath, ancestor) {
     const prefix = ancestor.endsWith(sep) ? ancestor : `${ancestor}${sep}`;
     return canonicalPath === ancestor || canonicalPath.startsWith(prefix);
 }
-/** A segment named `.pi` anywhere in the path -- Pi's own agent dir convention (`~/.pi/agent`, a
- * project's `.pi`), wherever it shows up after resolving symlinks. Compared case-insensitively on
- * every platform: realpathSync.native returns the on-disk case, so on macOS a project dir created
- * as `.PI` (which Pi opens as `.pi`) must still match. The cost is rejecting a folder literally
- * named `.PI` on a case-sensitive filesystem. */
-function hasPiPathSegment(canonicalPath) {
-    return canonicalPath.split(sep).some((segment) => segment.toLowerCase() === ".pi");
-}
-/** Hard rule 1 (AGENTS.md): Epi never reads Pi's own state, even through a symlink a project or
- * ~/.agents/skills happens to contain. Pi's state is `<EPI_HOME>/pi` (Epi's Pi state dir: auth,
- * sessions, model catalog, settings) and `~/.pi`. Rejected outright (the same way an invalid
+/** Paco never auto-discovers skills inside its own state directory, even through a symlink a
+ * project or ~/.agents/skills happens to contain. Rejected outright (the same way an invalid
  * Manifest path fails, not silently skipped like a merely-missing directory):
- * - a root inside Pi's state: under one of those dirs, or containing a `.pi` segment
- *   (e.g. a project's `.epi/skills -> <EPI_HOME>/pi/sessions`);
- * - a root that contains Pi's state: an ancestor of one of those dirs
- *   (e.g. `.epi/skills -> <EPI_HOME>` or `~/.agents/skills -> ~`), since Pi's skill loader
- *   recurses into subdirectories. `piDataDirs` are canonical (see canonicalPath). */
-function assertNotPiPath(declaredDir, canonical, piDataDirs) {
-    if (piDataDirs.some((dir) => isUnderOrEqual(canonical, dir)) || hasPiPathSegment(canonical)) {
-        throw new EpiConfigError(`${declaredDir}: resolves to ${canonical}, inside Pi's own data -- Epi never auto-discovers skills there, even via a symlink`);
+ * - a root inside the state directory (e.g. a project's `.paco/skills -> <PACO_HOME>/state/sessions`);
+ * - a root that contains it (e.g. `.paco/skills -> <PACO_HOME>` or `~/.agents/skills -> ~`), since
+ *   the skill loader recurses into subdirectories. `stateDir` is canonical (see canonicalPath). */
+function assertNotStatePath(declaredDir, canonical, stateDir) {
+    if (isUnderOrEqual(canonical, stateDir)) {
+        throw new PacoConfigError(`${declaredDir}: resolves to ${canonical}, inside Paco's state directory -- Paco never auto-discovers skills there, even via a symlink`);
     }
-    const contained = piDataDirs.find((dir) => isUnderOrEqual(dir, canonical));
-    if (contained !== undefined) {
-        throw new EpiConfigError(`${declaredDir}: resolves to ${canonical}, which contains Pi's own data at ${contained} -- Epi never auto-discovers skills there, even via a symlink`);
+    if (isUnderOrEqual(stateDir, canonical)) {
+        throw new PacoConfigError(`${declaredDir}: resolves to ${canonical}, which contains Paco's state directory at ${stateDir} -- Paco never auto-discovers skills there, even via a symlink`);
     }
 }
 export function discoverSkillRoots(options) {
     const home = resolveHomeDir(options.environment);
     const candidates = [
         { dir: join(home, ".agents", "skills"), provenance: "agents", source: "global" },
-        { dir: join(options.epiHome, "skills"), provenance: "epi", source: "global" },
+        { dir: join(options.pacoHome, "skills"), provenance: "paco", source: "global" },
         ...(options.trustedProjectRoot === undefined
             ? []
-            : [{ dir: join(options.trustedProjectRoot, ".epi", "skills"), provenance: "project", source: "project" }]),
+            : [{ dir: join(options.trustedProjectRoot, ".paco", "skills"), provenance: "project", source: "project" }]),
     ];
-    // Canonicalized the same way every candidate is below. ~/.pi is listed in both its path-wise
-    // form (what a recursive walk from an ancestor reaches) and its realpath (if it is a symlink);
-    // ~/.pi/agent is listed too, in case it alone is a symlink elsewhere (a dotfiles setup).
-    const piDataDirs = [
-        canonicalPath(options.agentDir),
-        join(canonicalPath(home), ".pi"),
-        canonicalPath(join(home, ".pi")),
-        canonicalPath(join(home, ".pi", "agent")),
-    ];
+    // Canonicalized the same way every candidate is below.
+    const stateDir = canonicalPath(options.agentDir);
     const roots = [];
     for (const candidate of candidates) {
         const canonical = canonicalDirectory(candidate.dir);
         if (canonical === undefined) {
             continue;
         }
-        assertNotPiPath(candidate.dir, canonical, piDataDirs);
+        assertNotStatePath(candidate.dir, canonical, stateDir);
         roots.push({
             kind: "skill",
             value: canonical,

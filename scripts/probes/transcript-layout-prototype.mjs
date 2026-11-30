@@ -30,7 +30,7 @@ process.env.FORCE_COLOR = "3";
 const { piTui } = await import(join(ROOT, "dist/tui/pi-tui.js"));
 piTui.setCapabilities({ images: null, trueColor: true, hyperlinks: false });
 
-const { installEpiTheme } = await import(join(ROOT, "dist/tui/theme.js"));
+const { installPacoTheme } = await import(join(ROOT, "dist/tui/theme.js"));
 const { AssistantBlock } = await import(join(ROOT, "dist/tui/assistant-block.js"));
 const { toolBlock } = await import(join(ROOT, "dist/tui/tools/block.js"));
 const { builtInToolRenderers } = await import(join(ROOT, "dist/tui/tools/index.js"));
@@ -43,11 +43,11 @@ const breathe = (theme, from, to, t, text) => motion.blendFg(theme, from, to, 0.
 
 const { visibleWidth, truncateToWidth } = piTui;
 
-const agentDir = mkdtempSync(join(tmpdir(), "epi-layout-probe-"));
-const theme = installEpiTheme(agentDir, "dark"); // 现状主题（getMarkdownTheme 的全局来源）
+const agentDir = mkdtempSync(join(tmpdir(), "paco-layout-probe-"));
+const theme = installPacoTheme(agentDir, "dark"); // 现状主题（getMarkdownTheme 的全局来源）
 
 // 提案主题：现状调色板 + 色彩纪律的修订项（docs §R5）
-const nightJson = JSON.parse(readFileSync(join(agentDir, "themes", "epi-grok-night.json"), "utf8"));
+const nightJson = JSON.parse(readFileSync(join(agentDir, "themes", "paco-grok-night.json"), "utf8"));
 const BG_KEYS = ["selectedBg", "userMessageBg", "customMessageBg", "toolPendingBg", "toolSuccessBg", "toolErrorBg"];
 const fgNight = Object.fromEntries(Object.entries(nightJson.colors).filter(([k]) => !BG_KEYS.includes(k)));
 const bgNight = Object.fromEntries(Object.entries(nightJson.colors).filter(([k]) => BG_KEYS.includes(k)));
@@ -57,7 +57,7 @@ const PROPOSED_FG_OVERRIDES = {
   mdCodeBlockBorder: "#6c6c6c", // 代码块语言标签
   mdCodeBlock: "#b8c0cc", // 无高亮代码块：整块的亮青会在深底上糊成光斑 → 冷灰白（评审 v3）
 };
-const themeNext = new Theme({ ...fgNight, ...PROPOSED_FG_OVERRIDES }, bgNight, "truecolor", { name: "epi-proposed-night" });
+const themeNext = new Theme({ ...fgNight, ...PROPOSED_FG_OVERRIDES }, bgNight, "truecolor", { name: "paco-proposed-night" });
 
 const fixture = JSON.parse(readFileSync(join(HERE, "fixtures", "transcript-layout-session.json"), "utf8"));
 
@@ -562,7 +562,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>对话区排版设计稿 · Epi TUI</title>
+<title>对话区排版设计稿 · Paco TUI</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -618,7 +618,7 @@ const html = `<!doctype html>
 <body>
 <main>
   <h1>对话区排版设计稿</h1>
-  <p class="sub">Epi TUI · ${new Date().toISOString().slice(0, 10)} · 由 <code>scripts/probes/transcript-layout-prototype.mjs</code> 执行生成：「现状」帧是 dist 真实组件的渲染输出，「提案」帧是新渲染器对同一段真实会话（0.1.21 发布当天 session，${fixture.source.slice(0, 10)}）的渲染输出。不是手绘稿。</p>
+  <p class="sub">Paco TUI · ${new Date().toISOString().slice(0, 10)} · 由 <code>scripts/probes/transcript-layout-prototype.mjs</code> 执行生成：「现状」帧是 dist 真实组件的渲染输出，「提案」帧是新渲染器对同一段真实会话（0.1.21 发布当天 session，${fixture.source.slice(0, 10)}）的渲染输出。不是手绘稿。</p>
 
   <h2>一、排版系统：五条规则</h2>
   <p class="sub">每条规则先给理论依据，再给可执行定义。提案帧就是这套定义的渲染结果。</p>

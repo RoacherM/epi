@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fixture worker for test/task-review-fixes.test.mjs. It saves the capsule the runtime handed over
-// (EPI_TEST_CAPSULE_OUT) and answers by task name, so a regression test can inspect what the parent
+// (PACO_TEST_CAPSULE_OUT) and answers by task name, so a regression test can inspect what the parent
 // decided without starting a real Pi session.
 import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
@@ -9,8 +9,8 @@ const capsulePath = process.argv[2];
 const capsule = JSON.parse(readFileSync(capsulePath, "utf8"));
 unlinkSync(capsulePath);
 
-if (process.env.EPI_TEST_CAPSULE_OUT) {
-  writeFileSync(process.env.EPI_TEST_CAPSULE_OUT, JSON.stringify(capsule));
+if (process.env.PACO_TEST_CAPSULE_OUT) {
+  writeFileSync(process.env.PACO_TEST_CAPSULE_OUT, JSON.stringify(capsule));
 }
 
 process.once("SIGTERM", () => process.exit(143));

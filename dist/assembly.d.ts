@@ -3,9 +3,9 @@ import { type ProjectDiscovery, type ProjectManifestState } from "./project.js";
 export interface ResolveAssemblyOptions {
     agentDir: string;
     globalManifestPath: string;
-    /** Epi's own home (parent of `pi/` and `epi.json`); `<epiHome>/skills` is one of the three fixed
+    /** Paco's own home (parent of `state/` and `paco.json`); `<pacoHome>/skills` is one of the three fixed
      * auto-discovery roots (docs/decisions.md S1). */
-    epiHome: string;
+    pacoHome: string;
     cwd: string;
     noProject: boolean;
     projectTrustOverride: boolean | undefined;
@@ -35,17 +35,17 @@ export declare function builtInOffInstruction(name: BuiltInExtensionName, assemb
  * for everything the child does not need, so a plain `task({ task })` starts with no skills, no
  * MCP connections and no extra prompt text. */
 export interface TaskAssemblyScope {
-    /** `true`: the parent's `# Epi Rules` text. Default off: a subagent gets its own instructions. */
+    /** `true`: the parent's `# Paco Rules` text. Default off: a subagent gets its own instructions. */
     rules?: boolean | undefined;
     /** `true`: every parent skill root (Discover mode). A name array preloads those SKILL.md files
      * instead, so the child needs no first `read` turn. Default off. */
     skills?: boolean | string[] | undefined;
-    /** `true`: `epi:mcp` (with codemode/tool-search). A name array keeps only those servers.
+    /** `true`: `paco:mcp` (with codemode/tool-search). A name array keeps only those servers.
      * Default off: no connection is opened for a child that never calls one. */
     mcp?: boolean | string[] | undefined;
-    /** `false` drops `epi:hooks` from the child. Default on: one hooks.json guards every tool call. */
+    /** `false` drops `paco:hooks` from the child. Default on: one hooks.json guards every tool call. */
     hooks?: boolean | undefined;
-    /** `true` includes `epi:web`. Default off: a subagent does not load unneeded web search/fetch tools. */
+    /** `true` includes `paco:web`. Default off: a subagent does not load unneeded web search/fetch tools. */
     web?: boolean | undefined;
     /** `false` drops every Manifest extension; a name array keeps the named ones. Default on. */
     extensions?: boolean | string[] | undefined;

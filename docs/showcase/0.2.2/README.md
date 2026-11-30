@@ -28,4 +28,4 @@
 | `running.png` / `job.png` | 任务页：运行中、完成后（停在末尾、跟着新内容走） |
 | `turn.png` | 一轮结束后的对话 |
 
-> 模型回复是脚本写好的（`offline-demo`）。子代理是真实的 Epi worker 进程，`grep` 和 `read` 真实执行。由 `node scripts/docs/capture-showcase.mjs 0.2.2` 生成，场景脚本 `scripts/docs/showcase/0.2.2.mjs`。
+> 模型回复是脚本写好的（`offline-demo`）。子代理是真实的 Paco worker 进程，`grep` 和 `read` 真实执行。由 `node scripts/docs/capture-showcase.mjs 0.2.2` 生成，场景脚本 `scripts/docs/showcase/0.2.2.mjs`。

@@ -386,7 +386,7 @@ function eventDetail(entry: SessionEntry): { object: string; title: string } {
 }
 
 /** The trace's own persisted observations are timing metadata, not conversation steps. */
-const TRACE_CUSTOM_TYPES = new Set(["epi.trace.observation.v1"]);
+const TRACE_CUSTOM_TYPES = new Set(["paco.trace.observation.v1"]);
 
 /**
  * Build the summary from the current branch, in branch order (never from `session.messages`, which

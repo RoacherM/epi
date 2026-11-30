@@ -132,7 +132,7 @@ export declare const BashParameters: Type.TObject<{
 }>;
 export type BashParams = Static<typeof BashParameters>;
 /** Pi's bash tool, with the dispatch parameters and a background-capable execution backend.
- * Omit Pi's built-in renderers so both Pi (`withBuiltInRenderers`) and Epi (`builtInToolRenderers`)
+ * Omit Pi's built-in renderers so both Pi (`withBuiltInRenderers`) and Paco (`builtInToolRenderers`)
  * attach their own native bash presentation automatically. */
 export declare function createDispatchBashTool(runtime: BgProcessRuntime, sessionId: () => string | undefined, syncWindowMs?: number): ToolDefinition<typeof BashParameters>;
 export {};

@@ -5,10 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { VERSION as PI_VERSION } from "@earendil-works/pi-coding-agent";
 
-import { createEpiRuntimeExtensions } from "../dist/extensions/runtime.js";
-import { createEpiRuntimeIdentity } from "../dist/runtime-identity.js";
+import { createPacoRuntimeExtensions } from "../dist/extensions/runtime.js";
+import { createPacoRuntimeIdentity } from "../dist/runtime-identity.js";
 import { WorkerPool } from "../dist/extensions/dispatch/worker-host.js";
 import {
   initialLedgerOffset,
@@ -16,7 +15,7 @@ import {
   prepareExecutionGuard as prepareWorkerExecutionGuard,
   reapOrphans as reapWorkerOrphans,
 } from "../dist/extensions/dispatch/reaper.js";
-import { EPI_PACKAGE_VERSION as EPI_VERSION } from "./fixtures/epi-package-version.mjs";
+import { PACO_PACKAGE_VERSION as PACO_VERSION } from "./fixtures/paco-package-version.mjs";
 
 function isPidAlive(pid) {
   try {
@@ -31,7 +30,7 @@ test(
   "prepareWorkerExecutionGuard records top-level bash PGID on /bin/bash, chains user BASH_ENV, and fast-fails GIT_EDITOR",
   { skip: process.platform === "win32" || !existsSync("/bin/bash") },
   (t) => {
-    const dir = mkdtempSync(join(tmpdir(), "epi-worker-guard-"));
+    const dir = mkdtempSync(join(tmpdir(), "paco-worker-guard-"));
     t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
     const userHook = join(dir, "user-bash-env.sh");
@@ -96,7 +95,7 @@ test(
   "reapWorkerOrphans terminates surviving background PGIDs without touching current process",
   { skip: process.platform === "win32" },
   async (t) => {
-    const dir = mkdtempSync(join(tmpdir(), "epi-reap-unit-"));
+    const dir = mkdtempSync(join(tmpdir(), "paco-reap-unit-"));
     const children = [];
     t.after(() => {
       for (const child of children) {
@@ -108,7 +107,7 @@ test(
 
     const guard = prepareWorkerExecutionGuard(dir, "job-reap-unit", process.env);
 
-    // Spawn a detached sleeper carrying guard.env (EPI_WORKER_COOKIE) and record its PGID in pgids.log:
+    // Spawn a detached sleeper carrying guard.env (PACO_WORKER_COOKIE) and record its PGID in pgids.log:
     const sleeper = spawn(process.execPath, ["-e", "setInterval(() => {}, 10000)"], {
       detached: true,
       stdio: "ignore",
@@ -142,15 +141,15 @@ test(
 );
 
 test(
-  "epi:runtime defers worker PGID warning while sibling bash tool calls are still in flight",
+  "paco:runtime defers worker PGID warning while sibling bash tool calls are still in flight",
   { skip: process.platform === "win32" },
   async (t) => {
-    const dir = mkdtempSync(join(tmpdir(), "epi-concurrent-bash-"));
+    const dir = mkdtempSync(join(tmpdir(), "paco-concurrent-bash-"));
     const children = [];
-    const prevLedger = process.env.EPI_PGID_LEDGER;
+    const prevLedger = process.env.PACO_PGID_LEDGER;
     t.after(() => {
-      if (prevLedger === undefined) delete process.env.EPI_PGID_LEDGER;
-      else process.env.EPI_PGID_LEDGER = prevLedger;
+      if (prevLedger === undefined) delete process.env.PACO_PGID_LEDGER;
+      else process.env.PACO_PGID_LEDGER = prevLedger;
       for (const child of children) {
         try { process.kill(-child.pid, "SIGKILL"); } catch {}
       }
@@ -159,11 +158,11 @@ test(
 
     const ledgerPath = join(dir, "pgids.log");
     writeFileSync(ledgerPath, "");
-    process.env.EPI_PGID_LEDGER = ledgerPath;
+    process.env.PACO_PGID_LEDGER = ledgerPath;
 
     const assembly = {
-      agentDir: "/fixture/epi/pi",
-      globalManifest: "/fixture/epi/epi.json",
+      agentDir: "/fixture/paco/pi",
+      globalManifest: "/fixture/paco/paco.json",
       globalManifestLoaded: true,
       projectDiscovery: "none",
       projectManifest: undefined,
@@ -174,14 +173,13 @@ test(
       externalExtensions: [],
       disabledExtensions: [],
     };
-    const identity = createEpiRuntimeIdentity({
-      epiVersion: EPI_VERSION,
-      piVersion: PI_VERSION,
-      epiHome: "/fixture/epi",
+    const identity = createPacoRuntimeIdentity({
+      pacoVersion: PACO_VERSION,
+      pacoHome: "/fixture/paco",
       assembly,
     });
     const handlers = new Map();
-    createEpiRuntimeExtensions(identity, assembly).runtime.factory({
+    createPacoRuntimeExtensions(identity, assembly).runtime.factory({
       on(event, handler) { handlers.set(event, handler); },
       registerCommand() {},
       sendMessage() {},
@@ -224,7 +222,7 @@ test(
   "TaskRuntime end-to-end reaps detached grandchildren escaped via opaque script on completion and cancellation",
   { skip: process.platform === "win32" || !existsSync("/bin/bash") },
   async (t) => {
-    const root = mkdtempSync(join(tmpdir(), "epi-task-reap-e2e-"));
+    const root = mkdtempSync(join(tmpdir(), "paco-task-reap-e2e-"));
     const orphanPids = [];
     t.after(() => {
       for (const pid of orphanPids) {
@@ -266,7 +264,7 @@ if (capsule.task.includes("hang")) {
 
     const runtime = new WorkerPool({
       stateDir: () => join(root, "runtime", "dispatch"),
-      agentDir: join(root, "pi"),
+      agentDir: join(root, "state"),
       nodeExecPath: process.execPath,
       workerPath: workerScript,
       sdkEntryUrl: import.meta.resolve("@earendil-works/pi-coding-agent"),
@@ -310,7 +308,7 @@ test(
   "real pi-worker.js + bash tool preserves user BASH_ENV, mirrors PGIDs to capsule ledger, and reaps escaped orphans",
   { skip: process.platform === "win32" || !existsSync("/bin/bash") },
   async (t) => {
-    const root = mkdtempSync(join(tmpdir(), "epi-real-worker-reap-"));
+    const root = mkdtempSync(join(tmpdir(), "paco-real-worker-reap-"));
     const orphanPids = [];
     const savedBashEnv = process.env.BASH_ENV;
     const savedAgentDir = process.env.PI_CODING_AGENT_DIR;
@@ -318,9 +316,9 @@ test(
     const userHook = join(root, "user-env.sh");
     writeFileSync(userHook, "export USER_BASH_ENV_RAN=from-user-hook\n", { mode: 0o600 });
     process.env.BASH_ENV = userHook;
-    process.env.PI_CODING_AGENT_DIR = join(root, "pi");
+    process.env.PI_CODING_AGENT_DIR = join(root, "state");
     delete process.env.PI_DISPATCH_DEPTH;
-    mkdirSync(join(root, "pi"), { recursive: true });
+    mkdirSync(join(root, "state"), { recursive: true });
     t.after(() => {
       if (savedBashEnv === undefined) delete process.env.BASH_ENV;
       else process.env.BASH_ENV = savedBashEnv;
@@ -341,7 +339,7 @@ test(
 
     const pool = new WorkerPool({
       stateDir: () => join(root, "runtime", "dispatch"),
-      agentDir: join(root, "pi"),
+      agentDir: join(root, "state"),
       nodeExecPath: process.execPath,
       workerPath: new URL("../dist/extensions/dispatch/pi-worker.js", import.meta.url).pathname,
       sdkEntryUrl: import.meta.resolve("@earendil-works/pi-coding-agent"),
@@ -356,7 +354,7 @@ test(
     });
 
     const outDone = join(workDir, "done.json");
-    const job1 = pool.start({ cwd: workDir, task: `child-escape-orphan OUT=${outDone}`, inheritedModel: "epi-faux/tools" });
+    const job1 = pool.start({ cwd: workDir, task: `child-escape-orphan OUT=${outDone}`, inheritedModel: "paco-faux/tools" });
     const done1 = await pool.wait(job1.id);
     assert.equal(done1.status, "completed", done1.error);
     const meta1 = JSON.parse(readFileSync(outDone, "utf8"));
@@ -365,7 +363,7 @@ test(
     assert.equal(isPidAlive(meta1.pid), false, `expected real pi-worker orphan ${meta1.pid} to be reaped on completion`);
 
     const outCancel = join(workDir, "cancel.json");
-    const job2 = pool.start({ cwd: workDir, task: `child-escape-orphan hang-after OUT=${outCancel}`, inheritedModel: "epi-faux/tools" });
+    const job2 = pool.start({ cwd: workDir, task: `child-escape-orphan hang-after OUT=${outCancel}`, inheritedModel: "paco-faux/tools" });
     const deadline = Date.now() + 8_000;
     while (!existsSync(outCancel) && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 40));

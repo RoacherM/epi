@@ -2,7 +2,7 @@ import type { InlineExtension } from "@earendil-works/pi-coding-agent";
 import type { ResolvedHook } from "../hooks-config.js";
 export interface HooksExtensionOptions {
     hooks: readonly ResolvedHook[];
-    epiHome: string;
+    pacoHome: string;
     agentDir: string;
     projectAgentsDir: string | undefined;
     /** Whether this run trusts the project Manifest; a hook's agent child inherits that decision
@@ -11,7 +11,7 @@ export interface HooksExtensionOptions {
     workerPath?: string;
 }
 /**
- * The hooks a subagent's own `epi:hooks` may run (docs/subagents-design.md §9.4, hard rule:
+ * The hooks a subagent's own `paco:hooks` may run (docs/subagents-design.md §9.4, hard rule:
  * subagents do not spawn subagents). A child inherits `hooks.json` so its tool calls are still
  * guarded, but `type: "agent"` handlers would start a grandchild worker, and `task_start` /
  * `task_stop` only exist for a parent that owns a TaskRuntime. A hook left with no handler is

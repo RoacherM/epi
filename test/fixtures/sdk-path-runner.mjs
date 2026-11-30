@@ -1,18 +1,18 @@
-// Runs Epi's SDK path (src/tui) without a terminal, for startup-contract tests. It assembles the
-// Manifest exactly like `epi` does, then builds the session the way the new interactive host will.
-// Usage: EPI_SDK_RUNNER='<json {args?, prompt?, dumpTools?}>' node sdk-path-runner.mjs
-// (EPI_HOME/HOME set by caller). `args` replaces the default `--no-project` entirely (not appended
+// Runs Paco's SDK path (src/tui) without a terminal, for startup-contract tests. It assembles the
+// Manifest exactly like `paco` does, then builds the session the way the new interactive host will.
+// Usage: PACO_SDK_RUNNER='<json {args?, prompt?, dumpTools?}>' node sdk-path-runner.mjs
+// (PACO_HOME/HOME set by caller). `args` replaces the default `--no-project` entirely (not appended
 // to it), so tests that need real project discovery (e.g. --approve) can pass their own.
-// First, like dist/cli.js: EPI_* -> PI_* before any Pi module loads (src/pi-env.ts).
+// First, like dist/cli.js: PACO_* -> PI_* before any Pi module loads (src/pi-env.ts).
 import "../../dist/isolate-pi-env.js";
-import { EpiPreflightError } from "../../dist/errors.js";
-import { prepareEpiRun } from "../../dist/host.js";
+import { PacoPreflightError } from "../../dist/errors.js";
+import { preparePacoRun } from "../../dist/host.js";
 import { createRuntimeFromPrepared } from "../../dist/tui/start.js";
 
-const options = JSON.parse(process.env.EPI_SDK_RUNNER ?? "{}");
+const options = JSON.parse(process.env.PACO_SDK_RUNNER ?? "{}");
 
 try {
-  const runtime = await createRuntimeFromPrepared(prepareEpiRun(options.args ?? ["--no-project"]), process.cwd());
+  const runtime = await createRuntimeFromPrepared(preparePacoRun(options.args ?? ["--no-project"]), process.cwd());
   await runtime.session.bindExtensions({ mode: "print" });
   // bindExtensions re-registers extension providers, which starts another un-awaited auth refresh.
   await runtime.services.modelRuntime.refresh({ allowNetwork: false });
@@ -34,6 +34,6 @@ try {
   }
   await runtime.dispose();
 } catch (error) {
-  process.stderr.write(`epi: ${error instanceof Error ? error.message : String(error)}\n`);
-  process.exitCode = error instanceof EpiPreflightError ? error.exitCode : 1;
+  process.stderr.write(`paco: ${error instanceof Error ? error.message : String(error)}\n`);
+  process.exitCode = error instanceof PacoPreflightError ? error.exitCode : 1;
 }

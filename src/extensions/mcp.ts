@@ -14,13 +14,14 @@ import {
 } from "@earendil-works/pi-coding-agent";
 
 import type { ResolvedAssembly } from "../assembly.js";
-import { EpiConfigError } from "../errors.js";
+import { PacoConfigError } from "../errors.js";
+import { pacoStateDir } from "../paths.js";
 
-// Native MCP (docs/mcp-design.md, decision MCP2): Epi no longer ships its own MCP client
+// Native MCP (docs/mcp-design.md, decision MCP2): Paco no longer ships its own MCP client
 // (pi-mcp-adapter, removed in the Pi 0.99 upgrade's stage 1) -- Pi's own createMcpExtension does
-// connections, OAuth, tool registration, and the /mcp panel. Epi only decides *which config files*
+// connections, OAuth, tool registration, and the /mcp panel. Paco only decides *which config files*
 // get read and *whose trust judgment* gates the project one (never Pi's own .pi/ or
-// ctx.isProjectTrusted() -- that is Pi's own trust store, and Epi always runs Pi with --no-approve).
+// ctx.isProjectTrusted() -- that is Pi's own trust store, and Paco always runs Pi with --no-approve).
 
 // pi-internals row `mcp-native-config-loader`: extensions/mcp/config.js's loadMcpConfig is not in
 // pi-coding-agent's package "exports" map (design §2), so it is imported by file path, like
@@ -47,17 +48,17 @@ type McpTransport = ReturnType<McpTransportFactory>;
 // "exports" map; only the McpTransportFactory type is) is what createMcpExtension uses when no
 // createTransport option is given. Loaded at the first transport, not before (dogfood D42): Pi
 // itself loads runtime.js only once a session has servers (index.js's loadMcpRuntime), and
-// src/commands/mcp-cli.ts imports this module too, so `epi mcp add/remove` must not load it either
+// src/commands/mcp-cli.ts imports this module too, so `paco mcp add/remove` must not load it either
 // (row `mcp-native-runtime`). Pi only ever calls createTransport synchronously from inside runtime.js
 // (McpServerConnection.connectOnce), so by then runtime.js is evaluated and require() of the ES
-// module returns that same instance at once. The epi:mcp factory still checks the file exists, so
+// module returns that same instance at once. The paco:mcp factory still checks the file exists, so
 // a moved path fails loudly at startup rather than at the first connect.
 const piRuntimePath = join(piDist, "extensions", "mcp", "runtime.js");
 let piCreateDefaultTransport: McpTransportFactory | undefined;
 
 function checkDefaultTransportPath(): void {
   if (!existsSync(piRuntimePath)) {
-    throw new Error(`epi:mcp: Pi's MCP runtime is not at ${piRuntimePath} (pi-internals row mcp-default-transport)`);
+    throw new Error(`paco:mcp: the SDK's MCP runtime is not at ${piRuntimePath} (pi-internals row mcp-default-transport)`);
   }
 }
 
@@ -65,7 +66,7 @@ function defaultTransportFactory(): McpTransportFactory {
   if (piCreateDefaultTransport === undefined) {
     const { createDefaultTransport } = createRequire(import.meta.url)(piRuntimePath) as { createDefaultTransport?: unknown };
     if (typeof createDefaultTransport !== "function") {
-      throw new Error(`epi:mcp: ${piRuntimePath} no longer exports createDefaultTransport (pi-internals row mcp-default-transport)`);
+      throw new Error(`paco:mcp: ${piRuntimePath} no longer exports createDefaultTransport (pi-internals row mcp-default-transport)`);
     }
     piCreateDefaultTransport = createDefaultTransport as McpTransportFactory;
   }
@@ -77,7 +78,7 @@ function defaultTransportFactory(): McpTransportFactory {
  * Dogfood D3: Pi's `McpServerConnection.close()` (extensions/mcp/runtime.js) only closes a client
  * that finished `initialize`; a connect still in flight keeps its client and transport in
  * `connectOnce()`'s locals, so a server that never answers keeps the child process, its pipes and
- * the request timer alive until the request timeout (60 s by default) -- `epi -p` printed its
+ * the request timer alive until the request timeout (60 s by default) -- `paco -p` printed its
  * answer and then sat there. Closing the transport rejects the pending `initialize`
  * (pi-mcp client.js `handleTransportClose` -> `markClosed`), and Pi's connection, already marked
  * closed by then, settles as "closed". Same upstream as of Pi 1.0.0.
@@ -101,9 +102,9 @@ function trackingTransportFactory(): { createTransport: McpTransportFactory; clo
 }
 
 export interface McpConfigSource {
-  /** Epi's own home (`~/.epi` or `$EPI_HOME`), never Pi's `<agentDir>/pi`. */
-  epiHome: string;
-  /** Only `projectManifest` is ever read (never the rest of `ResolvedAssembly`), so `epi mcp`
+  /** Paco's own home (`~/.paco` or `$PACO_HOME`), never Pi's `<agentDir>/pi`. */
+  pacoHome: string;
+  /** Only `projectManifest` is ever read (never the rest of `ResolvedAssembly`), so `paco mcp`
    * (src/commands/mcp-cli.ts) can build one without the full session assembly. Called fresh on
    * every invocation (session_start, /reload, /trust) -- never a captured value, so a project that
    * becomes trusted mid-run, or a Manifest reload, is picked up (docs/mcp-design.md §2 "如何复用 Pi
@@ -112,23 +113,23 @@ export interface McpConfigSource {
 }
 
 /**
- * Reads `~/.epi/mcp.json`, and, only when Epi trusts the current project
- * (`assembly.projectManifest?.loaded === true` -- Epi's own trust judgment, never
- * `ctx.isProjectTrusted()`), also `<project>/.epi/mcp.json`. Both calls reuse Pi's own
+ * Reads `~/.paco/mcp.json`, and, only when Paco trusts the current project
+ * (`assembly.projectManifest?.loaded === true` -- Paco's own trust judgment, never
+ * `ctx.isProjectTrusted()`), also `<project>/.paco/mcp.json`. Both calls reuse Pi's own
  * `loadMcpConfig` with `projectTrusted: false` (design §2): that flag only controls whether
- * `loadMcpConfig` itself additionally reads `<cwd>/.pi/mcp.json`, which Epi never wants, so it is
- * always false, and the two files Epi does want are read by varying `agentDir` instead. The second
+ * `loadMcpConfig` itself additionally reads `<cwd>/.pi/mcp.json`, which Paco never wants, so it is
+ * always false, and the two files Paco does want are read by varying `agentDir` instead. The second
  * call's entries are relabeled `scope: "project"` (Pi's own `loadMcpConfig` calls them "global"
- * because, from its point of view, `<project>/.epi` was just another `agentDir`); on a name clash
+ * because, from its point of view, `<project>/.paco` was just another `agentDir`); on a name clash
  * the project entry wins, matching Pi's own project-overrides-global rule.
  */
 export function loadNativeMcpConfig(source: McpConfigSource, cwd: string): LoadedMcpConfig {
   const assembly = source.resolveAssembly();
-  const global = piLoadMcpConfig({ agentDir: source.epiHome, cwd, projectTrusted: false });
+  const global = piLoadMcpConfig({ agentDir: source.pacoHome, cwd, projectTrusted: false });
   if (assembly.projectManifest?.loaded !== true) {
     return global;
   }
-  const projectAgentDir = join(assembly.projectManifest.root, ".epi");
+  const projectAgentDir = join(assembly.projectManifest.root, ".paco");
   const project = piLoadMcpConfig({ agentDir: projectAgentDir, cwd, projectTrusted: false });
   const merged = new Map(global.servers.map((entry) => [entry.name, entry]));
   for (const entry of project.servers) {
@@ -144,7 +145,7 @@ export function loadNativeMcpConfig(source: McpConfigSource, cwd: string): Loade
 
 /**
  * A subagent's `mcp: ["name"]` filter, checked against the configured servers. Shared by
- * `createEpiMcpExtension`'s own `loadConfig` and by the eager preflight in `buildInlineExtensions`
+ * `createPacoMcpExtension`'s own `loadConfig` and by the eager preflight in `buildInlineExtensions`
  * (src/extensions/index.ts): Pi's `session_start` emit catches a throw from a handler, so a filter
  * validated only inside `loadConfig` would let a child start with a silently empty server set.
  * An unknown name is an error, not a missing tool (hard rule 4).
@@ -159,27 +160,27 @@ export function filterMcpServers(
   const unknown = serverFilter.filter((name) => !config.servers.some((server) => server.name === name));
   if (unknown.length > 0) {
     const available = config.servers.map((server) => server.name).join(", ") || "none";
-    throw new EpiConfigError(
+    throw new PacoConfigError(
       `unknown MCP server ${unknown.map((name) => JSON.stringify(name)).join(", ")}; configured: ${available}`,
     );
   }
   return { ...config, servers: config.servers.filter((server) => serverFilter.includes(server.name)) };
 }
 
-/** Shared by `/mcp` and `epi mcp list` (src/commands/mcp-cli.ts): what to run, in one sentence. `-l`
- * writes `<cwd>/.epi/mcp.json`, so it's offered only where `cwd` has a project Manifest (dogfood D47). */
-export function emptyStateMessage(epiHome: string, cwd: string): string {
-  const local = existsSync(join(cwd, ".epi", "epi.json")) ? ", or with -l to this project's .epi/mcp.json" : "";
+/** Shared by `/mcp` and `paco mcp list` (src/commands/mcp-cli.ts): what to run, in one sentence. `-l`
+ * writes `<cwd>/.paco/mcp.json`, so it's offered only where `cwd` has a project Manifest (dogfood D47). */
+export function emptyStateMessage(pacoHome: string, cwd: string): string {
+  const local = existsSync(join(cwd, ".paco", "paco.json")) ? ", or with -l to this project's .paco/mcp.json" : "";
   return (
-    `No MCP servers configured -- add one to ${join(epiHome, "mcp.json")} with ` +
-    `\`epi mcp add <server> (--url <url> | -- <command> [args...])\`${local}.`
+    `No MCP servers configured -- add one to ${join(pacoHome, "mcp.json")} with ` +
+    `\`paco mcp add <server> (--url <url> | -- <command> [args...])\`${local}.`
   );
 }
 
 type McpArgumentCompletions = NonNullable<RegisteredCommand["getArgumentCompletions"]>;
 
 /** The first line of Pi's `reportProblems()` notify (`extensions/mcp/index.js`), whose next lines are
- * `  <server>: <state>`, one per failed or needs-sign-in server, then `Run /mcp to fix.`. Epi's own
+ * `  <server>: <state>`, one per failed or needs-sign-in server, then `Run /mcp to fix.`. Paco's own
  * report at session_shutdown uses the same header and lines, so a run shows one kind of message
  * either way, but ends in `cliHint()` instead: `/mcp` does not exist outside the TUI. */
 const ATTENTION_HEADER = "MCP servers need attention:";
@@ -192,22 +193,22 @@ const PI_UNREACHABLE_PREFIX = "MCP tools are only reachable from the codemode or
 /**
  * Pi's default `startupWaitMs` (createMcpExtension), passed explicitly because the session_shutdown
  * report uses the same bound: a server still connecting is named only once the session lasted longer
- * than this. Test seam: EPI_TEST_MCP_STARTUP_WAIT_MS shortens both.
+ * than this. Test seam: PACO_TEST_MCP_STARTUP_WAIT_MS shortens both.
  */
 function mcpStartupWaitMs(): number {
-  const override = Number(process.env.EPI_TEST_MCP_STARTUP_WAIT_MS);
+  const override = Number(process.env.PACO_TEST_MCP_STARTUP_WAIT_MS);
   return Number.isFinite(override) && override > 0 ? override : 10_000;
 }
 
-/** What to run instead of `/mcp`, which outside the TUI does not exist: epi's own CLI (hard rule 4).
+/** What to run instead of `/mcp`, which outside the TUI does not exist: paco's own CLI (hard rule 4).
  * Names the server when exactly one needs a sign-in. */
 function cliHint(lines: readonly string[]): string {
   const signIn = lines.flatMap((line) => {
     const match = /^ {2}(.+?): needs sign-in/.exec(line);
     return match ? [match[1]] : [];
   });
-  const login = signIn.length === 0 ? "" : `, or "epi mcp login ${signIn.length === 1 ? signIn[0] : "<server>"}" to sign in`;
-  return `From the shell: run "epi mcp list" to see why${login}.`;
+  const login = signIn.length === 0 ? "" : `, or "paco mcp login ${signIn.length === 1 ? signIn[0] : "<server>"}" to sign in`;
+  return `From the shell: run "paco mcp list" to see why${login}.`;
 }
 
 /**
@@ -232,11 +233,11 @@ async function mcpProblemLines(
 }
 
 /**
- * `epi:mcp`: `createMcpExtension` (connections, OAuth, tool registration, `/mcp`) wired to Epi's own
- * config source, plus three Epi-only behaviors (a second "/mcp" from another extension is refused
+ * `paco:mcp`: `createMcpExtension` (connections, OAuth, tool registration, `/mcp`) wired to Paco's own
+ * config source, plus three Paco-only behaviors (a second "/mcp" from another extension is refused
  * at startup like any duplicate command, src/tui/services.ts):
- *   - `/mcp` with zero configured servers shows Epi's own message instead of Pi's (which names
- *     `.pi/mcp.json`, a path Epi never reads) -- done by wrapping the `pi` passed into Pi's factory
+ *   - `/mcp` with zero configured servers shows Paco's own message instead of Pi's (which names
+ *     `.pi/mcp.json`, a path Paco never reads) -- done by wrapping the `pi` passed into Pi's factory
  *     so only the "mcp" registration is intercepted; every other call passes through untouched.
  *   - a server still connecting when the session shuts down is closed instead of holding the
  *     process open until its request timeout (dogfood D3, `trackingTransportFactory`).
@@ -248,29 +249,29 @@ async function mcpProblemLines(
  * `McpOAuthCredentialStore` (a class instance with a private `AuthStorageBackend`, not a path --
  * verified in `extensions/mcp/oauth.d.ts`), and constructing one only to point it at the same
  * location Pi already defaults to would import `oauth.js` for no isolation benefit. Pi's default
- * resolves through `getAgentDir()`, which Epi already redirects globally (`src/host.ts` sets
- * `PI_CODING_AGENT_DIR` to Epi's own `<epiHome>/pi` before Pi ever runs), so the default already
- * lands at `<epiHome>/pi/mcp-auth.json` -- test/mcp.test.mjs asserts this. `logPath` has no such
+ * resolves through `getAgentDir()`, which Paco already redirects globally (`src/host.ts` sets
+ * `PI_CODING_AGENT_DIR` to Paco's own `<pacoHome>/state` before Pi ever runs), so the default already
+ * lands at `<pacoHome>/state/mcp-auth.json` -- test/mcp.test.mjs asserts this. `logPath` has no such
  * default-already-correct shortcut concern (it is a plain string), so it is passed explicitly for
  * auditability, matching the design.
  */
-export function createEpiMcpExtension(
+export function createPacoMcpExtension(
   source: McpConfigSource,
   /** A subagent's `mcp: ["name"]`: only these servers connect in the child, so a task that needs
    * one server does not pay for every configured one (docs/subagents-design.md §3). An unknown
    * name is an error at load, not a silently missing tool. */
   serverFilter?: readonly string[],
 ): InlineExtension {
-  const { epiHome } = source;
+  const { pacoHome } = source;
   const loadConfig = (ctx: ExtensionContext): LoadedMcpConfig =>
     filterMcpServers(loadNativeMcpConfig(source, ctx.cwd), serverFilter);
-  const logPath = join(epiHome, "pi", "mcp.log");
+  const logPath = join(pacoStateDir(pacoHome), "mcp.log");
   const transports = trackingTransportFactory();
   const startupWaitMs = mcpStartupWaitMs();
   const piFactory = createMcpExtension({ loadConfig, logPath, createTransport: transports.createTransport, startupWaitMs });
 
   return {
-    name: "epi:mcp",
+    name: "paco:mcp",
     factory: async (pi: ExtensionAPI) => {
       // F3 (Fable milestone review, hard rule 3): captured so the session_shutdown report below can
       // read each server's state.
@@ -283,7 +284,7 @@ export function createEpiMcpExtension(
       // ctx.ui.notify is a no-op in print/json mode (modes/print-mode.js's bindExtensions passes no
       // uiContext). So every handler Pi's MCP extension registers gets a ctx whose ui.notify also
       // writes the message, as is, to stderr when there is no UI (once per message and session);
-      // after Pi's "Run /mcp to fix." block, one Epi line says what to run in the shell instead.
+      // after Pi's "Run /mcp to fix." block, one Paco line says what to run in the shell instead.
       // The unreachable-tools warning is not copied (PI_UNREACHABLE_PREFIX). The TUI shows them
       // itself, and rpc sends them to its client as extension_ui_request (D47, D52), so neither
       // gets a copy. Messages are Pi's own, so -p tells the same story as the TUI; stdout is never
@@ -386,12 +387,12 @@ export function createEpiMcpExtension(
                     // pi.registerMcpServer(), e.g. another extension) hid Pi's real /mcp panel --
                     // exactly the place a person would go to re-enable one. Count every configured
                     // server regardless of `enabled`, plus anything registered via the extension
-                    // API (pi.getMcpServers()); Epi's message is only for a project with truly
+                    // API (pi.getMcpServers()); Paco's message is only for a project with truly
                     // nothing to show.
                     const configuredCount = loadConfig(ctx).servers.length;
                     const registeredCount = pi.getMcpServers().length;
                     if (configuredCount === 0 && registeredCount === 0) {
-                      ctx.ui.notify(emptyStateMessage(epiHome, ctx.cwd), "info");
+                      ctx.ui.notify(emptyStateMessage(pacoHome, ctx.cwd), "info");
                       return;
                     }
                   }

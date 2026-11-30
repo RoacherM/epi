@@ -1,12 +1,12 @@
-// `epi auth print-api-key|print-bearer-token|check` (docs/cli-design.md §3), mirroring Pi's own
+// `paco auth print-api-key|print-bearer-token|check` (docs/cli-design.md §3), mirroring Pi's own
 // `runAuthCommand`/`resolveCredentialForPrint`/`checkProviderAuth` (dist/main.js,
 // dist/cli/credential-print.js, dist/cli/auth-check.js -- none of the three are exported) using
-// only ModelRuntime and resolveCliModel, which are. Credentials are read from Epi's own agent
+// only ModelRuntime and resolveCliModel, which are. Credentials are read from Paco's own agent
 // directory: host.ts sets PI_CODING_AGENT_DIR before this runs, so ModelRuntime's default auth/
-// models paths already resolve under `~/.epi/pi`, never `~/.pi/agent`.
+// models paths already resolve under `~/.paco/state`, never `~/.pi/agent`.
 import { ModelRuntime, resolveCliModel } from "@earendil-works/pi-coding-agent";
 
-import { EpiArgumentError } from "../errors.js";
+import { PacoArgumentError } from "../errors.js";
 
 const AUTH_KINDS = ["print-api-key", "print-bearer-token", "check"] as const;
 type AuthKind = (typeof AUTH_KINDS)[number];
@@ -39,9 +39,9 @@ function extractCredential(auth: ModelAuthLike | undefined): string | undefined 
 
 function renderAuthHelp(): string {
   return `Usage:
-  epi auth print-api-key --provider <provider> [--model <model>]
-  epi auth print-bearer-token --provider <provider> [--model <model>] [--min-expiry <duration>]
-  epi auth check --provider <provider> [--model <model>] [--json] [--credentials] [--no-refresh]
+  paco auth print-api-key --provider <provider> [--model <model>]
+  paco auth print-bearer-token --provider <provider> [--model <model>] [--min-expiry <duration>]
+  paco auth check --provider <provider> [--model <model>] [--json] [--credentials] [--no-refresh]
 
 Auth commands require at least one of --provider or --model. Checks refresh expired OAuth
 credentials by default; --no-refresh prevents this. --credentials emits the credential, or
@@ -53,7 +53,7 @@ includes it in JSON output.
 function parseMinExpiry(value: string | undefined): number {
   const match = value ? /^(\d+)(ms|s|m|h)$/i.exec(value) : undefined;
   if (!match) {
-    throw new EpiArgumentError("--min-expiry must use a duration such as 30m or 1h");
+    throw new PacoArgumentError("--min-expiry must use a duration such as 30m or 1h");
   }
   return Number(match[1]) * DURATION_UNIT_MS[match[2]!.toLowerCase()]!;
 }
@@ -65,7 +65,7 @@ function assertNoConflictingTrustFlags(rawArgv: readonly string[]): void {
   const sawApprove = rawArgv.includes("-a") || rawArgv.includes("--approve");
   const sawNoApprove = rawArgv.includes("-na") || rawArgv.includes("--no-approve");
   if (sawApprove && sawNoApprove) {
-    throw new EpiArgumentError("--approve and --no-approve cannot be used together");
+    throw new PacoArgumentError("--approve and --no-approve cannot be used together");
   }
 }
 
@@ -75,7 +75,7 @@ function parseCheckFlag(
   flags: { json: boolean; credentials: boolean; noRefresh: boolean },
 ): void {
   if (kind !== "check") {
-    throw new EpiArgumentError(`${argument} is only supported by auth check`);
+    throw new PacoArgumentError(`${argument} is only supported by auth check`);
   }
   flags.json ||= argument === "--json";
   flags.credentials ||= argument === "--credentials";
@@ -84,7 +84,7 @@ function parseCheckFlag(
 
 function parseMinExpiryArg(kind: ParsedAuthArgs["kind"], value: string | undefined): number {
   if (kind !== "print-bearer-token") {
-    throw new EpiArgumentError("--min-expiry is only supported by print-bearer-token");
+    throw new PacoArgumentError("--min-expiry is only supported by print-bearer-token");
   }
   return parseMinExpiry(value);
 }
@@ -105,10 +105,10 @@ function parseAuthOptions(
     else if (argument === "--model") model = argv[++index];
     else if (argument === "--min-expiry") minExpiryMs = parseMinExpiryArg(kind, argv[++index]);
     else if (CHECK_ONLY_FLAGS.has(argument)) parseCheckFlag(kind, argument, checkFlags);
-    else throw new EpiArgumentError(`Unknown option ${argument} for epi auth ${commandToken}`);
+    else throw new PacoArgumentError(`Unknown option ${argument} for paco auth ${commandToken}`);
   }
   if (!provider && !model) {
-    throw new EpiArgumentError(`epi auth ${commandToken} requires --provider <provider> or --model <model>`);
+    throw new PacoArgumentError(`paco auth ${commandToken} requires --provider <provider> or --model <model>`);
   }
   return {
     ...(provider === undefined ? {} : { provider }),
@@ -124,8 +124,8 @@ function parseAuthArgv(rawArgv: readonly string[]): ParsedAuthArgs {
   const commandToken = argv[0];
   const kind = AUTH_KINDS.find((candidate) => candidate === commandToken);
   if (kind === undefined || commandToken === undefined) {
-    throw new EpiArgumentError(
-      `Unknown auth command ${JSON.stringify(commandToken ?? "")}. Use "epi auth print-api-key", "epi auth print-bearer-token", or "epi auth check".`,
+    throw new PacoArgumentError(
+      `Unknown auth command ${JSON.stringify(commandToken ?? "")}. Use "paco auth print-api-key", "paco auth print-bearer-token", or "paco auth check".`,
     );
   }
   return { kind, ...parseAuthOptions(kind, commandToken, argv) };
@@ -140,12 +140,12 @@ function resolveExplicitProvider(
 ): ProviderCandidate[] {
   const provider = modelRuntime.getProvider(providerName);
   if (!provider) {
-    throw new EpiArgumentError(`Unknown provider "${providerName}". Use --list-models to see available providers.`);
+    throw new PacoArgumentError(`Unknown provider "${providerName}". Use --list-models to see available providers.`);
   }
   if (!modelName) return [{ id: provider.id }];
   const resolved = resolveCliModel({ cliProvider: provider.id, cliModel: modelName, modelRuntime });
   if (resolved.error || !resolved.model) {
-    throw new EpiArgumentError(resolved.error ?? "Unable to resolve the requested provider/model");
+    throw new PacoArgumentError(resolved.error ?? "Unable to resolve the requested provider/model");
   }
   return [{ id: provider.id, model: resolved.model }];
 }
@@ -168,7 +168,7 @@ function resolveCandidateProviders(
     }
   }
   if (matches.length === 0) {
-    throw new EpiArgumentError(`Model "${args.model}" not found. Use --list-models to see available models.`);
+    throw new PacoArgumentError(`Model "${args.model}" not found. Use --list-models to see available models.`);
   }
   return matches;
 }
@@ -178,14 +178,14 @@ function missingCredentialError(
   kind: "api_key" | "bearer_token",
   providerId: string | undefined,
   type: string | undefined,
-): EpiArgumentError {
+): PacoArgumentError {
   if (args.provider && kind === "api_key" && type === "oauth") {
-    return new EpiArgumentError(`Provider "${providerId}" is configured with OAuth, not an API key`);
+    return new PacoArgumentError(`Provider "${providerId}" is configured with OAuth, not an API key`);
   }
   if (args.provider && kind === "bearer_token" && type !== "oauth") {
-    return new EpiArgumentError(`Provider "${providerId}" is not configured with an OAuth bearer token`);
+    return new PacoArgumentError(`Provider "${providerId}" is not configured with an OAuth bearer token`);
   }
-  return new EpiArgumentError(`No usable ${kind === "api_key" ? "API key" : "OAuth bearer token"} is configured`);
+  return new PacoArgumentError(`No usable ${kind === "api_key" ? "API key" : "OAuth bearer token"} is configured`);
 }
 
 function credentialMatchesKind(kind: "api_key" | "bearer_token", type: string | undefined): boolean {
@@ -222,7 +222,7 @@ async function resolvePrintCredential(
     const providerId = providers[0]?.id;
     throw missingCredentialError(args, kind, providerId, providerId ? credentialTypes.get(providerId) : undefined);
   }
-  throw new EpiArgumentError(
+  throw new PacoArgumentError(
     `Multiple configured providers matched (${credentials.map(({ providerId }) => providerId).join(", ")}). Specify --provider.`,
   );
 }
@@ -241,12 +241,12 @@ async function checkProviderAuth(args: ParsedAuthArgs, modelRuntime: ModelRuntim
   if (args.model) {
     const resolved = resolveCliModel({ ...(args.provider === undefined ? {} : { cliProvider: args.provider }), cliModel: args.model, modelRuntime });
     if (resolved.error || !resolved.model) {
-      throw new EpiArgumentError(resolved.error ?? `Unable to resolve model "${args.model}"`);
+      throw new PacoArgumentError(resolved.error ?? `Unable to resolve model "${args.model}"`);
     }
     provider = resolved.model.provider;
   }
   if (!provider) {
-    throw new EpiArgumentError("Unable to resolve an auth provider");
+    throw new PacoArgumentError("Unable to resolve an auth provider");
   }
   if (modelRuntime.getError()) {
     return { status: "invalid", provider, reason: "invalid_state" };

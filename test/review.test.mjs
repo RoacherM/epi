@@ -8,14 +8,14 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { ChangeLedger } from "../dist/extensions/preview/ledger.js";
-import { ReviewNoteStore } from "../dist/extensions/preview/notes.js";
+import { isReviewNoteEntryType, REVIEW_NOTE_ENTRY, ReviewNoteStore } from "../dist/extensions/preview/notes.js";
 import { loadReview } from "../dist/extensions/preview/source.js";
 import { statusChanges } from "../dist/extensions/preview/git.js";
 
 const hasGit = spawnSync("git", ["--version"]).status === 0;
 
 function repo(t) {
-  const dir = mkdtempSync(join(tmpdir(), "epi-review-"));
+  const dir = mkdtempSync(join(tmpdir(), "paco-review-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const git = (...args) => execFileSync("git", ["-C", dir, ...args], { stdio: "pipe", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } });
   git("init", "-q");
@@ -83,7 +83,7 @@ test("status parsing keeps paths with spaces and dots", { skip: !hasGit }, (t) =
 });
 
 test("the ledger source compares the recorded before against disk, and a format-only change stays listed", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "epi-review-ledger-"));
+  const dir = mkdtempSync(join(tmpdir(), "paco-review-ledger-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const ledger = new ChangeLedger();
   writeFileSync(join(dir, "f.txt"), "one\ntwo\n");
@@ -201,4 +201,13 @@ test("bringing notes to the draft keeps the source, side, line and quote, and fl
   assert.match(draft, /was this needed\?/);
   store.markDelivered();
   assert.equal(note.state, "stale"); // stale notes are never marked delivered
+});
+
+// Notes in a session carried over from Epi (decision NM4) were written as epi.review.note.v1.
+test("review notes are read under Paco's entry type and under Epi's, and written under Paco's only", () => {
+  assert.equal(REVIEW_NOTE_ENTRY, "paco.review.note.v1");
+  assert.equal(isReviewNoteEntryType("paco.review.note.v1"), true);
+  assert.equal(isReviewNoteEntryType("epi.review.note.v1"), true);
+  assert.equal(isReviewNoteEntryType("paco.review.note.v2"), false);
+  assert.equal(isReviewNoteEntryType("other"), false);
 });

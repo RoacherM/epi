@@ -3,23 +3,23 @@ import { blend, gaussian, paintRuns, pulseRule } from "./tui/motion.js";
 const MAX_PANEL_WIDTH = 108;
 const SPLIT_LAYOUT_WIDTH = 84;
 const HERO_WIDTH = 36;
-/** The logo (docs/assets/epi-logo-dark.svg) as pixels: `a` accent (purple), `b` blue, `.` empty.
+/** The logo (docs/assets/paco-logo-dark.svg) as pixels: `a` accent (purple), `b` blue, `.` empty.
  * Two pixel rows make one terminal row, drawn with half blocks: a cell is about twice as tall as it
  * is wide, so the pixels come out about square. The mark is the first MARK_COLUMNS columns; the
- * lowercase wordmark `epi` follows. */
+ * lowercase wordmark `paco` follows. */
 const LOGO_PIXELS = [
-    "aaaaaaaaaaaaaa....................",
-    "aaaaaaaaaaaaaa....................",
-    "...............................b..",
-    "..................................",
-    "bbbbbbbbbbbbbb....aaa..bbbb..bbb..",
-    "bbbbbbbbbbbbbb...a...a.b...b...b..",
-    "..bb......bb.....aaaaa.b...b...b..",
-    "..bb......bb.....a.....b...b...b..",
-    "..bb......bb.....a...a.b...b...b..",
-    "..bb......bb......aaa..bbbb..bbbbb",
-    "..bb......bb...........b..........",
-    "..bb......bb...........b..........",
+    "aaaaaaaaaaaaaa.....................",
+    "aaaaaaaaaaaaaa.....................",
+    "...................................",
+    "...................................",
+    "bbbbbbbbbbbbbb..bbb...aa...bbb..aa.",
+    "bbbbbbbbbbbbbb..b..b....a.b....a..a",
+    "..bb......bb....b..b..aaa.b....a..a",
+    "..bb......bb....b..b.a..a.b....a..a",
+    "..bb......bb....b..b.a..a.b....a..a",
+    "..bb......bb....bbb...aaa..bbb..aa.",
+    "..bb......bb....b..................",
+    "..bb......bb....b..................",
 ];
 const LOGO_WIDTH = LOGO_PIXELS[0].length;
 const MARK_COLUMNS = 14;
@@ -54,7 +54,7 @@ function center(text, width) {
     return `${" ".repeat(left)}${fitted}${" ".repeat(padding - left)}`;
 }
 function topBorder(identity, theme, width) {
-    const title = truncateToWidth(theme.fg("muted", ` epi v${identity.runtime.version} `), Math.max(0, width - 3), "");
+    const title = truncateToWidth(theme.fg("muted", ` paco v${identity.runtime.version} `), Math.max(0, width - 3), "");
     const fillWidth = Math.max(0, width - visibleWidth(title) - 3);
     return [
         theme.fg("borderAccent", "╭─"),
@@ -164,7 +164,7 @@ function logoRows(theme, columns, motion) {
     return rows;
 }
 function wordmark(theme) {
-    return theme.bold(`${theme.fg("accent", "e")}${theme.fg("syntaxFunction", "pi")}`);
+    return theme.bold(`${theme.fg("accent", "pa")}${theme.fg("syntaxFunction", "co")}`);
 }
 /** The mark and the wordmark side by side; just the mark, with the wordmark as text under it, when
  * the column is narrower than the whole logo. */
@@ -210,41 +210,38 @@ function assemblyRows(identity, theme, width, motion) {
         : pulseRule(motion.theme, width, motion.t, phase, motion.strength);
     return [
         heading("ASSEMBLY", theme),
-        `${dataLabel("runtime", theme)}Pi ${identity.runtime.engineVersion}`,
-        `${dataLabel("identity", theme)}${theme.fg("success", "epi:runtime active")}`,
+        `${dataLabel("runtime", theme)}Paco ${identity.runtime.version}`,
+        `${dataLabel("identity", theme)}${theme.fg("success", "paco:runtime active")}`,
         `${dataLabel("manifest", theme)}${manifestState(identity, theme)}`,
         `${dataLabel("project", theme)}${projectState(identity)}`,
         `${dataLabel("resources", theme)}rules ${resources.rules.length} · ${rootsLabel} · ext ${extensionCount}`,
         rule(0),
         heading("COMPOSITION", theme),
         `${theme.fg("mdCode", "rules + skills + extensions")}`,
-        `${theme.fg("dim", "                 └──▶ ")}${theme.bold(theme.fg("accent", "Epi"))}${theme.fg("dim", " ──▶ ")}${theme.bold("Pi")}`,
+        `${theme.fg("dim", "                 └──▶ ")}${theme.bold(theme.fg("accent", "Paco"))}`,
         rule(17),
         heading("CONFIGURE", theme),
         theme.fg("mdCode", identity.manifests.global.path),
-        `${theme.fg("mdCode", "/epi")} inspect · ${theme.fg("mdCode", "/login")} authenticate`,
-        resources.inlineExtensions.some((extension) => extension.name === "epi:web")
+        `${theme.fg("mdCode", "/paco")} inspect · ${theme.fg("mdCode", "/login")} authenticate`,
+        resources.inlineExtensions.some((extension) => extension.name === "paco:web")
             ? `${theme.fg("mdCode", "/trust")} project · ${theme.fg("mdCode", "/web")} web search`
             : `${theme.fg("mdCode", "/trust")} project manifest`,
         `${theme.fg("dim", "/reload Rules + Skills · restart Extensions")}`,
     ];
 }
-function modelMeta(identity, options) {
-    const provider = options.modelProvider;
-    return provider === undefined
-        ? `Pi ${identity.runtime.engineVersion}`
-        : `${provider} · Pi ${identity.runtime.engineVersion}`;
+function modelMeta(options) {
+    return options.modelProvider ?? "/login or /model to pick one";
 }
-function heroRows(identity, theme, options, width, motion) {
+function heroRows(theme, options, width, motion) {
     return [
         theme.bold("Welcome back"),
         "",
         ...brandRows(theme, width, motion),
         "",
-        theme.italic(theme.fg("muted", "Compose Pi your way.")),
+        theme.italic(theme.fg("muted", "Compose your own coding agent.")),
         "",
         theme.fg("text", options.modelName ?? options.modelId ?? "No model selected"),
-        theme.fg("dim", modelMeta(identity, options)),
+        theme.fg("dim", modelMeta(options)),
         "",
         theme.fg("dim", "manifest + fixed skill roots · deterministic"),
         "",
@@ -259,7 +256,7 @@ function startupTip(identity, theme, width) {
 }
 function renderSplit(identity, theme, width, options, motion) {
     const columns = splitWidths(width);
-    const left = heroRows(identity, theme, options, columns.left, motion);
+    const left = heroRows(theme, options, columns.left, motion);
     const right = assemblyRows(identity, theme, columns.right, motion);
     const rowCount = Math.max(left.length, right.length);
     const lines = [topBorder(identity, theme, width)];
@@ -272,14 +269,14 @@ function renderSplit(identity, theme, width, options, motion) {
 }
 function renderNarrow(identity, theme, width, options, motion) {
     const innerWidth = Math.max(0, width - 4);
-    const hero = heroRows(identity, theme, options, innerWidth, motion);
+    const hero = heroRows(theme, options, innerWidth, motion);
     const visibleHero = innerWidth >= 31
         ? hero
         : [
             theme.bold("Welcome back"),
             "",
             wordmark(theme),
-            theme.italic(theme.fg("muted", "Compose Pi your way.")),
+            theme.italic(theme.fg("muted", "Compose your own coding agent.")),
             "",
         ];
     const lines = [topBorder(identity, theme, width)];
@@ -297,19 +294,19 @@ function renderNarrow(identity, theme, width, options, motion) {
 function renderPage(identity, theme, terminalWidth, options, motion) {
     const width = Math.max(1, Math.min(MAX_PANEL_WIDTH, Math.floor(terminalWidth)));
     if (width < 12) {
-        return [truncateToWidth("Epi", width, "…")];
+        return [truncateToWidth("Paco", width, "…")];
     }
     return width >= SPLIT_LAYOUT_WIDTH
         ? renderSplit(identity, theme, width, options, motion)
         : renderNarrow(identity, theme, width, options, motion);
 }
 /** The static welcome page: the same layout as every animated frame, with nothing lit. */
-export function renderEpiStartupPage(identity, theme, terminalWidth, options = {}) {
+export function renderPacoStartupPage(identity, theme, terminalWidth, options = {}) {
     return renderPage(identity, theme, terminalWidth, options, undefined);
 }
 /** One animated frame at `t` seconds: the logo shimmers and the section rules pulse, scaled by
  * `strength` (see welcomeMotionStrength). */
-export function renderAnimatedEpiStartupPage(identity, theme, terminalWidth, options, t, strength = 1) {
+export function renderAnimatedPacoStartupPage(identity, theme, terminalWidth, options, t, strength = 1) {
     return renderPage(identity, theme, terminalWidth, options, { theme, t, strength });
 }
 //# sourceMappingURL=startup-page.js.map

@@ -1,6 +1,18 @@
 # 更新记录
 
-记录 Epi 各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.md#benchmarkfrontierharness-eval-v11)。
+记录 Paco（0.2.10 及以前叫 Epi）各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.zh-CN.md#benchmarkfrontierharness-eval-v11)。
+
+**0.3.0：改名 Paco，独立的系统提示词与配置目录（Issue #18，决策 NM4、NM5）**
+
+[→ 特性展示](docs/showcase/0.3.0/README.md)
+
+- **全链路改名 Epi → Paco**：命令 `paco`、`~/.paco`、项目 `.paco/`、`paco.json`、`PACO_*` 环境变量、`paco:*` 内置扩展、`/paco`、Hook 频道 `paco/hooks/task/v1`。旧的 `~/.epi` 不读也不自动搬，安装时会打印手动迁移步骤，见 [从 Epi 迁移](docs/guide/install.md#从-epi-迁移)。
+- **运行状态目录改为 `~/.paco/state`**（原 `<home>/pi`）；Skill 自动发现只拒绝指向状态目录的根，不再对 `~/.pi`、`.pi/` 做任何特殊处理。
+- **系统提示词由 Paco 自己生成**：不再沿用 SDK 默认 prompt（`running inside pi`、`PI_*` 提示、指向 SDK 文档的 `<docs>`），主会话与子代理的 Runtime Contract 只说 Paco，清单去掉 `engine` 等字段，`paths.agentDir` 改名 `paths.stateDir`。
+- **`codemode` 指向 Paco 自己的说明**：配了 MCP 服务时，`codemode` 工具描述不再让模型去读 SDK 在 node_modules 里的文档，改指随发行包附带的 `docs/model/codemode.md`；`models` 辅助函数照常可用。
+- **SDK 的默认提示词哪里都看不到**：会话文件、`--mode json`、rpc、导出和 Manifest 扩展读到的提示词也是 Paco 的；扩展在提示词外包一层时，工具和规则段照常保留。shell 里留下的 `PI_DISPATCH_*` 不再改变模型拿到的工具，外部收件箱改用 `PACO_DISPATCH_INBOX`。
+- **从 Epi 升级**：Epi 0.2.10 的 `epi update` 会把 `paco` 装在 `epi` 旁边并保留 `epi`；安装提示按 `PACO_HOME` 给出不覆盖文件的 `mv -n` 命令；Epi 写下的 `/review` 批注照常显示；基准测试不再把 MCP、Web 检索的凭据和旧 `pi/` 目录复制进结果。
+- **面向用户的输出不再提 Pi**：`not a valid pi session` 改为 Paco，导出的默认文件名改为 `paco-session-*.html`；`paco --version` 只打一行 `paco <版本>`；`--dry-run` 去掉 `piVersion`、`sdkEntry`，`piResourceArgs` 改名 `resourceArgs`；`--help` 环境变量逐个说明；启动页换成 paco 字标。
 
 **0.2.10：异步调度路由与 KV-Cache 稳定化（DP2）、定点死循环提醒与 Magpie 会话亲和**
 
@@ -23,7 +35,7 @@
 
 - **无头模式 `bash({ isDaemon: true })` 跨退出保活（`#16`）**：根会话在 `epi -p`、`--mode json` 与 `pi -p -e` 正常退出时自动将运行中的守护进程解绑保留（`detached: true`，关闭父侧 `stdin` 并 `unref` 子进程句柄，零事件循环挂起），后续同 `EPI_HOME` 启动的 `reconcile()` 不再将其误判为崩溃孤儿清扫；`--continue` 恢复原会话后仍可用 `task_status` 查看退出后日志或用 `task_cancel` 显式停止。交互式 TUI、RPC、Worker 子代理退出与信号中断仍全量终止进程树。
 - **守护进程日志文件描述符直连防 `SIGPIPE`**：`isDaemon: true` 在启动时将 `stdout`/`stderr` 直接绑定至 `<stateDir>/bg/<id>.log`（`O_APPEND`，按偏移读取尾部 `64 KiB`），宿主退出后常驻 HTTP/gRPC 服务持续输出访问日志不会触发 `SIGPIPE` 或 `EPIPE`。
-- **FrontierHarness Eval v1.1 四模型评测验证**：基于 `0.2.8`（Pi SDK `1.4.0`）在 4 个开源模型（DeepSeek-V4.1-Flash-1017 `69.4%`、GLM-5.3-Flash `67.7%`、GLM-5.3 `64.5%`、Muse-Spark-1.2 `54.8%`）上完成 `62 × 1 × 4 = 248` 题全量自测（`infra = 0`），四模型均分 **64.1%（159/248）**，全模型跑赢底层原生 Pi `1.4.0`（均分 57.6%，**+6.6pp**），详见 [README Benchmark 表格](README.md#benchmarkfrontierharness-eval-v11)。
+- **FrontierHarness Eval v1.1 四模型评测验证**：基于 `0.2.8`（Pi SDK `1.4.0`）在 4 个开源模型（DeepSeek-V4.1-Flash-1017 `69.4%`、GLM-5.3-Flash `67.7%`、GLM-5.3 `64.5%`、Muse-Spark-1.2 `54.8%`）上完成 `62 × 1 × 4 = 248` 题全量自测（`infra = 0`），四模型均分 **64.1%（159/248）**，全模型跑赢底层原生 Pi `1.4.0`（均分 57.6%，**+6.6pp**），详见 [README Benchmark 表格](README.zh-CN.md#benchmarkfrontierharness-eval-v11)。
 
 **0.2.7：内置可移植异步调度与多代理协同引擎 `dispatch`（受管异步 `bash`、具名同伴共享看板、闹钟/收件箱与双页签视图）**
 

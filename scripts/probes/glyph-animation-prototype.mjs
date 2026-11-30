@@ -5,7 +5,7 @@
 import { writeFileSync } from "node:fs";
 const C = { accent: "#bb9af7", bash: "#e0af68", muted: "#6c6c6c", error: "#f7768e", success: "#9ece6a", text: "#e1e1e1", dim: "#585858", border: "#323237", cyan: "#7dcfff", out: "#c8c8c8" };
 const hex = (h) => parseInt(h.slice(1), 16);
-const TICK = 80; // ms, Epi's MOTION_TICK
+const TICK = 80; // ms, Paco's MOTION_TICK
 const COLS = 78, ROWS = 12;
 // Running: a quarter turn every 4 ticks (320ms), evenly.
 const turn = [["+", 4], ["×", 4]];

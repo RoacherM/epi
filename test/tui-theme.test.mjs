@@ -5,12 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { createEpiTheme, detectAppearance } from "../dist/tui/theme.js";
+import { createPacoTheme, detectAppearance } from "../dist/tui/theme.js";
 
 test("both grok palettes construct a complete Pi Theme", () => {
   // Theme's constructor throws on a missing required token; initTheme would silently fall back instead.
   for (const appearance of ["dark", "light"]) {
-    assert.equal(createEpiTheme(appearance).name, appearance === "dark" ? "epi-grok-night" : "epi-grok-day");
+    assert.equal(createPacoTheme(appearance).name, appearance === "dark" ? "paco-grok-night" : "paco-grok-day");
   }
 });
 
@@ -21,14 +21,14 @@ test("appearance follows COLORFGBG and defaults to dark", () => {
   assert.equal(detectAppearance({ COLORFGBG: "0;default" }), "dark");
 });
 
-test("Pi's components and Epi's own Theme instance draw identical colors", (t) => {
-  // Pi components read the global theme that initTheme loads from the JSON files Epi writes.
-  const agentDir = mkdtempSync(join(tmpdir(), "epi-theme-"));
+test("Pi's components and Paco's own Theme instance draw identical colors", (t) => {
+  // Pi components read the global theme that initTheme loads from the JSON files Paco writes.
+  const agentDir = mkdtempSync(join(tmpdir(), "paco-theme-"));
   t.after(() => rmSync(agentDir, { recursive: true, force: true }));
   const script = `
     import { getMarkdownTheme } from "@earendil-works/pi-coding-agent";
-    import { installEpiTheme } from "./dist/tui/theme.js";
-    const mine = installEpiTheme(${JSON.stringify(agentDir)}, "dark");
+    import { installPacoTheme } from "./dist/tui/theme.js";
+    const mine = installPacoTheme(${JSON.stringify(agentDir)}, "dark");
     const global = getMarkdownTheme();
     const pairs = [["heading", "mdHeading"], ["link", "mdLink"], ["code", "mdCode"], ["quote", "mdQuote"], ["listBullet", "mdListBullet"]];
     process.stdout.write(JSON.stringify(pairs.map(([fn, token]) => [global[fn]("x"), mine.fg(token, "x")])));
@@ -39,8 +39,8 @@ test("Pi's components and Epi's own Theme instance draw identical colors", (t) =
     encoding: "utf8",
   });
   assert.equal(result.status, 0, result.stderr);
-  for (const [fromPi, fromEpi] of JSON.parse(result.stdout)) {
-    assert.equal(fromPi, fromEpi);
+  for (const [fromPi, fromPaco] of JSON.parse(result.stdout)) {
+    assert.equal(fromPi, fromPaco);
   }
 });
 
@@ -53,7 +53,7 @@ test("markdown code and list bullets use the toned-down colors", () => {
     light: { mdCode: "#4f6f7a", mdCodeBlock: "#5c6b77", mdListBullet: "#767676" },
   };
   for (const [appearance, tokens] of Object.entries(expected)) {
-    const { colors } = createEpiTheme(appearance);
+    const { colors } = createPacoTheme(appearance);
     for (const [token, value] of Object.entries(tokens)) assert.equal(hex(colors[token]), value, `${appearance} ${token}`);
   }
 });

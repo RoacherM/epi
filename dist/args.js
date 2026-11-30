@@ -1,4 +1,4 @@
-import { EpiArgumentError } from "./errors.js";
+import { PacoArgumentError } from "./errors.js";
 // ── Resource flags: only the Manifest may declare Rules/Skills/Extensions (docs/cli-design.md §2) ──
 const RESERVED_RESOURCE_FLAGS = {
     "--extension": true,
@@ -32,10 +32,10 @@ function findReservedResourceFlag(argument) {
     }
     return RESERVED_RESOURCE_VALUE_FLAGS.find((flag) => argument.startsWith(`${flag}=`));
 }
-// ── Flags Epi has decided not to expose, with the reason (docs/cli-design.md §2) ──
+// ── Flags Paco has decided not to expose, with the reason (docs/cli-design.md §2) ──
 const UNSUPPORTED_FLAGS = {
-    "--use-theme": "Epi's interface is grok-styled, full-screen only, with a single theme Epi manages",
-    "--tui-mode": "Epi's TUI is full-screen only",
+    "--use-theme": "Paco's interface is grok-styled, full-screen only, with a single theme Paco manages",
+    "--tui-mode": "Paco's TUI is full-screen only",
 };
 /** Matches `--flag` and, since neither of these takes a bare boolean form in Pi, `--flag=value`
  * too -- otherwise that spelling would fall through to the "hold back for extensions" branch below
@@ -48,8 +48,8 @@ function findUnsupportedFlagReason(argument) {
     return flag === undefined ? undefined : UNSUPPORTED_FLAGS[flag];
 }
 /**
- * The one table of every flag `epi` accepts (docs/cli-design.md §2): drives parsing (this file),
- * validation, and `epi --help` (renderHelp, below). A short flag (`-x`) not in this table, not a
+ * The one table of every flag `paco` accepts (docs/cli-design.md §2): drives parsing (this file),
+ * validation, and `paco --help` (renderHelp, below). A short flag (`-x`) not in this table, not a
  * reserved resource flag, and not in UNSUPPORTED_FLAGS is rejected outright. A long flag (`--foo`)
  * in none of those is held back instead (Pi's own `parseArgs` `unknownFlags`, cli/args.js) and
  * forwarded on both paths -- it may be one an extension registers with `pi.registerFlag`, which
@@ -57,7 +57,7 @@ function findUnsupportedFlagReason(argument) {
  * applyExtensionFlagValues, run for the TUI and for print/json/rpc alike) errors by name if nothing claims
  * it.
  */
-export const EPI_FLAG_TABLE = [
+export const PACO_FLAG_TABLE = [
     { flags: ["--provider"], arity: "value", handler: "forward", help: "--provider <name>              Provider to search for --model (requires --model)" },
     { flags: ["--model"], arity: "value", handler: "forward", help: "--model <pattern>               Model pattern or ID (\"provider/id\", optional \":<thinking>\")" },
     { flags: ["--thinking"], arity: "value", handler: "forward", help: "--thinking <level>              Thinking level: off, minimal, low, medium, high, xhigh, max" },
@@ -83,13 +83,13 @@ export const EPI_FLAG_TABLE = [
     { flags: ["--verbose"], arity: "none", handler: "forward", help: "--verbose                       Show startup details (resources, model, session)" },
     { flags: ["-a", "--approve"], arity: "none", handler: "approve", help: "-a, --approve                   Trust the discovered project configuration for this run" },
     { flags: ["-na", "--no-approve"], arity: "none", handler: "no-approve", help: "-na, --no-approve               Ignore the discovered project configuration for this run" },
-    { flags: ["--no-project"], arity: "none", handler: "no-project", help: "--no-project                    Disable project .epi discovery" },
+    { flags: ["--no-project"], arity: "none", handler: "no-project", help: "--no-project                    Disable project .paco discovery" },
     { flags: ["--dry-run"], arity: "none", handler: "dry-run", help: "--dry-run                       Resolve and validate configuration, print JSON, do not start" },
     { flags: ["-h", "--help"], arity: "none", handler: "help", help: "-h, --help                      Show this help" },
     { flags: ["-v", "--version"], arity: "none", handler: "version", help: "-v, --version                   Show version number" },
 ];
-const FLAG_LOOKUP = new Map(EPI_FLAG_TABLE.flatMap((entry) => entry.flags.map((flag) => [flag, entry])));
-export function parseEpiArgs(argv) {
+const FLAG_LOOKUP = new Map(PACO_FLAG_TABLE.flatMap((entry) => entry.flags.map((flag) => [flag, entry])));
+export function parsePacoArgs(argv) {
     const passthrough = [];
     let dryRun = false;
     let noProject = false;
@@ -109,7 +109,7 @@ export function parseEpiArgs(argv) {
         }
         const reservedFlag = findReservedResourceFlag(argument);
         if (reservedFlag !== undefined) {
-            throw new EpiArgumentError(`${reservedFlag} is managed by the Epi manifest and cannot be passed directly`);
+            throw new PacoArgumentError(`${reservedFlag} is managed by the Paco manifest and cannot be passed directly`);
         }
         if (!argument.startsWith("-") || argument === "-") {
             // A positional message, or an `@file` argument: never validated against the flag table.
@@ -118,18 +118,18 @@ export function parseEpiArgs(argv) {
         }
         const unsupportedReason = findUnsupportedFlagReason(argument);
         if (unsupportedReason !== undefined) {
-            throw new EpiArgumentError(`${argument} is not supported by Epi: ${unsupportedReason}.`);
+            throw new PacoArgumentError(`${argument} is not supported by Paco: ${unsupportedReason}.`);
         }
         const entry = FLAG_LOOKUP.get(argument);
         if (entry === undefined) {
             if (!argument.startsWith("--")) {
-                throw new EpiArgumentError(`Unknown option: ${argument}`);
+                throw new PacoArgumentError(`Unknown option: ${argument}`);
             }
             // Extension-registered flag candidate (Pi's parseArgs `unknownFlags`, cli/args.js): held back
             // here, not rejected -- Pi's own parser re-parses `passthrough` (services.ts's `parseArgs`, for
             // every mode) and matches it against what loaded extensions
             // actually registered (agent-session-services.js's applyExtensionFlagValues), erroring by name
-            // if nobody did. Epi never guesses this flag's arity itself: the next token (its value, or the
+            // if nobody did. Paco never guesses this flag's arity itself: the next token (its value, or the
             // start of the next flag/message) simply falls through this same loop unchanged.
             passthrough.push(argument);
             continue;
@@ -143,13 +143,13 @@ export function parseEpiArgs(argv) {
                 break;
             case "approve":
                 if (projectTrustOverride === false) {
-                    throw new EpiArgumentError("--approve and --no-approve cannot be used together");
+                    throw new PacoArgumentError("--approve and --no-approve cannot be used together");
                 }
                 projectTrustOverride = true;
                 break;
             case "no-approve":
                 if (projectTrustOverride === true) {
-                    throw new EpiArgumentError("--approve and --no-approve cannot be used together");
+                    throw new PacoArgumentError("--approve and --no-approve cannot be used together");
                 }
                 projectTrustOverride = false;
                 break;
@@ -165,7 +165,7 @@ export function parseEpiArgs(argv) {
                 passthrough.push(argument);
                 if (entry.arity === "value") {
                     if (index + 1 >= argv.length) {
-                        throw new EpiArgumentError(`${argument} requires a value`);
+                        throw new PacoArgumentError(`${argument} requires a value`);
                     }
                     index += 1;
                     passthrough.push(argv[index]);
@@ -184,8 +184,8 @@ export function parseEpiArgs(argv) {
 /**
  * Whether `flag` appears in `passthrough` before a `--` separator, not after it. Pi's own parseArgs
  * (cli/args.js) stops interpreting flags entirely at `--`, treating everything after it as positional
- * messages/`@file` arguments -- `epi -- --help` sends the literal text "--help" as a message, it
- * doesn't print help (bug 9). `passthrough` always contains the `--` token itself (parseEpiArgs,
+ * messages/`@file` arguments -- `paco -- --help` sends the literal text "--help" as a message, it
+ * doesn't print help (bug 9). `passthrough` always contains the `--` token itself (parsePacoArgs,
  * above, pushes it through unchanged), so this only has to find that one marker.
  */
 export function passthroughHasFlag(passthrough, flag) {
@@ -209,49 +209,55 @@ function renderExtensionOptions(extensionFlags) {
         .join("\n");
     return `\nExtension options:\n${lines}\n`;
 }
-/** `epi --help`: Epi's own help text, generated from EPI_FLAG_TABLE plus its subcommands. Covers
+/** `paco --help`: Paco's own help text, generated from PACO_FLAG_TABLE plus its subcommands. Covers
  * every table flag; never mentions Pi's own CLI or appends Pi's own help (docs/cli-design.md §2).
  * `extensionFlags` (Pi's `resourceLoader.getExtensions().extensions[].flags`, gathered by host.ts
  * before calling this, since collecting them means loading extensions) adds an "Extension options"
  * section the same way Pi's own `--help` does -- omitted when no loaded extension registered one. */
 export function renderHelp(extensionFlags = []) {
-    const flagLines = EPI_FLAG_TABLE.map((entry) => `  ${entry.help}`).join("\n");
-    return `epi - AI coding assistant with read, bash, edit, write tools
+    const flagLines = PACO_FLAG_TABLE.map((entry) => `  ${entry.help}`).join("\n");
+    return `paco - AI coding assistant with read, bash, edit, write tools
 
 Usage:
-  epi [options] [--] [@files...] [messages...]
-  epi <subcommand> [options]
+  paco [options] [--] [@files...] [messages...]
+  paco <subcommand> [options]
 
 Subcommands:
-  epi update [--self|--extensions|--models|--all] [<source>]     Update epi, extensions, or the model catalog
-  epi install <source> [-l] [--approve|--no-approve]             Add an extension source to the Manifest
-  epi remove <source> [-l] [--approve|--no-approve]              Remove an extension source from the Manifest
-  epi uninstall <source> [-l] [--approve|--no-approve]           Alias for remove
-  epi list                                                       List Manifest-declared rules, skills, extensions
-  epi config [-l] [--approve|--no-approve]                       Edit the Manifest in $VISUAL/$EDITOR
-  epi auth print-api-key|print-bearer-token|check                Print or check provider credentials
-  epi mcp add|remove|list|login|logout                           Configure and check MCP servers
-  epi <subcommand> --help                                        Show help for that subcommand
+  paco update [--self|--extensions|--models|--all] [<source>]     Update paco, extensions, or the model catalog
+  paco install <source> [-l] [--approve|--no-approve]             Add an extension source to the Manifest
+  paco remove <source> [-l] [--approve|--no-approve]              Remove an extension source from the Manifest
+  paco uninstall <source> [-l] [--approve|--no-approve]           Alias for remove
+  paco list                                                       List Manifest-declared rules, skills, extensions
+  paco config [-l] [--approve|--no-approve]                       Edit the Manifest in $VISUAL/$EDITOR
+  paco auth print-api-key|print-bearer-token|check                Print or check provider credentials
+  paco mcp add|remove|list|login|logout                           Configure and check MCP servers
+  paco <subcommand> --help                                        Show help for that subcommand
 
 Options:
 ${flagLines}
 ${renderExtensionOptions(extensionFlags)}
-Rules, Skills, and Extensions are declared by the Manifest only (epi install/remove/list/config).
+Rules, Skills, and Extensions are declared by the Manifest only (paco install/remove/list/config).
 Ambient themes, prompt templates, context files, and resource CLI flags (--extension, --skill,
 --theme, --system-prompt, ...) are rejected; edit the Manifest instead. A --long flag not in this
-list is held for extensions the Manifest declares (Pi's own pi.registerFlag); one nothing
-registers fails by name before startup.
+list is held for extensions the Manifest declares (registerFlag); one nothing registers fails
+by name before startup.
 
 Environment:
-  EPI_HOME                   Absolute Epi configuration root (default: ~/.epi)
-  EPI_DISABLE_UPDATE_CHECK   Do not check for new Epi releases
-  EPI_OFFLINE                Disable startup network operations; any value turns network
-                             use off (EPI_OFFLINE=0 too), so use 1
-  EPI_SESSION_DIR            Session storage directory (overridden by --session-dir)
-  EPI_TELEMETRY, EPI_CACHE_RETENTION, EPI_OAUTH_CALLBACK_HOST, EPI_HYPERLINKS,
-  EPI_IMAGE_PROTOCOL, EPI_TRUE_COLOR, EPI_TUI_ESC_TIMEOUT
-                             Same as Pi's PI_* variable of that name; Pi's own PI_*
-                             variables are ignored
+  PACO_HOME                   Absolute Paco configuration root (default: ~/.paco)
+  PACO_DISABLE_UPDATE_CHECK   Do not check for new Paco releases
+  PACO_OFFLINE                Disable startup network operations; any value turns network
+                             use off (PACO_OFFLINE=0 too), so use 1
+  PACO_SESSION_DIR            Session storage directory (overridden by --session-dir)
+  PACO_CACHE_RETENTION        Set to long for extended provider prompt caching
+  PACO_TELEMETRY              Install/update telemetry and attribution headers: 1 or 0
+  PACO_OAUTH_CALLBACK_HOST    Host the /login OAuth callback server binds to
+  PACO_HYPERLINKS, PACO_TRUE_COLOR
+                             Override terminal hyperlink / truecolor detection: 1, 0 or auto
+  PACO_IMAGE_PROTOCOL         Inline images: kitty, iterm2, none or auto
+  PACO_TUI_ESC_TIMEOUT        Milliseconds to wait after a lone ESC (default 10, 100 over SSH)
+  PACO_CLIPBOARD_OSC52        Set to 1 to also copy through the terminal (OSC 52)
+  PACO_CODEMODE_MAX_WORKERS   Maximum codemode workers alive at once (default 2)
+  PACO_DISPATCH_INBOX         Name of the external inbox and schedule target this session serves
 `;
 }
 //# sourceMappingURL=args.js.map

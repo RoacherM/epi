@@ -1,30 +1,30 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
-import type { EpiRuntimeIdentity } from "./runtime-identity.js";
+import type { PacoRuntimeIdentity } from "./runtime-identity.js";
 import { blend, gaussian, type MotionTheme, paintRuns, pulseRule } from "./tui/motion.js";
 
 const MAX_PANEL_WIDTH = 108;
 const SPLIT_LAYOUT_WIDTH = 84;
 const HERO_WIDTH = 36;
 
-/** The logo (docs/assets/epi-logo-dark.svg) as pixels: `a` accent (purple), `b` blue, `.` empty.
+/** The logo (docs/assets/paco-logo-dark.svg) as pixels: `a` accent (purple), `b` blue, `.` empty.
  * Two pixel rows make one terminal row, drawn with half blocks: a cell is about twice as tall as it
  * is wide, so the pixels come out about square. The mark is the first MARK_COLUMNS columns; the
- * lowercase wordmark `epi` follows. */
+ * lowercase wordmark `paco` follows. */
 const LOGO_PIXELS = [
-  "aaaaaaaaaaaaaa....................",
-  "aaaaaaaaaaaaaa....................",
-  "...............................b..",
-  "..................................",
-  "bbbbbbbbbbbbbb....aaa..bbbb..bbb..",
-  "bbbbbbbbbbbbbb...a...a.b...b...b..",
-  "..bb......bb.....aaaaa.b...b...b..",
-  "..bb......bb.....a.....b...b...b..",
-  "..bb......bb.....a...a.b...b...b..",
-  "..bb......bb......aaa..bbbb..bbbbb",
-  "..bb......bb...........b..........",
-  "..bb......bb...........b..........",
+  "aaaaaaaaaaaaaa.....................",
+  "aaaaaaaaaaaaaa.....................",
+  "...................................",
+  "...................................",
+  "bbbbbbbbbbbbbb..bbb...aa...bbb..aa.",
+  "bbbbbbbbbbbbbb..b..b....a.b....a..a",
+  "..bb......bb....b..b..aaa.b....a..a",
+  "..bb......bb....b..b.a..a.b....a..a",
+  "..bb......bb....b..b.a..a.b....a..a",
+  "..bb......bb....bbb...aaa..bbb..aa.",
+  "..bb......bb....b..................",
+  "..bb......bb....b..................",
 ] as const;
 const LOGO_WIDTH = LOGO_PIXELS[0].length;
 const MARK_COLUMNS = 14;
@@ -38,9 +38,9 @@ for (const row of LOGO_PIXELS) {
   }
 }
 
-export type EpiStartupTheme = Pick<Theme, "bold" | "fg" | "italic">;
+export type PacoStartupTheme = Pick<Theme, "bold" | "fg" | "italic">;
 
-export interface EpiStartupPageOptions {
+export interface PacoStartupPageOptions {
   modelName?: string;
   modelProvider?: string;
   modelId?: string;
@@ -79,11 +79,11 @@ function center(text: string, width: number): string {
 }
 
 function topBorder(
-  identity: EpiRuntimeIdentity,
-  theme: EpiStartupTheme,
+  identity: PacoRuntimeIdentity,
+  theme: PacoStartupTheme,
   width: number,
 ): string {
-  const title = truncateToWidth(theme.fg("muted", ` epi v${identity.runtime.version} `), Math.max(0, width - 3), "");
+  const title = truncateToWidth(theme.fg("muted", ` paco v${identity.runtime.version} `), Math.max(0, width - 3), "");
   const fillWidth = Math.max(0, width - visibleWidth(title) - 3);
   return [
     theme.fg("borderAccent", "╭─"),
@@ -92,17 +92,17 @@ function topBorder(
   ].join("");
 }
 
-function divider(theme: EpiStartupTheme, width: number): string {
+function divider(theme: PacoStartupTheme, width: number): string {
   return theme.fg("borderMuted", `├${"─".repeat(Math.max(0, width - 2))}┤`);
 }
 
-function bottomBorder(theme: EpiStartupTheme, width: number): string {
+function bottomBorder(theme: PacoStartupTheme, width: number): string {
   return theme.fg("borderAccent", `╰${"─".repeat(Math.max(0, width - 2))}╯`);
 }
 
 function framed(
   content: string,
-  theme: EpiStartupTheme,
+  theme: PacoStartupTheme,
   width: number,
 ): string {
   return [
@@ -123,7 +123,7 @@ function splitWidths(width: number): { left: number; right: number } {
 function splitLine(
   left: string,
   right: string,
-  theme: EpiStartupTheme,
+  theme: PacoStartupTheme,
   width: number,
 ): string {
   const columns = splitWidths(width);
@@ -140,7 +140,7 @@ function splitLine(
   ].join("");
 }
 
-function splitBottom(theme: EpiStartupTheme, width: number): string {
+function splitBottom(theme: PacoStartupTheme, width: number): string {
   const columns = splitWidths(width);
   return theme.fg(
     "borderAccent",
@@ -188,7 +188,7 @@ function shimmeringLogoRows(motion: Motion, columns: number): string[] {
 }
 
 /** The first `columns` pixel columns of the logo, one string per terminal row. */
-function logoRows(theme: EpiStartupTheme, columns: number, motion: Motion | undefined): string[] {
+function logoRows(theme: PacoStartupTheme, columns: number, motion: Motion | undefined): string[] {
   if (motion !== undefined) return shimmeringLogoRows(motion, columns);
   const rows: string[] = [];
   for (let y = 0; y + 1 < LOGO_PIXELS.length; y += 2) {
@@ -211,19 +211,19 @@ function logoRows(theme: EpiStartupTheme, columns: number, motion: Motion | unde
   return rows;
 }
 
-function wordmark(theme: EpiStartupTheme): string {
-  return theme.bold(`${theme.fg("accent", "e")}${theme.fg("syntaxFunction", "pi")}`);
+function wordmark(theme: PacoStartupTheme): string {
+  return theme.bold(`${theme.fg("accent", "pa")}${theme.fg("syntaxFunction", "co")}`);
 }
 
 /** The mark and the wordmark side by side; just the mark, with the wordmark as text under it, when
  * the column is narrower than the whole logo. */
-function brandRows(theme: EpiStartupTheme, width: number, motion: Motion | undefined): string[] {
+function brandRows(theme: PacoStartupTheme, width: number, motion: Motion | undefined): string[] {
   return width >= LOGO_WIDTH
     ? logoRows(theme, LOGO_WIDTH, motion)
     : [...logoRows(theme, MARK_COLUMNS, motion), "", wordmark(theme)];
 }
 
-function projectState(identity: EpiRuntimeIdentity): string {
+function projectState(identity: PacoRuntimeIdentity): string {
   const project = identity.manifests.project;
   if (project.discovery === "disabled") {
     return "disabled by --no-project";
@@ -238,25 +238,25 @@ function projectState(identity: EpiRuntimeIdentity): string {
 }
 
 function manifestState(
-  identity: EpiRuntimeIdentity,
-  theme: EpiStartupTheme,
+  identity: PacoRuntimeIdentity,
+  theme: PacoStartupTheme,
 ): string {
   return identity.manifests.global.loaded
     ? theme.fg("success", "loaded")
     : theme.fg("warning", "not configured");
 }
 
-function dataLabel(text: string, theme: EpiStartupTheme): string {
+function dataLabel(text: string, theme: PacoStartupTheme): string {
   return theme.fg("dim", text.padEnd(10, " "));
 }
 
-function heading(text: string, theme: EpiStartupTheme): string {
+function heading(text: string, theme: PacoStartupTheme): string {
   return theme.bold(theme.fg("accent", text));
 }
 
 function assemblyRows(
-  identity: EpiRuntimeIdentity,
-  theme: EpiStartupTheme,
+  identity: PacoRuntimeIdentity,
+  theme: PacoStartupTheme,
   width: number,
   motion: Motion | undefined,
 ): string[] {
@@ -275,40 +275,33 @@ function assemblyRows(
     : pulseRule(motion.theme, width, motion.t, phase, motion.strength);
   return [
     heading("ASSEMBLY", theme),
-    `${dataLabel("runtime", theme)}Pi ${identity.runtime.engineVersion}`,
-    `${dataLabel("identity", theme)}${theme.fg("success", "epi:runtime active")}`,
+    `${dataLabel("runtime", theme)}Paco ${identity.runtime.version}`,
+    `${dataLabel("identity", theme)}${theme.fg("success", "paco:runtime active")}`,
     `${dataLabel("manifest", theme)}${manifestState(identity, theme)}`,
     `${dataLabel("project", theme)}${projectState(identity)}`,
     `${dataLabel("resources", theme)}rules ${resources.rules.length} · ${rootsLabel} · ext ${extensionCount}`,
     rule(0),
     heading("COMPOSITION", theme),
     `${theme.fg("mdCode", "rules + skills + extensions")}`,
-    `${theme.fg("dim", "                 └──▶ ")}${theme.bold(theme.fg("accent", "Epi"))}${theme.fg("dim", " ──▶ ")}${theme.bold("Pi")}`,
+    `${theme.fg("dim", "                 └──▶ ")}${theme.bold(theme.fg("accent", "Paco"))}`,
     rule(17),
     heading("CONFIGURE", theme),
     theme.fg("mdCode", identity.manifests.global.path),
-    `${theme.fg("mdCode", "/epi")} inspect · ${theme.fg("mdCode", "/login")} authenticate`,
-    resources.inlineExtensions.some((extension) => extension.name === "epi:web")
+    `${theme.fg("mdCode", "/paco")} inspect · ${theme.fg("mdCode", "/login")} authenticate`,
+    resources.inlineExtensions.some((extension) => extension.name === "paco:web")
       ? `${theme.fg("mdCode", "/trust")} project · ${theme.fg("mdCode", "/web")} web search`
       : `${theme.fg("mdCode", "/trust")} project manifest`,
     `${theme.fg("dim", "/reload Rules + Skills · restart Extensions")}`,
   ];
 }
 
-function modelMeta(
-  identity: EpiRuntimeIdentity,
-  options: EpiStartupPageOptions,
-): string {
-  const provider = options.modelProvider;
-  return provider === undefined
-    ? `Pi ${identity.runtime.engineVersion}`
-    : `${provider} · Pi ${identity.runtime.engineVersion}`;
+function modelMeta(options: PacoStartupPageOptions): string {
+  return options.modelProvider ?? "/login or /model to pick one";
 }
 
 function heroRows(
-  identity: EpiRuntimeIdentity,
-  theme: EpiStartupTheme,
-  options: EpiStartupPageOptions,
+  theme: PacoStartupTheme,
+  options: PacoStartupPageOptions,
   width: number,
   motion: Motion | undefined,
 ): string[] {
@@ -317,10 +310,10 @@ function heroRows(
     "",
     ...brandRows(theme, width, motion),
     "",
-    theme.italic(theme.fg("muted", "Compose Pi your way.")),
+    theme.italic(theme.fg("muted", "Compose your own coding agent.")),
     "",
     theme.fg("text", options.modelName ?? options.modelId ?? "No model selected"),
-    theme.fg("dim", modelMeta(identity, options)),
+    theme.fg("dim", modelMeta(options)),
     "",
     theme.fg("dim", "manifest + fixed skill roots · deterministic"),
     "",
@@ -328,8 +321,8 @@ function heroRows(
 }
 
 function startupTip(
-  identity: EpiRuntimeIdentity,
-  theme: EpiStartupTheme,
+  identity: PacoRuntimeIdentity,
+  theme: PacoStartupTheme,
   width: number,
 ): string {
   const prefix = theme.italic(theme.fg("warning", "Tip:"));
@@ -340,14 +333,14 @@ function startupTip(
 }
 
 function renderSplit(
-  identity: EpiRuntimeIdentity,
-  theme: EpiStartupTheme,
+  identity: PacoRuntimeIdentity,
+  theme: PacoStartupTheme,
   width: number,
-  options: EpiStartupPageOptions,
+  options: PacoStartupPageOptions,
   motion: Motion | undefined,
 ): string[] {
   const columns = splitWidths(width);
-  const left = heroRows(identity, theme, options, columns.left, motion);
+  const left = heroRows(theme, options, columns.left, motion);
   const right = assemblyRows(identity, theme, columns.right, motion);
   const rowCount = Math.max(left.length, right.length);
   const lines = [topBorder(identity, theme, width)];
@@ -367,21 +360,21 @@ function renderSplit(
 }
 
 function renderNarrow(
-  identity: EpiRuntimeIdentity,
-  theme: EpiStartupTheme,
+  identity: PacoRuntimeIdentity,
+  theme: PacoStartupTheme,
   width: number,
-  options: EpiStartupPageOptions,
+  options: PacoStartupPageOptions,
   motion: Motion | undefined,
 ): string[] {
   const innerWidth = Math.max(0, width - 4);
-  const hero = heroRows(identity, theme, options, innerWidth, motion);
+  const hero = heroRows(theme, options, innerWidth, motion);
   const visibleHero = innerWidth >= 31
     ? hero
     : [
         theme.bold("Welcome back"),
         "",
         wordmark(theme),
-        theme.italic(theme.fg("muted", "Compose Pi your way.")),
+        theme.italic(theme.fg("muted", "Compose your own coding agent.")),
         "",
       ];
   const lines = [topBorder(identity, theme, width)];
@@ -399,15 +392,15 @@ function renderNarrow(
 }
 
 function renderPage(
-  identity: EpiRuntimeIdentity,
-  theme: EpiStartupTheme,
+  identity: PacoRuntimeIdentity,
+  theme: PacoStartupTheme,
   terminalWidth: number,
-  options: EpiStartupPageOptions,
+  options: PacoStartupPageOptions,
   motion: Motion | undefined,
 ): string[] {
   const width = Math.max(1, Math.min(MAX_PANEL_WIDTH, Math.floor(terminalWidth)));
   if (width < 12) {
-    return [truncateToWidth("Epi", width, "…")];
+    return [truncateToWidth("Paco", width, "…")];
   }
   return width >= SPLIT_LAYOUT_WIDTH
     ? renderSplit(identity, theme, width, options, motion)
@@ -415,22 +408,22 @@ function renderPage(
 }
 
 /** The static welcome page: the same layout as every animated frame, with nothing lit. */
-export function renderEpiStartupPage(
-  identity: EpiRuntimeIdentity,
-  theme: EpiStartupTheme,
+export function renderPacoStartupPage(
+  identity: PacoRuntimeIdentity,
+  theme: PacoStartupTheme,
   terminalWidth: number,
-  options: EpiStartupPageOptions = {},
+  options: PacoStartupPageOptions = {},
 ): string[] {
   return renderPage(identity, theme, terminalWidth, options, undefined);
 }
 
 /** One animated frame at `t` seconds: the logo shimmers and the section rules pulse, scaled by
  * `strength` (see welcomeMotionStrength). */
-export function renderAnimatedEpiStartupPage(
-  identity: EpiRuntimeIdentity,
-  theme: EpiStartupTheme & MotionTheme,
+export function renderAnimatedPacoStartupPage(
+  identity: PacoRuntimeIdentity,
+  theme: PacoStartupTheme & MotionTheme,
   terminalWidth: number,
-  options: EpiStartupPageOptions,
+  options: PacoStartupPageOptions,
   t: number,
   strength = 1,
 ): string[] {

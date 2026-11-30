@@ -10,7 +10,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 data = json.load(sys.stdin)
-font_dir = Path(os.environ.get("EPI_SCREENSHOT_FONT_DIR", "/usr/share/fonts/truetype/dejavu"))
+font_dir = Path(os.environ.get("PACO_SCREENSHOT_FONT_DIR", "/usr/share/fonts/truetype/dejavu"))
 fonts = {
     (False, False): "DejaVuSansMono.ttf",
     (True, False): "DejaVuSansMono-Bold.ttf",
@@ -18,9 +18,9 @@ fonts = {
     (True, True): "DejaVuSansMono-BoldOblique.ttf",
 }
 fonts = {key: ImageFont.truetype(str(font_dir / name), 28) for key, name in fonts.items()}
-# Wide glyphs DejaVu lacks (CJK): drawn from EPI_SCREENSHOT_WIDE_FONT when set, e.g. macOS's
+# Wide glyphs DejaVu lacks (CJK): drawn from PACO_SCREENSHOT_WIDE_FONT when set, e.g. macOS's
 # "/System/Library/Fonts/Hiragino Sans GB.ttc". Without it they render as missing-glyph boxes.
-wide_path = os.environ.get("EPI_SCREENSHOT_WIDE_FONT")
+wide_path = os.environ.get("PACO_SCREENSHOT_WIDE_FONT")
 wide_font = ImageFont.truetype(wide_path, 30) if wide_path else None
 
 

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,15 +23,15 @@ function decodedSessionData(htmlPath) {
 }
 
 function runApp(t, extensions, steps, { cwd, home: providedHome, args } = {}) {
-  const root = cwd === undefined ? mkdtempSync(join(tmpdir(), "epi-tui-export-")) : undefined;
+  const root = cwd === undefined ? mkdtempSync(join(tmpdir(), "paco-tui-export-")) : undefined;
   if (root !== undefined) t.after(() => rmSync(root, { recursive: true, force: true }));
   const launchCwd = cwd ?? root;
   const home = providedHome ?? join(root, "home");
-  mkdirSync(join(home, ".epi"), { recursive: true });
-  writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions }));
+  mkdirSync(join(home, ".paco"), { recursive: true });
+  writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions }));
   const result = spawnSync(process.execPath, [harness], {
     cwd: launchCwd,
-    env: { PATH: process.env.PATH, HOME: home, EPI_HOME: join(home, ".epi"), EPI_OFFLINE: "1", EPI_TUI_HARNESS: JSON.stringify({ ...(args === undefined ? {} : { args }), steps }) },
+    env: { PATH: process.env.PATH, HOME: home, PACO_HOME: join(home, ".paco"), PACO_OFFLINE: "1", PACO_TUI_HARNESS: JSON.stringify({ ...(args === undefined ? {} : { args }), steps }) },
     encoding: "utf8",
     timeout: 60_000,
   });
@@ -97,15 +97,15 @@ test("/import with no path shows usage instead of throwing", (t) => {
 });
 
 test("/import refuses a session file whose cwd belongs to a different project", (t) => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "epi-tui-import-guard-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "paco-tui-import-guard-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, "home");
   const projectA = join(root, "projectA");
   const projectB = join(root, "projectB");
-  mkdirSync(join(projectA, ".epi"), { recursive: true });
-  mkdirSync(join(projectB, ".epi"), { recursive: true });
-  writeFileSync(join(projectA, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions: [fixture("switchto-extension.mjs")] }));
-  writeFileSync(join(projectB, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions: [] }));
+  mkdirSync(join(projectA, ".paco"), { recursive: true });
+  mkdirSync(join(projectB, ".paco"), { recursive: true });
+  writeFileSync(join(projectA, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fixture("switchto-extension.mjs")] }));
+  writeFileSync(join(projectB, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [] }));
 
   // A minimal valid session file (just a header naming its cwd) that belongs to project B.
   const foreignSession = join(root, "foreign-session.jsonl");
@@ -127,4 +127,19 @@ test("/import refuses a session file whose cwd belongs to a different project", 
   // The current session is unaffected: it still answers normally.
   assert.match(marks.afterStillHere.slice(marks.afterImportAttempt.length), /ECHO:still here\?/);
   assert.match(out, /EXIT=0/);
+});
+
+// Issue #18: the SDK's default name is pi-session-<name>.html (its APP_NAME); Paco's is its own.
+test("/export without a path names the file paco-session-<session>.html", (t) => {
+  const { marks, root } = runApp(t, [fixture("switchto-extension.mjs")], [
+    ["waitReady"],
+    ["type", "hello there"], ["key", "enter"], ["wait", 800], ["mark", "afterReply"],
+    ["type", "/export"], ["key", "enter"], ["wait", 400], ["mark", "afterExport"],
+    ["key", "ctrl+d"],
+  ]);
+  assert.match(marks.afterExport.slice(marks.afterReply.length), /Session exported to: paco-session-[^\s]+\.html/);
+  const html = readdirSync(root).filter((name) => name.endsWith(".html"));
+  assert.equal(html.length, 1, html.join(", "));
+  assert.match(html[0], /^paco-session-.+\.html$/);
+  assert.match(decodedSessionData(join(root, html[0])), /ECHO:hello there/);
 });

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>运行中的一片 · 字车 · 右缘进度条 —— Epi TUI 原型 v3</title>
+<title>运行中的一片 · 字车 · 右缘进度条 —— Paco TUI 原型 v3</title>
 <style>
 :root{color-scheme:dark;--bg:#1c1c1c;--text:#e1e1e1;--out:#c8c8c8;--muted:#6c6c6c;--dim:#585858;
 --rail:#323237;--amber:#e0af68;--accent:#bb9af7;--err:#f7768e}
@@ -81,7 +81,7 @@ const SCRIPT = [
   { type: "tool", cmd: "python3 - <<'EOF'", extra: "+35 lines", dur: 1300, ms: 2400, out: [
     "parsed 42 fixtures", "rewrote 3 snapshots", "ok"] },
   { type: "tool", cmd: "node --test test/*.test.mjs 2>&1 | tail -12", dur: 4200, ms: 154000, out: [
-    "> epi@0.2.0 test", "> node --test test/*.test.mjs", "# Subtest: task-runtime", "ok 1 - jobResult resolves",
+    "> paco@0.2.0 test", "> node --test test/*.test.mjs", "# Subtest: task-runtime", "ok 1 - jobResult resolves",
     "ok 2 - mailbox survives reload", "# Subtest: tui-keys", "ok 3 - ctrl+o toggles last block",
     "ok 4 - footer keeps ctrl+o:expand", "# tests 1312", "# pass 1312", "# fail 0", "# duration_ms 412873"] },
   { type: "text", text: "1312 tests pass. Checking whether the model-visible snapshot was silently regenerated." },

@@ -1,6 +1,6 @@
 import type { ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
 interface WebPanelOptions {
-    epiHome: string;
+    pacoHome: string;
     /** The configuration changed: the tools are registered or taken away to match. */
     onChange: () => void;
 }

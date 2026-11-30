@@ -1,4 +1,4 @@
-// ExtensionUIContext for Epi's host: all members exist (docs/tui-design.md 6.1). Members the v0
+// ExtensionUIContext for Paco's host: all members exist (docs/tui-design.md 6.1). Members the v0
 // layout cannot place yet report that plainly instead of silently doing nothing.
 import { ExtensionInputComponent, type ExtensionUIContext, type Theme } from "@earendil-works/pi-coding-agent";
 import type { AutocompleteProvider, Component, TUI } from "@earendil-works/pi-tui";
@@ -33,19 +33,19 @@ export interface HostSurface {
   notify(message: string, tone: "info" | "warning" | "error"): void;
 }
 
-/** Epi's addition on top of Pi's ExtensionUIContext (docs/statusbar-design.md §3): the prompt
+/** Paco's addition on top of Pi's ExtensionUIContext (docs/statusbar-design.md §3): the prompt
  * frame's bottom-right label is a slot any extension can reformat; `setStatusLine(undefined)`
  * restores the built-in default. */
-export interface EpiExtensionUIContext extends ExtensionUIContext {
+export interface PacoExtensionUIContext extends ExtensionUIContext {
   setStatusLine(format: StatusLineFormatter | undefined): void;
 }
 
 function unsupported(surface: HostSurface, member: string): void {
-  surface.notify(`An extension called ui.${member}, which Epi TUI v2 does not support yet.`, "warning");
+  surface.notify(`An extension called ui.${member}, which Paco TUI v2 does not support yet.`, "warning");
 }
 
-export function createExtensionUIContext(surface: HostSurface): EpiExtensionUIContext {
-  const ui: EpiExtensionUIContext = {
+export function createExtensionUIContext(surface: HostSurface): PacoExtensionUIContext {
+  const ui: PacoExtensionUIContext = {
     select: (title, options, opts) => selectInEditorSlot(surface, title, options, opts),
     confirm: (title, message, opts) => confirmInEditorSlot(surface, title, message, opts),
     input: (title, placeholder, opts) =>
@@ -113,9 +113,9 @@ export function createExtensionUIContext(surface: HostSurface): EpiExtensionUICo
     get theme() {
       return surface.theme;
     },
-    getAllThemes: () => [{ name: surface.theme.name ?? "epi", path: undefined }],
+    getAllThemes: () => [{ name: surface.theme.name ?? "paco", path: undefined }],
     getTheme: (name) => (name === surface.theme.name ? surface.theme : undefined),
-    setTheme: () => ({ success: false, error: "Epi TUI v2 uses its own grok theme; switching is not supported yet." }),
+    setTheme: () => ({ success: false, error: "Paco TUI v2 uses its own grok theme; switching is not supported yet." }),
     getToolsExpanded: () => surface.getToolsExpanded(),
     setToolsExpanded: (expanded) => surface.setToolsExpanded(expanded),
   };

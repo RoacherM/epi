@@ -1,4 +1,4 @@
-// Epi's lock file is npm-shrinkwrap.json, published with the package (docs/pi-upgrade-design.md §5):
+// Paco's lock file is npm-shrinkwrap.json, published with the package (docs/pi-upgrade-design.md §5):
 // since Pi 1.0.1 pi-coding-agent ships no shrinkwrap of its own, so this is what pins every
 // transitive dependency when a user installs a release tarball.
 import assert from "node:assert/strict";
@@ -16,9 +16,9 @@ const shrinkwrap = JSON.parse(readFileSync(join(root, "npm-shrinkwrap.json"), "u
 // dependencies, and the old list let 1.1.0 copies stay at the top level beside nested 1.4.0 ones.
 const PI_PACKAGES = Object.keys(pkg.dependencies).filter((name) => name.startsWith("@earendil-works/"));
 
-test("npm-shrinkwrap.json is Epi's only lock file, and npm pack ships it", (t) => {
+test("npm-shrinkwrap.json is Paco's only lock file, and npm pack ships it", (t) => {
   assert.equal(existsSync(join(root, "package-lock.json")), false, "package-lock.json is back: npm would use the shrinkwrap and let it drift");
-  const home = mkdtempSync(join(tmpdir(), "epi-pack-"));
+  const home = mkdtempSync(join(tmpdir(), "paco-pack-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const result = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts", "--offline"], {
     cwd: root,
@@ -30,7 +30,7 @@ test("npm-shrinkwrap.json is Epi's only lock file, and npm pack ships it", (t) =
   assert.ok(files.some((file) => file.path === "npm-shrinkwrap.json"), "the packed tarball has no npm-shrinkwrap.json (list it in package.json's files)");
 });
 
-test("npm-shrinkwrap.json pins Epi's version and the Pi packages package.json names, one copy each", () => {
+test("npm-shrinkwrap.json pins Paco's version and the Pi packages package.json names, one copy each", () => {
   assert.equal(shrinkwrap.version, pkg.version);
   assert.equal(shrinkwrap.packages[""].version, pkg.version);
   for (const name of PI_PACKAGES) {

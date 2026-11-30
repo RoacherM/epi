@@ -2,7 +2,7 @@
 
 日期：2026-10-20 起草；状态：**Phase 1（M1–M6）已实现**，分支 `feat/tui-motion-buffer-overlay`，实现与本文的差异见 §6（原型与离线 Probe：`scripts/probes/ascii-tui-prototype.mjs`）。
 依据：
-- 用户调研与方向确认（2026-10-20）：结合 `ascii-magic-art` 的轻量函数式帧生成、字符密度映射（Looks）与高斯脉冲着色，升级 Epi TUI 的静态节点。
+- 用户调研与方向确认（2026-10-20）：结合 `ascii-magic-art` 的轻量函数式帧生成、字符密度映射（Looks）与高斯脉冲着色，升级 Paco TUI 的静态节点。
 - 实测与 Probe 验证：`scripts/probes/ascii-tui-prototype.mjs`（含 30FPS 实时终端预览与 `--probe` 离线宽度/帧耗时/xterm 缓冲区契约测试）。
 - 既有设计基线：[tui-design.md](tui-design.md)、[tui-theme.md](tui-theme.md)、[statusbar-design.md](statusbar-design.md)。
 
@@ -10,11 +10,11 @@
 
 ## 1. 目标与边界
 
-一句话目标：**在不引入外部重依赖、不破坏 `grok-build` 克制利落气质、不增加空闲 CPU 开销的前提下，为 Epi TUI 引入统一的轻量字符动效与流光着色管线。**
+一句话目标：**在不引入外部重依赖、不破坏 `grok-build` 克制利落气质、不增加空闲 CPU 开销的前提下，为 Paco TUI 引入统一的轻量字符动效与流光着色管线。**
 
 ### 1.1 明确不做
 - **不引入 `@zenbu-labs/pixel` 的同屏 Kitty 图像嵌入**：`TuiAltScreen` 在全屏重绘与图片行变更时会调用 `deleteAllKittyPlacements()` / `deleteAllKittyImages()`（`tui-alt-screen.js:1492-1502`），与子进程直接刷 TTY 像素帧冲突，且携带数以百 MB 计的定制 Electron 运行时。
-- **不把 `ascii-magic-art` 的 634 个成品文件打进发布包**：只内化其核心的百行机制（`Grid` + Z-buffer 深度缓冲、`LOOKS` 字符集重绘器、高斯脉冲与主题色插值），所有动效直接读 Epi 的 `Theme` 语义色（`accent`、`syntaxFunction`、`thinkingHigh`、`borderMuted` 等）。
+- **不把 `ascii-magic-art` 的 634 个成品文件打进发布包**：只内化其核心的百行机制（`Grid` + Z-buffer 深度缓冲、`LOOKS` 字符集重绘器、高斯脉冲与主题色插值），所有动效直接读 Paco 的 `Theme` 语义色（`accent`、`syntaxFunction`、`thinkingHigh`、`borderMuted` 等）。
 - **不在会话静止且离开欢迎页后跑后台定时器**：任何动画定时器必须遵循“仅在可见且活跃时 tick，不可见或完成后立即 `clearInterval` 并 `.unref()`”的硬性生命周期契约。
 
 ---
@@ -36,10 +36,10 @@
 
 | # | 节点 | 目标文件 | 改造方向 |
 |---|---|---|---|
-| **M7** | **Subagent 任务卡片 (`epi:task`)** | `src/extensions/task.ts` | 运行中的前台/后台 Subagent 状态行接入盲文 spinner 与微缩脉冲条 |
+| **M7** | **Subagent 任务卡片 (`paco:task`)** | `src/extensions/task.ts` | 运行中的前台/后台 Subagent 状态行接入盲文 spinner 与微缩脉冲条 |
 | **M8** | **`/trace` 顶栏状态与空状态** | `src/extensions/trace/page.ts` | `● running` 接入呼吸点；`No steps recorded` 空状态配紧凑示波器动效 |
 | **M9** | **`/preview` 顶栏状态与 `loading…` 占位** | `src/extensions/preview/page.ts`<br>`player-pane.ts` / `view.ts` | 视频/大文件首帧加载前的 `loading…` 居中区替换为动态骨架屏 |
-| **M10** | **`/share` 模态等待框** | `src/tui/share-commands.ts` | 替换朴素 `BorderedLoader` 为带流光边框的 Epi Loader 卡片 |
+| **M10** | **`/share` 模态等待框** | `src/tui/share-commands.ts` | 替换朴素 `BorderedLoader` 为带流光边框的 Paco Loader 卡片 |
 
 ---
 
@@ -65,7 +65,7 @@
 ```
 
 ### 3.1 颜色与终端能力降级
-- **不硬编码死夜间模式 Hex**：通过 `theme`（或 `src/tui/theme.ts` 的当前调色板 `NIGHT_FG` / `DAY_FG`）读取语义色起点与终点，保证 `epi-grok-night` 和 `epi-grok-day` 下的对比度都正确。
+- **不硬编码死夜间模式 Hex**：通过 `theme`（或 `src/tui/theme.ts` 的当前调色板 `NIGHT_FG` / `DAY_FG`）读取语义色起点与终点，保证 `paco-grok-night` 和 `paco-grok-day` 下的对比度都正确。
 - **Truecolor vs 256-color vs `NO_COLOR`**：
   - `piTui.getCapabilities().trueColor === true` 时输出 `\x1b[38;2;r;g;bm` 连续渐变；
   - 256 色终端下量化到最近的 6×6×6 色立方体索引（避免在 macOS Terminal.app 等不支持 24-bit 的终端下乱码）；
@@ -95,7 +95,7 @@
 ### 5.1 测试要求
 1. **宽度与纯文本不变量（`test/startup-page.test.mjs`、`test/tui-chrome.test.mjs`）**：
    - 任意时间参数 `t`、任意 `Look`、在 `12 / 40 / 80 / 108` 列宽下，每行 `visibleWidth(line) <= width`。
-   - `stripTerminalSequences` 后的文字结构与契约字段（`epi v<version>`、`ASSEMBLY`、`COMPOSITION`、`CONFIGURE`）保持不变，确保现有启动页快照测试兼容。
+   - `stripTerminalSequences` 后的文字结构与契约字段（`paco v<version>`、`ASSEMBLY`、`COMPOSITION`、`CONFIGURE`）保持不变，确保现有启动页快照测试兼容。
 2. **欢迎页定时器自停机测试（新增单测）**：
    - 断言 `messageCount === 0` 时定时器正常推进帧；一旦模拟首条消息提交（不再调用 `header.render()`），最多 1 个 tick 后定时器自动停止，不再触发 `tui.requestRender()`。
 3. **运行态竖轨与衰减闪烁测试（`test/tui-thinking.test.mjs`、`test/tui-tools-group.test.mjs`）**：

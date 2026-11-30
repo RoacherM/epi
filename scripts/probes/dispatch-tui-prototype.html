@@ -241,7 +241,7 @@ textarea {
 <body>
 <main>
   <div class="top">
-    <h1>epi · dispatch TUI 原型（WF6）</h1>
+    <h1>paco · dispatch TUI 原型（WF6）</h1>
     <div class="ctl">
       <button id="btn-fg">模拟前台慢 bash</button>
       <button id="btn-detach">Alt+B 放手转后台</button>
@@ -330,7 +330,7 @@ const state = {
     {
       id: "bg_8f31c2a0", kind: "bg", glyph: "$", label: "npm run dev:mock-api",
       state: "running", meta: "daemon · 01:42", elapsed: "102s",
-      detail: "cwd: /Users/byronwayne/Projects/sides/epi\npid: 48210 (pgid 48210) · log: ~/.epi/runtime/dispatch/bg/bg_8f31c2a0.log\n\n[01:40:12] mock-api listening on 127.0.0.1:4319\n[01:41:03] GET /v1/health 200 2ms\n[01:41:50] POST /v1/jobs 201 6ms"
+      detail: "cwd: /Users/byronwayne/Projects/sides/epi\npid: 48210 (pgid 48210) · log: ~/.paco/runtime/dispatch/bg/bg_8f31c2a0.log\n\n[01:40:12] mock-api listening on 127.0.0.1:4319\n[01:41:03] GET /v1/health 200 2ms\n[01:41:50] POST /v1/jobs 201 6ms"
     },
     {
       id: "job_4a9c11b2", name: "parser", kind: "peer", glyph: "◆", label: "parser · branch:dispatch/parser",
@@ -496,7 +496,7 @@ function detachForeground() {
     state.items.unshift({
       id: "bg_e2e99104", kind: "bg", glyph: "$", label: state.fgBash.cmd,
       state: "running", meta: "detached · log 48KB", elapsed: `${Math.round(state.fgBash.elapsed)}s`,
-      detail: `cwd: /Users/byronwayne/Projects/sides/epi\nstatus: running (detached via Alt+B)\nlog: ~/.epi/runtime/dispatch/bg/bg_e2e99104.log\n\n✔ shard 2/4: 142/190 tests passed...`
+      detail: `cwd: /Users/byronwayne/Projects/sides/epi\nstatus: running (detached via Alt+B)\nlog: ~/.paco/runtime/dispatch/bg/bg_e2e99104.log\n\n✔ shard 2/4: 142/190 tests passed...`
     });
   }
   renderTranscript();

@@ -12,19 +12,19 @@ const harness = fileURLToPath(new URL("./fixtures/tui-harness.mjs", import.meta.
 const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 
 function run(t, steps, { extension = "faux-echo.mjs", settings } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "epi-double-escape-"));
+  const root = mkdtempSync(join(tmpdir(), "paco-double-escape-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, "home");
   const project = join(root, "project");
-  mkdirSync(join(home, ".epi", "pi"), { recursive: true });
+  mkdirSync(join(home, ".paco", "state"), { recursive: true });
   mkdirSync(project);
-  writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions: [fixture(extension)] }));
-  if (settings !== undefined) writeFileSync(join(home, ".epi", "pi", "settings.json"), JSON.stringify(settings));
+  writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fixture(extension)] }));
+  if (settings !== undefined) writeFileSync(join(home, ".paco", "state", "settings.json"), JSON.stringify(settings));
   const result = spawnSync(process.execPath, [harness], {
     cwd: project,
     env: {
-      PATH: process.env.PATH, HOME: home, EPI_HOME: join(home, ".epi"), EPI_OFFLINE: "1",
-      EPI_TUI_HARNESS: JSON.stringify({ steps }),
+      PATH: process.env.PATH, HOME: home, PACO_HOME: join(home, ".paco"), PACO_OFFLINE: "1",
+      PACO_TUI_HARNESS: JSON.stringify({ steps }),
     },
     encoding: "utf8",
     timeout: 60_000,

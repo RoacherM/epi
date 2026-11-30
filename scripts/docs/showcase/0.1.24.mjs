@@ -2,7 +2,7 @@
 // glyph with two shakes, and a web_search over DeepSeek and Exa merged and dated.
 // Recorded by scripts/docs/capture-showcase.mjs.
 //
-// As an Epi extension (the default export) it registers an offline, scripted model; tools still run
+// As a Paco extension (the default export) it registers an offline, scripted model; tools still run
 // for real in the temporary demo project. The two search APIs are local fakes on 127.0.0.1 with
 // made-up results (`service`), so nothing reaches the network and no real key is used.
 import { createServer } from "node:http";
@@ -17,17 +17,17 @@ const PORT = 47_311;
 const FAKE = `http://127.0.0.1:${PORT}`;
 
 export const env = {
-  EPI_OFFLINE: null,
-  EPI_TEST_WEB_DEEPSEEK_URL: FAKE,
-  EPI_TEST_WEB_EXA_URL: FAKE,
-  EPI_WEB_DEEPSEEK_API_KEY: "demo-key",
-  EPI_WEB_EXA_API_KEY: "demo-key",
+  PACO_OFFLINE: null,
+  PACO_TEST_WEB_DEEPSEEK_URL: FAKE,
+  PACO_TEST_WEB_EXA_URL: FAKE,
+  PACO_WEB_DEEPSEEK_API_KEY: "demo-key",
+  PACO_WEB_EXA_API_KEY: "demo-key",
 };
 
 const sleepThen = (seconds, lines) => [`await new Promise((resolve) => setTimeout(resolve, ${seconds * 1000}));`, ...lines.map((line) => `console.log(${JSON.stringify(line)});`), ""].join("\n");
 
 export const files = {
-  "package.json": `${JSON.stringify({ name: "epi", type: "module", dependencies: { "@earendil-works/pi-coding-agent": "1.1.0" } }, null, 2)}\n`,
+  "package.json": `${JSON.stringify({ name: "paco", type: "module", dependencies: { "@earendil-works/pi-coding-agent": "1.1.0" } }, null, 2)}\n`,
   "scripts/test-web.mjs": sleepThen(2.2, ["✓ web search (31 passed)"]),
 };
 

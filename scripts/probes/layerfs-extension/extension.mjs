@@ -1,5 +1,5 @@
 // THROWAWAY: tests Pi's extension seam, NOT a LayerFS implementation.
-// The backend is deliberately injected; this file imports no Epi implementation.
+// The backend is deliberately injected; this file imports no Paco implementation.
 import {
   createBashToolDefinition,
   createEditToolDefinition,

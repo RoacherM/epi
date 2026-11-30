@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { scrollbar, scrollFromBar } from "../dist/tui/buffer/scrollbar.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const plain = (rows) => rows.map((row) => row.replace(/\x1b\[[0-9;]*m/g, "")).join("");
 
 test("the thumb's size and place follow the scroll position", () => {

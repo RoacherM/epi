@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { ModelRuntime, resolveCliModel, } from "@earendil-works/pi-coding-agent";
 import { z } from "zod";
-import { EPI_SHARED_DAEMON_NAMES, epiWorkerBootstrapUrl } from "./extensions/dispatch-epi-host.js";
+import { PACO_SHARED_DAEMON_NAMES, pacoWorkerBootstrapUrl } from "./extensions/dispatch-paco-host.js";
 import { inheritedModelReference, WorkerPool } from "./extensions/dispatch/worker-host.js";
 import { rewritePiText } from "./pi-output.js";
 const MAX_HOOK_PAYLOAD_BYTES = 64 * 1024;
@@ -290,17 +290,17 @@ export class HooksRuntime {
             nodeExecPath: process.execPath,
             workerPath: options.workerPath,
             sdkEntryUrl: import.meta.resolve("@earendil-works/pi-coding-agent"),
-            bootstrapModule: epiWorkerBootstrapUrl(),
+            bootstrapModule: pacoWorkerBootstrapUrl(),
             bootstrapOptions: (request) => ({
                 ...request,
-                epiHome: options.epiHome,
+                pacoHome: options.pacoHome,
                 projectTrusted: options.projectTrusted,
                 ...(options.projectRoot === undefined ? {} : { projectRoot: options.projectRoot }),
                 // Design §9 (defect 4): a hook's agent handler must not itself trigger hooks.
                 hooks: false,
             }),
             agents: () => options.agents,
-            sharedDaemonNames: EPI_SHARED_DAEMON_NAMES,
+            sharedDaemonNames: PACO_SHARED_DAEMON_NAMES,
             rewriteOutputText: rewritePiText,
             sessionShort: () => "hooks",
             boardPath: () => undefined,

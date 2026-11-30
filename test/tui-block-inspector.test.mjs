@@ -14,11 +14,11 @@ import { initTheme } from "@earendil-works/pi-coding-agent";
 
 import { UserBashBlock } from "../dist/tui/bash-block.js";
 import { piTui } from "../dist/tui/pi-tui.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 import { Transcript } from "../dist/tui/transcript.js";
 
 initTheme("dark");
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const plain = (line) => piTui.stripTerminalSequences(line);
 
 /** A TUI stand-in that records overlays like pi-tui's showOverlay/hide. */
@@ -195,12 +195,12 @@ test("a finished !cmd block opens its full output from the `… +N lines` row", 
 const harness = fileURLToPath(new URL("./fixtures/tui-harness.mjs", import.meta.url));
 
 test("real app: click the bash block's ellipsis, scroll the overlay, Esc back to the editor", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "epi-tui-inspector-"));
+  const root = mkdtempSync(join(tmpdir(), "paco-tui-inspector-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, "home");
-  mkdirSync(join(home, ".epi"), { recursive: true });
+  mkdirSync(join(home, ".paco"), { recursive: true });
   const extension = fileURLToPath(new URL("./fixtures/faux-long-bash.mjs", import.meta.url));
-  writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions: [extension] }));
+  writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [extension] }));
   const steps = [
     ["waitReady"], ["type", "go"], ["key", "enter"],
     ["waitFor", "LONG-BASH-DONE", { screen: true }],
@@ -214,7 +214,7 @@ test("real app: click the bash block's ellipsis, scroll the overlay, Esc back to
   ];
   const result = spawnSync(process.execPath, [harness], {
     cwd: root,
-    env: { PATH: process.env.PATH, HOME: home, EPI_HOME: join(home, ".epi"), EPI_OFFLINE: "1", EPI_TUI_HARNESS: JSON.stringify({ steps }) },
+    env: { PATH: process.env.PATH, HOME: home, PACO_HOME: join(home, ".paco"), PACO_OFFLINE: "1", PACO_TUI_HARNESS: JSON.stringify({ steps }) },
     encoding: "utf8",
     timeout: 60_000,
   });

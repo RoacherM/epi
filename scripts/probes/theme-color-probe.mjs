@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Probe: TUI color distinction proposals.
 //
-// Problem: the current Epi theme renders tool output in near-gray tones; consecutive bash calls,
+// Problem: the current Paco theme renders tool output in near-gray tones; consecutive bash calls,
 // read/write calls, and status lines all share the same #c8c8c8 toolOutput / #e1e1e1 text / #6c6c6c
 // muted colors, making the transcript look monochrome and hard to scan.
 //
@@ -31,7 +31,7 @@ process.env.FORCE_COLOR = "3";
 const { piTui } = await import(join(ROOT, "dist/tui/pi-tui.js"));
 piTui.setCapabilities({ images: null, trueColor: true, hyperlinks: false });
 
-const { installEpiTheme, createEpiTheme } = await import(join(ROOT, "dist/tui/theme.js"));
+const { installPacoTheme, createPacoTheme } = await import(join(ROOT, "dist/tui/theme.js"));
 const { AssistantBlock } = await import(join(ROOT, "dist/tui/assistant-block.js"));
 const { toolBlock } = await import(join(ROOT, "dist/tui/tools/block.js"));
 const { builtInToolRenderers } = await import(join(ROOT, "dist/tui/tools/index.js"));
@@ -40,8 +40,8 @@ const { getMarkdownTheme, Theme } = await import("@earendil-works/pi-coding-agen
 
 const { visibleWidth, truncateToWidth } = piTui;
 
-const agentDir = mkdtempSync(join(tmpdir(), "epi-theme-probe-"));
-const theme = installEpiTheme(agentDir, "dark");
+const agentDir = mkdtempSync(join(tmpdir(), "paco-theme-probe-"));
+const theme = installPacoTheme(agentDir, "dark");
 
 const fixture = JSON.parse(readFileSync(join(HERE, "fixtures", "transcript-layout-session.json"), "utf8"));
 
@@ -523,7 +523,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TUI 色彩区分 Probe · Epi</title>
+<title>TUI 色彩区分 Probe · Paco</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -579,7 +579,7 @@ const html = `<!doctype html>
 <body>
 <main>
   <h1>TUI 色彩区分 Probe</h1>
-  <p class="sub">问题：当前 Epi TUI 的工具输出几乎全是灰色，不同类型的工具调用没有视觉区分。这个 probe 渲染几个改进提案做对比。</p>
+  <p class="sub">问题：当前 Paco TUI 的工具输出几乎全是灰色，不同类型的工具调用没有视觉区分。这个 probe 渲染几个改进提案做对比。</p>
   <p class="sub">生成：<code>node scripts/probes/theme-color-probe.mjs</code></p>
 
   <div class="problem-box">

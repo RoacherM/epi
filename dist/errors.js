@@ -1,22 +1,25 @@
-export class EpiPreflightError extends Error {
+export class PacoPreflightError extends Error {
     exitCode = 2;
 }
-export class EpiArgumentError extends EpiPreflightError {
+export class PacoArgumentError extends PacoPreflightError {
     constructor(message) {
         super(message);
-        this.name = "EpiArgumentError";
+        this.name = "PacoArgumentError";
     }
 }
-export class EpiConfigError extends EpiPreflightError {
+export class PacoConfigError extends PacoPreflightError {
     constructor(message) {
         super(message);
-        this.name = "EpiConfigError";
+        this.name = "PacoConfigError";
     }
 }
-/** Writes a failure that ended the run to stderr, as `epi: <message>`, and returns its exit code. */
-export function reportRunFailure(error) {
+/** Writes a failure that ended the run to stderr, as `paco: <message>`, and returns its exit code.
+ * `rewrite` swaps SDK wording for Paco's (src/pi-output.ts `rewritePiDiagnostics`); passed in by the
+ * callers because this module loads before src/pi-env.ts has isolated the SDK's environment, so it
+ * must not import anything that loads the SDK. */
+export function reportRunFailure(error, rewrite) {
     const message = error instanceof Error ? error.message : String(error);
-    process.stderr.write(`epi: ${message}\n`);
-    return error instanceof EpiPreflightError ? error.exitCode : 1;
+    process.stderr.write(`paco: ${rewrite(message)}\n`);
+    return error instanceof PacoPreflightError ? error.exitCode : 1;
 }
 //# sourceMappingURL=errors.js.map

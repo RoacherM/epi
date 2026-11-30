@@ -30,7 +30,7 @@ import {
 } from "../dist/monitor-stream.js";
 
 function createTempDir(t) {
-  const dir = mkdtempSync(join(tmpdir(), "epi-monitor-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "paco-monitor-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return dir;
 }
@@ -127,8 +127,8 @@ function bindPiToExtension(ext, root, opts = {}) {
 
 function createHarness(root, opts = {}) {
   const ext = createMonitorInlineExtension({
-    epiHome: root,
-    agentDir: join(root, "pi"),
+    pacoHome: root,
+    agentDir: join(root, "state"),
     ...(opts.bridge ? { bridge: opts.bridge } : {}),
   });
   return { ext, ...bindPiToExtension(ext, root, opts) };

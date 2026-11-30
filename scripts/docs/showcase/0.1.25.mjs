@@ -2,10 +2,10 @@
 // subagents in one turn, they run at once in their own processes and context windows, and only
 // their short answers come back. Recorded by scripts/docs/capture-showcase.mjs.
 //
-// As an Epi extension (the default export) it registers an offline, scripted model. A subagent
+// As a Paco extension (the default export) it registers an offline, scripted model. A subagent
 // inherits the Manifest's extensions, so this same file also answers inside each child: the reply
 // is chosen by what the request asks, not by order. Tools (`read`, `grep`) really run on the demo
-// project, and each subagent is a real Epi worker process.
+// project, and each subagent is a real Paco worker process.
 import { fauxAssistantMessage, fauxText, fauxThinking, fauxToolCall } from "@earendil-works/pi-ai";
 import { pause, registerFaux } from "../../../test/fixtures/faux-register.mjs";
 
@@ -19,8 +19,8 @@ export const files = {
   "src/auth/token.ts": `${lines(40, (i) => `// token helper ${i}`)}\nexport function refresh() { return rotate({ graceSeconds: 120 }); }\n`,
   "docs/auth.md": "# Auth\n\nSessions last 30 minutes. Tokens rotate on refresh with a 2-minute grace window.\n",
   // The global agents directory of the demo HOME (cwd is ~/Projects/epi): a project's own
-  // .epi/agents only loads in a trusted project, and the demo project is not trusted.
-  "../../.epi/agents/reader.md": "---\nname: reader\ndescription: Reads code in its own context and answers with file:line evidence.\ntools: read,grep,find,ls\n---\nAnswer with file:line evidence.\n",
+  // .paco/agents only loads in a trusted project, and the demo project is not trusted.
+  "../../.paco/agents/reader.md": "---\nname: reader\ndescription: Reads code in its own context and answers with file:line evidence.\ntools: read,grep,find,ls\n---\nAnswer with file:line evidence.\n",
 };
 
 const lastUserText = (context) => {

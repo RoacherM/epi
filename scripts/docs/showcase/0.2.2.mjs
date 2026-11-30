@@ -1,10 +1,10 @@
 // The 0.2.2 showcase (docs/showcase/0.2.2/): long pastes fold and open in full, and a subagent's
 // progress opens from the footer and from its call row. Recorded by scripts/docs/capture-showcase.mjs.
 //
-// As an Epi extension (the default export) it registers an offline, scripted model. A subagent
+// As a Paco extension (the default export) it registers an offline, scripted model. A subagent
 // inherits the Manifest's extensions, so this file also answers inside the child: the reply is
 // chosen by what the request asks, not by order. Tools really run on the demo project, and the
-// subagent is a real Epi worker process with its own session file.
+// subagent is a real Paco worker process with its own session file.
 import { fauxAssistantMessage, fauxText, fauxThinking, fauxToolCall } from "@earendil-works/pi-ai";
 import { pause, registerFaux } from "../../../test/fixtures/faux-register.mjs";
 
@@ -15,10 +15,10 @@ const lines = (count, make) => Array.from({ length: count }, (_, index) => make(
 
 export const files = {
   "src/gitpaths.ts": `${lines(40, (i) => `// ref helper ${i}`)}\nexport function readRefGraph(root) { return resolveAll(root, readHead(root)); }\n`,
-  "src/bindings.ts": `${lines(30, (i) => `// binding helper ${i}`)}\nexport const RECOVERY_MARKER = ".epi-recovery";\n`,
+  "src/bindings.ts": `${lines(30, (i) => `// binding helper ${i}`)}\nexport const RECOVERY_MARKER = ".paco-recovery";\n`,
   "src/recovery.ts": `${lines(20, (i) => `// recovery helper ${i}`)}\nexport function writeRecovery(path, data) { writeFileSync(path, data); }\n`,
   // The global agents directory of the demo HOME (cwd is ~/Projects/epi), as in 0.1.25.
-  "../../.epi/agents/reader.md": "---\nname: reader\ndescription: Reads code in its own context and answers with file:line evidence.\ntools: read,grep,find,ls\n---\nAnswer with file:line evidence.\n",
+  "../../.paco/agents/reader.md": "---\nname: reader\ndescription: Reads code in its own context and answers with file:line evidence.\ntools: read,grep,find,ls\n---\nAnswer with file:line evidence.\n",
 };
 
 // Three long paragraphs, under 4 lines and under 10 KB: before 0.2.2 these went into the prompt raw.

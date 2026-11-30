@@ -1,5 +1,5 @@
 // print (`-p`, or no terminal), `--mode json` and `--mode rpc` on the SDK (decision N1,
-// docs/noninteractive-sdk-design.md): the same createEpiRuntime the TUI uses, handed to Pi's own
+// docs/noninteractive-sdk-design.md): the same createPacoRuntime the TUI uses, handed to Pi's own
 // runPrintMode / runRpcMode. What Pi's main() does around them for these modes is done here, in
 // main.js's order, so the output stays what piMain printed.
 import { dirname, join } from "node:path";
@@ -15,13 +15,13 @@ import {
   runRpcMode,
 } from "@earendil-works/pi-coding-agent";
 
-import { EpiPreflightError } from "./errors.js";
+import { PacoPreflightError } from "./errors.js";
 import { processFileArguments } from "./file-arguments.js";
-import type { PreparedEpiRun } from "./host.js";
+import type { PreparedPacoRun } from "./host.js";
 import { PROVIDER_LOGIN_HELP, rewritePiText } from "./pi-output.js";
 import { trackRequestOutcome } from "./request-outcome.js";
 import { findNearestProjectManifest } from "./project.js";
-import { type Diagnostic, createEpiRuntime, settingsDiagnostics, StartupDiagnosticsError } from "./tui/services.js";
+import { type Diagnostic, createPacoRuntime, settingsDiagnostics, StartupDiagnosticsError } from "./tui/services.js";
 
 // pi-internals row `output-guard-stdout-write`: Pi's core/output-guard.js is not exported. The
 // mode runners write through it, so the takeover has to be this same module instance.
@@ -81,12 +81,12 @@ async function prepareMessages(parsed: ParsedPiArgs, cwd: string): Promise<{
 }
 
 async function createRuntime(
-  prepared: PreparedEpiRun,
+  prepared: PreparedPacoRun,
   extensionFactories: InlineExtension[],
   cwd: string,
 ): Promise<AgentSessionRuntime> {
   try {
-    return await createEpiRuntime({
+    return await createPacoRuntime({
       cwd,
       agentDir: prepared.agentDir,
       piArgs: prepared.args.passthrough,
@@ -106,7 +106,7 @@ async function createRuntime(
       process.exit(1);
     }
     // Argument and session-selection errors: `Error: ...`, exit 1, as Pi's CLI reports them.
-    if (error instanceof EpiPreflightError) exitWithError(`Error: ${error.message}`);
+    if (error instanceof PacoPreflightError) exitWithError(`Error: ${error.message}`);
     throw error;
   }
 }
@@ -123,7 +123,7 @@ function refreshCatalogsInBackground(runtime: AgentSessionRuntime): void {
 }
 
 /** What main.js checks before a session exists. `--resume` opens Pi's session picker there, which
- * only Epi's TUI has; dropping the flag would quietly start a new session instead. */
+ * only Paco's TUI has; dropping the flag would quietly start a new session instead. */
 function refuseUnsupportedArgs(parsed: ParsedPiArgs, mode: "rpc" | "json" | "text"): void {
   if (mode === "rpc" && parsed.fileArgs.length > 0) {
     exitWithError("Error: @file arguments are not supported in RPC mode");
@@ -141,7 +141,7 @@ async function runPrint(
   result: { outcome: ReturnType<typeof trackRequestOutcome>; isStdoutClosed: (() => boolean) | undefined },
 ): Promise<void> {
   const prompts = await prepareMessages(parsed, cwd).catch((error: unknown) => {
-    if (error instanceof EpiPreflightError) exitWithError(`Error: ${error.message}`);
+    if (error instanceof PacoPreflightError) exitWithError(`Error: ${error.message}`);
     throw error;
   });
   reportStartup(runtime);
@@ -179,7 +179,7 @@ function reportStartup(runtime: AgentSessionRuntime): void {
  * them to the RPC client via ctx.ui.notify without duplicate stderr noise. */
 function rpcReplacementDiagnostics(getRuntime: () => AgentSessionRuntime): InlineExtension {
   return {
-    name: "epi:rpc-diagnostics",
+    name: "paco:rpc-diagnostics",
     factory(pi) {
       // RPC can bind the same session twice; each replacement has a fresh extension factory.
       let reported = false;
@@ -201,7 +201,7 @@ function rpcReplacementDiagnostics(getRuntime: () => AgentSessionRuntime): Inlin
 
 /** `isStdoutClosed`: closed-stdout.ts's guard, which host.ts installs for print/json only. */
 export async function runNonInteractive(
-  prepared: PreparedEpiRun,
+  prepared: PreparedPacoRun,
   extensionFactories: InlineExtension[],
   isStdoutClosed?: () => boolean,
 ): Promise<void> {

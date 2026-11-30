@@ -447,6 +447,6 @@ export function augmentBashTimeoutResult(text, cwd, options) {
     const lockHint = existsSync(join(cwd, ".git", "index.lock"))
         ? ` Note: \`.git/index.lock\` exists in ${cwd}; verify no git process is still running before removing stale lock files.`
         : "";
-    return `${text}\n[epi: ${prefix}. If this command legitimately needs longer, ${nextStep}${lockHint}]`;
+    return `${text}\n[paco: ${prefix}. If this command legitimately needs longer, ${nextStep}${lockHint}]`;
 }
 //# sourceMappingURL=bash-guard.js.map

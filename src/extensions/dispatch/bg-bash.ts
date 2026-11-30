@@ -760,7 +760,7 @@ function runningResult(runtime: BgProcessRuntime, job: BgJob): AgentToolResult<u
 }
 
 /** Pi's bash tool, with the dispatch parameters and a background-capable execution backend.
- * Omit Pi's built-in renderers so both Pi (`withBuiltInRenderers`) and Epi (`builtInToolRenderers`)
+ * Omit Pi's built-in renderers so both Pi (`withBuiltInRenderers`) and Paco (`builtInToolRenderers`)
  * attach their own native bash presentation automatically. */
 export function createDispatchBashTool(
   runtime: BgProcessRuntime,

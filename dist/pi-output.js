@@ -1,17 +1,18 @@
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { getDocsPath } from "@earendil-works/pi-coding-agent";
 import { builtInOffInstruction } from "./assembly.js";
-/** Epi's own hint after an extension load failure, in every mode. Pi's (`Start without extensions
- * using "pi -ne"`) names a Pi command and a flag Epi does not have (hard rule 4); nothing reaches
+/** Paco's own hint after an extension load failure, in every mode. Pi's (`Start without extensions
+ * using "pi -ne"`) names a Pi command and a flag Paco does not have (hard rule 4); nothing reaches
  * Pi's code that prints it any more (decision N1). */
-export const EXTENSION_LOAD_FAILURE_HINT = 'Hint: Fix the extension, or remove it from the Manifest that declares it ("epi list" shows which).';
-/** Pi names an inline extension `<inline:NAME>` in its load errors. epi:mcp also loads `codemode`
+export const EXTENSION_LOAD_FAILURE_HINT = 'Hint: Fix the extension, or remove it from the Manifest that declares it ("paco list" shows which).';
+/** Pi names an inline extension `<inline:NAME>` in its load errors. paco:mcp also loads `codemode`
  * and `tool-search` (src/extensions/index.ts), so their failures are turned off with it. */
-const BUILT_IN_PATH = /^<inline:(epi:(?:task|monitor|mcp|hooks)|codemode|tool-search)>$/;
+const BUILT_IN_PATH = /^<inline:(paco:(?:task|monitor|mcp|hooks)|codemode|tool-search)>$/;
 const LOADED_WITH = {
-    "epi:monitor": "epi:task",
-    codemode: "epi:mcp",
-    "tool-search": "epi:mcp",
+    "paco:monitor": "paco:task",
+    codemode: "paco:mcp",
+    "tool-search": "paco:mcp",
 };
 /**
  * The hint after extension load failures (`failedPaths` as Pi names them). A built-in is on by
@@ -36,16 +37,16 @@ export function extensionLoadFailureHint(failedPaths, assembly) {
             : `${name} is loaded with ${builtIn}, which is built in and on by default`;
         return `Hint: ${what}; another extension may clash with it (a tool or command of the same ` +
             `name). Turn ${builtIn} off: ${builtInOffInstruction(builtIn, assembly)}. ` +
-            'Or remove the other extension from its Manifest ("epi list" shows which).';
+            'Or remove the other extension from its Manifest ("paco list" shows which).';
     });
     if (other)
         lines.unshift(EXTENSION_LOAD_FAILURE_HINT);
     return lines.join("\n");
 }
-/** Epi's own login guidance: `--list-models`' empty list (dogfood D48) and, in place of Pi's, every
+/** Paco's own login guidance: `--list-models`' empty list (dogfood D48) and, in place of Pi's, every
  * "no model / no API key" error (D55). */
-export const PROVIDER_LOGIN_HELP = "Log in to a provider with /login inside epi (OAuth or API key), or declare " +
-    "a provider extension in the Manifest (epi install <source>, or epi config).";
+export const PROVIDER_LOGIN_HELP = "Log in to a provider with /login inside paco (OAuth or API key), or declare " +
+    "a provider extension in the Manifest (paco install <source>, or paco config).";
 /**
  * The exact text of `core/auth-guidance.js`'s `getProviderLoginHelp()` (not exported), which ends
  * Pi's "No models available." / "No model selected." / "No API key found for ..." errors with links
@@ -61,11 +62,29 @@ export function piProviderLoginHelp() {
 /** SGR codes around a line break: chalk closes and reopens its color at every newline, so Pi's
  * `chalk.red(formatNoModelsAvailableMessage())` on a color terminal splits the guidance there. */
 const SGR_LINE_BREAK = String.raw `(?:\x1b\[[\d;]*m)*\r?\n(?:\x1b\[[\d;]*m)*`;
+/** `rewritePiText` plus the SDK's session-file error, for diagnostics only: stderr and the message a
+ * failed run ends with. Never stdout, which carries the user's and the model's own text (a prompt
+ * may quote this very sentence). */
+export function rewritePiDiagnostics(text) {
+    return rewritePiText(text).replaceAll(SDK_SESSION_FILE_ERROR, PACO_SESSION_FILE_ERROR);
+}
+/** The SDK names itself (its package's `APP_NAME`) when `--session` or `--export` gets a file that
+ * is not a session (core/session-manager.js). */
+const SDK_SESSION_FILE_ERROR = "Session file is not a valid pi session: ";
+const PACO_SESSION_FILE_ERROR = "Session file is not a valid Paco session: ";
+/** The default `--export` / `/export` file name. The SDK's is `<APP_NAME>-session-<name>.html`
+ * (core/export-html/index.js), i.e. `pi-session-...`, so Paco always passes its own. */
+export function defaultExportPath(sessionFile) {
+    // The SDK opens a `file://` URL as the file it names (utils/paths.js normalizePath), so the name
+    // comes from that file, not from the URL's encoded spelling.
+    const path = sessionFile.startsWith("file://") ? fileURLToPath(sessionFile) : sessionFile;
+    return `paco-session-${basename(path, ".jsonl")}.html`;
+}
 /**
- * Dogfood D55: swaps Pi's login guidance for Epi's in text on its way to the user (a TUI notice or
+ * Dogfood D55: swaps Pi's login guidance for Paco's in text on its way to the user (a TUI notice or
  * error line, Pi's stderr, and Pi's JSON lines on stdout, where it arrives JSON-escaped). The error
  * before it ("No API key found for ...") is kept as it is. Plain or colored line by line by chalk
- * (D57); Epi's guidance is one line, so the codes inside Pi's go with it.
+ * (D57); Paco's guidance is one line, so the codes inside Pi's go with it.
  */
 export function rewritePiText(text) {
     if (!text.includes("Use /login to log into a provider"))
@@ -91,7 +110,7 @@ function rewriteStream(stream, rewrite) {
  * replaced; everything around it passes through unchanged.
  */
 export function rewritePiOutput() {
-    rewriteStream(process.stderr, rewritePiText);
+    rewriteStream(process.stderr, rewritePiDiagnostics);
     rewriteStream(process.stdout, rewritePiText);
 }
 //# sourceMappingURL=pi-output.js.map

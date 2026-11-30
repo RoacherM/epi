@@ -15,4 +15,4 @@
 2. **Gemini (`/v1beta`) 跨模型历史 `functionCall` 签名兜底**：
    - `pi-ai` 在历史工具调用来自其他模型时不写 `thoughtSignature`，而 Gemini 3/4 要求历史 `functionCall` 必须带签名或 `"skip_thought_signature_validator"`。`withGatewayFixes` 自动补齐该占位符，消除跨模型工具续轮 400。
 3. **旧 `models.json` 静态 `providers.magpie` 不再覆盖协议端点与目录元数据**：
-   - 若 `<EPI_HOME>/pi/models.json` 残留早期静态 `providers.magpie`（如顶层 `"baseUrl": "http://127.0.0.1:3425/v1"`、`"api": "openai-completions"` 或缺失 `reasoning` 的模型项），`createMagpieProvider` 与 `settleRegisteredProviders` 会按实时目录还原每个模型的 `api`、`baseUrl` 与完整目录元数据（`reasoning`、`thinkingLevelMap`、`compat`、`input`、`promptCache`、`cost`）。
+   - 若 `<PACO_HOME>/state/models.json` 残留早期静态 `providers.magpie`（如顶层 `"baseUrl": "http://127.0.0.1:3425/v1"`、`"api": "openai-completions"` 或缺失 `reasoning` 的模型项），`createMagpieProvider` 与 `settleRegisteredProviders` 会按实时目录还原每个模型的 `api`、`baseUrl` 与完整目录元数据（`reasoning`、`thinkingLevelMap`、`compat`、`input`、`promptCache`、`cost`）。

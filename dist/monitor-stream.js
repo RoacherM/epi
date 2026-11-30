@@ -1,6 +1,6 @@
 /**
  * Stream batching, token-bucket rate limiting, validation, and process group
- * lifecycle for the built-in `Monitor` tool (`epi:task`).
+ * lifecycle for the built-in `Monitor` tool (`paco:task`).
  *
  * Mirrors Claude Code's Monitor semantics and `pi-cc-monitor`:
  * - Lines within 200ms are batched into a single notification.

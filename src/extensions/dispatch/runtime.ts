@@ -145,7 +145,7 @@ export class DispatchRuntime {
 
   private createTimers(): TimerRuntime {
     return new TimerRuntime({
-      role: this.effectiveRole, stateDir: () => this.stateDir(), inboxTarget: () => this.inboxTarget(), deadlineAt: this.worker?.capsule.deadlineAt,
+      role: this.effectiveRole, stateDir: () => this.stateDir(), inboxTarget: () => this.inboxTarget(), inboxHint: this.host.inboxHint ?? "host inboxTarget or PI_DISPATCH_INBOX", deadlineAt: this.worker?.capsule.deadlineAt,
       persist: this.canDelegate ? (data) => {
         try { this.gate.pi?.appendEntry(DISPATCH_TIMER_ENTRY, data); } catch { /* stale pi across reload/switch */ }
       } : undefined,
@@ -263,7 +263,7 @@ export class DispatchRuntime {
     if (ctx?.mode === "tui" && typeof ctx.ui?.notify === "function") {
       try { ctx.ui.notify(message, "error"); return; } catch { /* fall back to stderr */ }
     }
-    process.stderr.write(`epi: ${message}\n`);
+    process.stderr.write(`paco: ${message}\n`);
   }
 
   private async allowBackgroundTaskStart(event: Extract<TaskLifecycleEvent, { type: "task_start" }>): Promise<boolean> {

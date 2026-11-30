@@ -5,7 +5,7 @@
 //   the app (Pi's showAmbientAuthDialog path).
 export default function (pi) {
   pi.registerProvider({
-    id: "epi-device-probe",
+    id: "paco-device-probe",
     name: "Device Probe",
     auth: {
       oauth: {
@@ -24,7 +24,7 @@ export default function (pi) {
     getModels: () => [],
   });
   pi.registerProvider({
-    id: "epi-ambient-probe",
+    id: "paco-ambient-probe",
     name: "Ambient Probe",
     auth: {
       apiKey: {

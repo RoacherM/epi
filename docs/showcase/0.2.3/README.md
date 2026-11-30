@@ -17,11 +17,11 @@ something that does not need it, or end the turn. Call task_wait only if you can
 without it; task_cancel stops it.
 ```
 
-子代理落定时，那条答案照常作为 `epi:task-notify` 送回来，并自己开一轮。
+子代理落定时，那条答案照常作为 `paco:task-notify` 送回来，并自己开一轮。
 
 ## 三条边界
 
-- **只在交互 TUI 放手**：`epi -p`、`--mode json`、`--mode rpc` 仍然等到落定。它们的进程可能在子代理落定前就结束，放手等于把结果连着子代理一起丢掉。
+- **只在交互 TUI 放手**：`paco -p`、`--mode json`、`--mode rpc` 仍然等到落定。它们的进程可能在子代理落定前就结束，放手等于把结果连着子代理一起丢掉。
 - **`task_wait` 同一预算**：不设上限的话，模型转后台后顺手一次 `task_wait`，阻塞又变无界。到点返回的是几行进度，不是整份快照 JSON。
 - **Esc 与预算的区别只有一处**：Esc 是用户说「停」，结果只搭下一条用户提问；预算是模型想要答案，落定时自己开一轮。
 

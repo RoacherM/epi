@@ -7,7 +7,7 @@ import type { JobSnapshot } from "./extensions/dispatch/worker-host.js";
 
 export type TaskJobSnapshot = JobSnapshot;
 
-export const EPI_TASK_HOOK_CHANNEL = "epi/hooks/task/v1";
+export const PACO_TASK_HOOK_CHANNEL = "paco/hooks/task/v1";
 
 export interface TaskStartHookEvent {
   type: "task_start";
@@ -43,7 +43,7 @@ export async function emitTaskHook(
   context: ExtensionContext,
 ): Promise<HookDecision> {
   const request: TaskHookBridgeRequest = { event, context };
-  events.emit(EPI_TASK_HOOK_CHANNEL, request);
+  events.emit(PACO_TASK_HOOK_CHANNEL, request);
   return request.run === undefined
     ? { action: "continue" }
     : request.run();

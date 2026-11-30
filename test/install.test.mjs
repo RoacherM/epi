@@ -9,11 +9,12 @@ import {
   mkdtempSync,
   readFileSync,
   readlinkSync,
+  symlinkSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 
@@ -23,7 +24,7 @@ const projectRoot = new URL("../", import.meta.url);
 const projectRootPath = projectRoot.pathname;
 const installTemplate = readFileSync(new URL("../install.sh", import.meta.url), "utf8");
 
-const epiVersion = JSON.parse(readFileSync(join(projectRootPath, "package.json"), "utf8")).version;
+const pacoVersion = JSON.parse(readFileSync(join(projectRootPath, "package.json"), "utf8")).version;
 const piVersion = JSON.parse(readFileSync(join(projectRootPath, "package.json"), "utf8"))
   .dependencies["@earendil-works/pi-coding-agent"];
 
@@ -37,15 +38,15 @@ function renderedInstallerPath(fixtureRoot, version, sha256) {
   return path;
 }
 
-/** Creates a valid epi-<version>-bundle.tar.gz containing epi/dist/cli.js and epi/package.json. */
+/** Creates a valid paco-<version>-bundle.tar.gz containing paco/dist/cli.js and paco/package.json. */
 function createBundleArchive(root, version) {
   const stage = join(root, `stage-${version}`);
-  const epiDir = join(stage, "epi");
-  mkdirSync(join(epiDir, "dist"), { recursive: true });
-  writeFileSync(join(epiDir, "package.json"), JSON.stringify({ name: "epi", version }));
-  writeFileSync(join(epiDir, "dist", "cli.js"), `// fixture epi ${version}\n`);
-  const archivePath = join(root, `epi-${version}-bundle.tar.gz`);
-  const tar = spawnSync("tar", ["-czf", archivePath, "-C", stage, "epi"], {
+  const pacoDir = join(stage, "paco");
+  mkdirSync(join(pacoDir, "dist"), { recursive: true });
+  writeFileSync(join(pacoDir, "package.json"), JSON.stringify({ name: "paco", version }));
+  writeFileSync(join(pacoDir, "dist", "cli.js"), `// fixture paco ${version}\n`);
+  const archivePath = join(root, `paco-${version}-bundle.tar.gz`);
+  const tar = spawnSync("tar", ["-czf", archivePath, "-C", stage, "paco"], {
     encoding: "utf8",
     env: { ...process.env, COPYFILE_DISABLE: "1" },
   });
@@ -77,22 +78,22 @@ printf '${versionOutput}'
 /** Minimal system PATH that excludes node, npm, and bun so tests prove zero Node/npm dependency. */
 const SYSTEM_ONLY_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
 
-function createFixture(t, version = epiVersion) {
-  const root = mkdtempSync(join(tmpdir(), "epi-installer-test-"));
+function createFixture(t, version = pacoVersion) {
+  const root = mkdtempSync(join(tmpdir(), "paco-installer-test-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, "home");
   const binDir = join(root, "bin");
-  const installDir = join(root, "epi-install");
+  const installDir = join(root, "paco-install");
   const fakeBun = join(root, "fake-bun");
   const bunLog = join(root, "bun.log");
   mkdirSync(home, { recursive: true });
-  writeFakeBun(fakeBun, `epi ${version}\\npi ${piVersion}\\n`);
+  writeFakeBun(fakeBun, `paco ${version}\\npi ${piVersion}\\n`);
   const bundle = createBundleArchive(root, version);
   const installerPath = renderedInstallerPath(root, version, bundle.sha256);
   return { root, home, binDir, installDir, fakeBun, bunLog, bundle, installerPath };
 }
 
-test("curl installer verifies bundle, installs without node/npm, and runs epi via Bun", (t) => {
+test("curl installer verifies bundle, installs without node/npm, and runs paco via Bun", (t) => {
   const f = createFixture(t);
   const result = spawnSync("/bin/sh", [f.installerPath, "--dir", f.binDir], {
     cwd: projectRoot,
@@ -100,23 +101,23 @@ test("curl installer verifies bundle, installs without node/npm, and runs epi vi
     env: {
       PATH: SYSTEM_ONLY_PATH,
       HOME: f.home,
-      EPI_INSTALL_DIR: f.installDir,
-      EPI_DOWNLOAD_URL: f.bundle.url,
-      EPI_BUN: f.fakeBun,
+      PACO_INSTALL_DIR: f.installDir,
+      PACO_DOWNLOAD_URL: f.bundle.url,
+      PACO_BUN: f.fakeBun,
       BUN_LOG: f.bunLog,
     },
   });
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stderr, "");
-  assert.match(result.stdout, new RegExp(`Downloading Epi ${epiVersion}`));
-  assert.match(result.stdout, new RegExp(`Installed Epi at ${f.binDir}/epi \\(runtime: ${f.fakeBun}\\)`));
-  assert.match(result.stdout, new RegExp(`epi ${epiVersion}\\npi ${piVersion}`));
+  assert.match(result.stdout, new RegExp(`Downloading Paco ${pacoVersion}`));
+  assert.match(result.stdout, new RegExp(`Installed Paco at ${f.binDir}/paco \\(runtime: ${f.fakeBun}\\)`));
+  assert.match(result.stdout, new RegExp(`paco ${pacoVersion}\\npi ${piVersion}`));
   assert.match(result.stdout, new RegExp(`export PATH="${f.binDir}:\\$PATH"`));
-  assert.equal(existsSync(join(f.binDir, "epi")), true);
+  assert.equal(existsSync(join(f.binDir, "paco")), true);
   assert.equal(lstatSync(join(f.installDir, "current")).isSymbolicLink(), true);
-  assert.equal(readlinkSync(join(f.installDir, "current")), `releases/${epiVersion}`);
-  assert.equal(existsSync(join(f.installDir, "releases", epiVersion, "dist", "cli.js")), true);
+  assert.equal(readlinkSync(join(f.installDir, "current")), `releases/${pacoVersion}`);
+  assert.equal(existsSync(join(f.installDir, "releases", pacoVersion, "dist", "cli.js")), true);
   assert.match(readFileSync(f.bunLog, "utf8"), new RegExp(`${f.installDir}/current/dist/cli\\.js --version\\n$`));
 });
 
@@ -136,7 +137,7 @@ test("installer auto-downloads and SHA-256-verifies a private Bun runtime when n
   const bunZipStage = join(f.root, "bun-zip-stage", `bun-${target}`);
   mkdirSync(bunDistDir, { recursive: true });
   mkdirSync(bunZipStage, { recursive: true });
-  writeFakeBun(join(bunZipStage, "bun"), `epi ${epiVersion}\\npi ${piVersion}\\n`);
+  writeFakeBun(join(bunZipStage, "bun"), `paco ${pacoVersion}\\npi ${piVersion}\\n`);
 
   const zipPath = join(bunDistDir, `bun-${target}.zip`);
   const zipCmd = spawnSync(
@@ -156,11 +157,11 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
     env: {
       PATH: SYSTEM_ONLY_PATH,
       HOME: f.home,
-      EPI_BIN_DIR: f.binDir,
-      EPI_INSTALL_DIR: f.installDir,
-      EPI_DOWNLOAD_URL: f.bundle.url,
-      EPI_BUN_BASE_URL: pathToFileURL(bunDistDir).href,
-      EPI_BUN_SHA256: bunSha256,
+      PACO_BIN_DIR: f.binDir,
+      PACO_INSTALL_DIR: f.installDir,
+      PACO_DOWNLOAD_URL: f.bundle.url,
+      PACO_BUN_BASE_URL: pathToFileURL(bunDistDir).href,
+      PACO_BUN_SHA256: bunSha256,
     },
   });
 
@@ -168,8 +169,8 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stderr, /Downloading Bun .* runtime/);
   assert.equal(existsSync(expectedPrivateBun), true);
-  assert.match(result.stdout, new RegExp(`Installed Epi at ${f.binDir}/epi \\(runtime: ${expectedPrivateBun}\\)`));
-  assert.match(result.stdout, new RegExp(`epi ${epiVersion}\\npi ${piVersion}`));
+  assert.match(result.stdout, new RegExp(`Installed Paco at ${f.binDir}/paco \\(runtime: ${expectedPrivateBun}\\)`));
+  assert.match(result.stdout, new RegExp(`paco ${pacoVersion}\\npi ${piVersion}`));
 });
 
 test("installer rejects a private Bun download with the wrong checksum", (t) => {
@@ -190,18 +191,18 @@ test("installer rejects a private Bun download with the wrong checksum", (t) => 
     env: {
       PATH: SYSTEM_ONLY_PATH,
       HOME: f.home,
-      EPI_BIN_DIR: f.binDir,
-      EPI_INSTALL_DIR: f.installDir,
-      EPI_DOWNLOAD_URL: f.bundle.url,
-      EPI_BUN_BASE_URL: pathToFileURL(bunDistDir).href,
-      EPI_BUN_SHA256: "0".repeat(64),
+      PACO_BIN_DIR: f.binDir,
+      PACO_INSTALL_DIR: f.installDir,
+      PACO_DOWNLOAD_URL: f.bundle.url,
+      PACO_BUN_BASE_URL: pathToFileURL(bunDistDir).href,
+      PACO_BUN_SHA256: "0".repeat(64),
     },
   });
 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Bun runtime checksum mismatch/);
   assert.equal(existsSync(join(f.installDir, "runtime", "bun", "bin", "bun")), false);
-  assert.equal(existsSync(join(f.binDir, "epi")), false);
+  assert.equal(existsSync(join(f.binDir, "paco")), false);
 });
 
 test("installer rejects a bundle with the wrong checksum without modifying install directories", (t) => {
@@ -212,19 +213,19 @@ test("installer rejects a bundle with the wrong checksum without modifying insta
     env: {
       PATH: SYSTEM_ONLY_PATH,
       HOME: f.home,
-      EPI_BIN_DIR: f.binDir,
-      EPI_INSTALL_DIR: f.installDir,
-      EPI_DOWNLOAD_URL: f.bundle.url,
-      EPI_PACKAGE_SHA256: "0".repeat(64),
-      EPI_BUN: f.fakeBun,
+      PACO_BIN_DIR: f.binDir,
+      PACO_INSTALL_DIR: f.installDir,
+      PACO_DOWNLOAD_URL: f.bundle.url,
+      PACO_PACKAGE_SHA256: "0".repeat(64),
+      PACO_BUN: f.fakeBun,
     },
   });
 
   assert.equal(result.status, 1);
-  assert.equal(result.stdout, `Downloading Epi ${epiVersion}...\n`);
+  assert.equal(result.stdout, `Downloading Paco ${pacoVersion}...\n`);
   assert.match(result.stderr, /package checksum mismatch/);
   assert.equal(existsSync(join(f.installDir, "current")), false);
-  assert.equal(existsSync(join(f.binDir, "epi")), false);
+  assert.equal(existsSync(join(f.binDir, "paco")), false);
 });
 
 test("upgrading swaps current, keeps N-1 release for live sessions, and prunes older releases", (t) => {
@@ -232,15 +233,15 @@ test("upgrading swaps current, keeps N-1 release for live sessions, and prunes o
   const envBase = {
     PATH: `${f.binDir}${delimiter}${SYSTEM_ONLY_PATH}`,
     HOME: f.home,
-    EPI_BIN_DIR: f.binDir,
-    EPI_INSTALL_DIR: f.installDir,
-    EPI_BUN: f.fakeBun,
+    PACO_BIN_DIR: f.binDir,
+    PACO_INSTALL_DIR: f.installDir,
+    PACO_BUN: f.fakeBun,
   };
 
   const first = spawnSync("/bin/sh", [f.installerPath], {
     cwd: projectRoot,
     encoding: "utf8",
-    env: { ...envBase, EPI_DOWNLOAD_URL: f.bundle.url },
+    env: { ...envBase, PACO_DOWNLOAD_URL: f.bundle.url },
   });
   assert.equal(first.status, 0, first.stderr);
   assert.equal(readlinkSync(join(f.installDir, "current")), "releases/0.2.8");
@@ -250,7 +251,7 @@ test("upgrading swaps current, keeps N-1 release for live sessions, and prunes o
   const second = spawnSync("/bin/sh", [v2Installer], {
     cwd: projectRoot,
     encoding: "utf8",
-    env: { ...envBase, EPI_DOWNLOAD_URL: v2Bundle.url },
+    env: { ...envBase, PACO_DOWNLOAD_URL: v2Bundle.url },
   });
   assert.equal(second.status, 0, second.stderr);
   assert.equal(readlinkSync(join(f.installDir, "current")), "releases/0.2.9");
@@ -262,7 +263,7 @@ test("upgrading swaps current, keeps N-1 release for live sessions, and prunes o
   const third = spawnSync("/bin/sh", [v3Installer], {
     cwd: projectRoot,
     encoding: "utf8",
-    env: { ...envBase, EPI_DOWNLOAD_URL: v3Bundle.url },
+    env: { ...envBase, PACO_DOWNLOAD_URL: v3Bundle.url },
   });
   assert.equal(third.status, 0, third.stderr);
   assert.equal(readlinkSync(join(f.installDir, "current")), "releases/0.2.10");
@@ -270,7 +271,7 @@ test("upgrading swaps current, keeps N-1 release for live sessions, and prunes o
   assert.equal(existsSync(join(f.installDir, "releases", "0.2.8")), false, "older N-2 release pruned");
 });
 
-test("custom --dir / EPI_INSTALL_DIR launcher propagates install metadata so epi update upgrades in place", (t) => {
+test("custom --dir / PACO_INSTALL_DIR launcher propagates install metadata so paco update upgrades in place", (t) => {
   const f = createFixture(t, "0.2.8");
   // Fake Bun executes a tiny JS-like sh dispatcher: --version prints the release's version from
   // package.json, and `update <installerPath>` invokes `sh <installerPath>` just like src/update.ts.
@@ -287,7 +288,7 @@ cli_js=$1
 shift
 if [ "\${1:-}" = "--version" ]; then
   ver=$(sed -n 's/.*"version":"\\([^"]*\\)".*/\\1/p' "$(dirname "$cli_js")/../package.json")
-  printf 'epi %s\\npi ${piVersion}\\n' "$ver"
+  printf 'paco %s\\npi ${piVersion}\\n' "$ver"
   exit 0
 fi
 if [ "\${1:-}" = "update" ]; then
@@ -304,9 +305,9 @@ exit 1
     env: {
       PATH: `${f.binDir}${delimiter}${SYSTEM_ONLY_PATH}`,
       HOME: f.home,
-      EPI_INSTALL_DIR: f.installDir,
-      EPI_DOWNLOAD_URL: f.bundle.url,
-      EPI_BUN: dispatchBun,
+      PACO_INSTALL_DIR: f.installDir,
+      PACO_DOWNLOAD_URL: f.bundle.url,
+      PACO_BUN: dispatchBun,
     },
   });
   assert.equal(installV1.status, 0, installV1.stderr);
@@ -314,26 +315,26 @@ exit 1
   const v2Bundle = createBundleArchive(f.root, "0.2.9");
   const v2Installer = renderedInstallerPath(f.root, "0.2.9", v2Bundle.sha256);
 
-  // Run `epi update` WITHOUT EPI_INSTALL_DIR, EPI_BIN_DIR, or EPI_BUN in caller env.
-  const upd = spawnSync(join(f.binDir, "epi"), ["update", v2Installer], {
+  // Run `paco update` WITHOUT PACO_INSTALL_DIR, PACO_BIN_DIR, or PACO_BUN in caller env.
+  const upd = spawnSync(join(f.binDir, "paco"), ["update", v2Installer], {
     cwd: projectRoot,
     encoding: "utf8",
     env: {
       PATH: `${f.binDir}${delimiter}${SYSTEM_ONLY_PATH}`,
       HOME: f.home,
-      EPI_DOWNLOAD_URL: v2Bundle.url,
+      PACO_DOWNLOAD_URL: v2Bundle.url,
     },
   });
   assert.equal(upd.status, 0, upd.stderr);
-  assert.equal(existsSync(join(f.home, ".local", "bin", "epi")), false, "must not duplicate into ~/.local/bin");
-  assert.equal(existsSync(join(f.home, ".epi", "current")), false, "must not duplicate into ~/.epi");
+  assert.equal(existsSync(join(f.home, ".local", "bin", "paco")), false, "must not duplicate into ~/.local/bin");
+  assert.equal(existsSync(join(f.home, ".paco", "current")), false, "must not duplicate into ~/.paco");
 
-  const ver = spawnSync(join(f.binDir, "epi"), ["--version"], {
+  const ver = spawnSync(join(f.binDir, "paco"), ["--version"], {
     encoding: "utf8",
     env: { PATH: SYSTEM_ONLY_PATH, HOME: f.home },
   });
   assert.equal(ver.status, 0, ver.stderr);
-  assert.match(ver.stdout, /epi 0\.2\.9/);
+  assert.match(ver.stdout, /paco 0\.2\.9/);
 });
 
 test("installer cleans up staging directory when archive extraction fails", (t) => {
@@ -341,7 +342,7 @@ test("installer cleans up staging directory when archive extraction fails", (t) 
   const badTar = join(f.root, "not-a-tar.tar.gz");
   writeFileSync(badTar, "not a gzip archive\n");
   const badSha = createHash("sha256").update(readFileSync(badTar)).digest("hex");
-  const installer = renderedInstallerPath(f.root, epiVersion, badSha);
+  const installer = renderedInstallerPath(f.root, pacoVersion, badSha);
 
   const result = spawnSync("/bin/sh", [installer, "--dir", f.binDir], {
     cwd: projectRoot,
@@ -349,9 +350,9 @@ test("installer cleans up staging directory when archive extraction fails", (t) 
     env: {
       PATH: SYSTEM_ONLY_PATH,
       HOME: f.home,
-      EPI_INSTALL_DIR: f.installDir,
-      EPI_DOWNLOAD_URL: pathToFileURL(badTar).href,
-      EPI_BUN: f.fakeBun,
+      PACO_INSTALL_DIR: f.installDir,
+      PACO_DOWNLOAD_URL: pathToFileURL(badTar).href,
+      PACO_BUN: f.fakeBun,
     },
   });
   assert.notEqual(result.status, 0);
@@ -375,22 +376,22 @@ test("installer skips system bun older than 1.2.0 and falls back to private Bun 
     env: {
       PATH: `${oldBin}${delimiter}${SYSTEM_ONLY_PATH}`,
       HOME: f.home,
-      EPI_INSTALL_DIR: f.installDir,
-      EPI_DOWNLOAD_URL: f.bundle.url,
-      EPI_BUN_BASE_URL: "file:///nonexistent-bun-mirror",
-      EPI_BUN_SHA256: "a".repeat(64),
+      PACO_INSTALL_DIR: f.installDir,
+      PACO_DOWNLOAD_URL: f.bundle.url,
+      PACO_BUN_BASE_URL: "file:///nonexistent-bun-mirror",
+      PACO_BUN_SHA256: "a".repeat(64),
     },
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Downloading Bun .* runtime/, "must ignore Bun < 1.2.0 and attempt private Bun download");
 });
 
-test("installer warns when another epi binary appears earlier in PATH", (t) => {
+test("installer warns when another paco binary appears earlier in PATH", (t) => {
   const f = createFixture(t);
   const legacyBin = join(f.root, "legacy-bin");
   mkdirSync(legacyBin, { recursive: true });
-  writeFileSync(join(legacyBin, "epi"), "#!/bin/sh\necho old\n");
-  chmodSync(join(legacyBin, "epi"), 0o755);
+  writeFileSync(join(legacyBin, "paco"), "#!/bin/sh\necho old\n");
+  chmodSync(join(legacyBin, "paco"), 0o755);
 
   const result = spawnSync("/bin/sh", [f.installerPath, "--dir", f.binDir], {
     cwd: projectRoot,
@@ -398,13 +399,13 @@ test("installer warns when another epi binary appears earlier in PATH", (t) => {
     env: {
       PATH: `${legacyBin}${delimiter}${f.binDir}${delimiter}${SYSTEM_ONLY_PATH}`,
       HOME: f.home,
-      EPI_INSTALL_DIR: f.installDir,
-      EPI_DOWNLOAD_URL: f.bundle.url,
-      EPI_BUN: f.fakeBun,
+      PACO_INSTALL_DIR: f.installDir,
+      PACO_DOWNLOAD_URL: f.bundle.url,
+      PACO_BUN: f.fakeBun,
     },
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, new RegExp(`another epi was found earlier in PATH at ${legacyBin}/epi`));
+  assert.match(result.stdout, new RegExp(`another paco was found earlier in PATH at ${legacyBin}/paco`));
 });
 
 test("an unrendered install.sh (placeholders left in) fails with a clear error", () => {
@@ -425,4 +426,101 @@ test("install.sh --help prints usage without requiring placeholders", () => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /--dir <path>/);
+});
+
+// Epi 0.2.10's `epi update` runs the latest release's install.sh with Epi's own variable names
+// (src/update.ts at that version): EPI_BIN_DIR, EPI_INSTALL_DIR and EPI_BUN, never PACO_*.
+function epiUpdateEnv(f, epiBun) {
+  const epiHome = join(f.home, ".epi");
+  mkdirSync(join(epiHome, "releases", "0.2.10"), { recursive: true });
+  mkdirSync(join(epiHome, "pi"), { recursive: true });
+  symlinkSync("releases/0.2.10", join(epiHome, "current"));
+  return {
+    epiHome,
+    env: {
+      PATH: SYSTEM_ONLY_PATH,
+      HOME: f.home,
+      PACO_DOWNLOAD_URL: f.bundle.url,
+      EPI_BIN_DIR: f.binDir,
+      EPI_INSTALL_DIR: epiHome,
+      EPI_BUN: epiBun,
+    },
+  };
+}
+
+test("epi update from Epi 0.2.10 installs paco next to epi with its Bun, leaving Epi's install alone", (t) => {
+  const f = createFixture(t);
+  const { epiHome, env } = epiUpdateEnv(f, f.fakeBun);
+  const result = spawnSync("/bin/sh", [f.installerPath], { cwd: projectRoot, encoding: "utf8", env });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, new RegExp(`Installed Paco at ${f.binDir}/paco \\(runtime: ${f.fakeBun}\\)`));
+  const pacoHome = join(f.home, ".paco");
+  assert.equal(readlinkSync(join(pacoHome, "current")), `releases/${pacoVersion}`);
+  assert.equal(readlinkSync(join(epiHome, "current")), "releases/0.2.10");
+  // The reminder names the directory paco reads (~/.paco here), quoted, and overwrites nothing.
+  assert.match(result.stdout, new RegExp(`Found Epi data at ${epiHome}\\.`));
+  assert.ok(result.stdout.includes(`  mv -n '${epiHome}'/pi '${pacoHome}'/state\n`), result.stdout);
+  assert.ok(result.stdout.includes(`  mv -n '${epiHome}'/epi.json '${pacoHome}'/paco.json\n`), result.stdout);
+  assert.match(result.stdout, /web-auth\.json/);
+  assert.match(result.stdout, new RegExp(`anything it skips stays in ${epiHome}\\. Before removing it, check that only releases, current and runtime are left`));
+});
+
+test("epi update never reuses Epi's private Bun, which goes away with ~/.epi", (t) => {
+  const f = createFixture(t);
+  const { epiHome, env } = epiUpdateEnv(f, "");
+  const epiBun = join(epiHome, "runtime", "bun", "bin", "bun");
+  mkdirSync(dirname(epiBun), { recursive: true });
+  writeFakeBun(epiBun, "epi\\n");
+  const systemBin = join(f.root, "system-bin");
+  mkdirSync(systemBin);
+  writeFakeBun(join(systemBin, "bun"), `paco ${pacoVersion}\\n`);
+  const result = spawnSync("/bin/sh", [f.installerPath], {
+    cwd: projectRoot,
+    encoding: "utf8",
+    env: { ...env, EPI_BUN: epiBun, PATH: `${systemBin}${delimiter}${SYSTEM_ONLY_PATH}` },
+  });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, new RegExp(`\\(runtime: ${systemBin}/bun\\)`));
+});
+
+test("the Epi reminder points at PACO_HOME, not a separate PACO_INSTALL_DIR, and is skipped once state exists", (t) => {
+  const f = createFixture(t);
+  const pacoHome = join(f.root, "data");
+  const run = () => spawnSync("/bin/sh", [f.installerPath, "--dir", f.binDir], {
+    cwd: projectRoot,
+    encoding: "utf8",
+    env: { PATH: SYSTEM_ONLY_PATH, HOME: f.home, PACO_HOME: pacoHome, PACO_INSTALL_DIR: f.installDir, PACO_DOWNLOAD_URL: f.bundle.url, PACO_BUN: f.fakeBun },
+  });
+  mkdirSync(join(f.home, ".epi", "pi"), { recursive: true });
+
+  const first = run();
+  assert.equal(first.status, 0, first.stderr);
+  assert.ok(first.stdout.includes(`'${pacoHome}'/state`), first.stdout);
+  assert.doesNotMatch(first.stdout, new RegExp(f.installDir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "'?/state"));
+
+  mkdirSync(join(pacoHome, "state"), { recursive: true });
+  const second = run();
+  assert.equal(second.status, 0, second.stderr);
+  assert.doesNotMatch(second.stdout, /Found Epi data/);
+});
+
+test("epi update skips Epi's private Bun even when it is first on PATH", (t) => {
+  const f = createFixture(t);
+  const { epiHome, env } = epiUpdateEnv(f, "");
+  const epiBun = join(epiHome, "runtime", "bun", "bin", "bun");
+  mkdirSync(dirname(epiBun), { recursive: true });
+  writeFakeBun(epiBun, "epi\\n");
+  const homeBun = join(f.home, ".bun", "bin", "bun");
+  mkdirSync(dirname(homeBun), { recursive: true });
+  writeFakeBun(homeBun, `paco ${pacoVersion}\\n`);
+  const result = spawnSync("/bin/sh", [f.installerPath], {
+    cwd: projectRoot,
+    encoding: "utf8",
+    env: { ...env, EPI_BUN: epiBun, PATH: `${dirname(epiBun)}${delimiter}${SYSTEM_ONLY_PATH}` },
+  });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, new RegExp(`\\(runtime: ${homeBun}\\)`));
 });

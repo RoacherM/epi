@@ -44,6 +44,8 @@ export interface TimerRuntimeOptions {
   role: DispatchRole;
   stateDir: () => string;
   inboxTarget: () => string | undefined;
+  /** How the target gets bound, named in the error when it is not (DispatchHostAdapter.inboxHint). */
+  inboxHint: string;
   /** Root only: append the follow-up's state change to the session. */
   persist?: ((data: TimerEntryData) => void) | undefined;
   onFire: (timer: TimerItem) => void;
@@ -137,7 +139,7 @@ export class TimerRuntime {
   schedule(cadence: string, prompt: string, sessionMode: "resume" | "fresh", sessionId: string | undefined): TimerItem {
     const target = this.options.inboxTarget();
     if (this.options.role !== "root" || target === undefined) {
-      throw new Error("schedule needs a root bound to a named target (host inboxTarget or PI_DISPATCH_INBOX); use follow_up for a one-shot alarm");
+      throw new Error(`schedule needs a root bound to a named target (${this.options.inboxHint}); use follow_up for a one-shot alarm`);
     }
     if (prompt.trim().length === 0) throw new Error("prompt must be a non-empty string");
     const now = Date.now();

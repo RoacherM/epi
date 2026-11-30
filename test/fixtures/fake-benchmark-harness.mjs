@@ -2,24 +2,21 @@
 
 import { setTimeout as delay } from "node:timers/promises";
 
-import { VERSION as PI_VERSION } from "@earendil-works/pi-coding-agent";
-
-import { EPI_PACKAGE_VERSION as EPI_VERSION } from "./epi-package-version.mjs";
+import { PACO_PACKAGE_VERSION as PACO_VERSION } from "./paco-package-version.mjs";
 
 const args = process.argv.slice(2);
 if (args.includes("--dry-run")) {
   process.stdout.write(`${JSON.stringify({
-    epiVersion: EPI_VERSION,
-    piVersion: PI_VERSION,
-    epiHome: process.env.EPI_HOME,
-    agentDir: `${process.env.EPI_HOME}/pi`,
-    globalManifest: `${process.env.EPI_HOME}/epi.json`,
+    pacoVersion: PACO_VERSION,
+    pacoHome: process.env.PACO_HOME,
+    agentDir: `${process.env.PACO_HOME}/state`,
+    globalManifest: `${process.env.PACO_HOME}/paco.json`,
     projectDiscovery: "ignored",
     rules: [],
     skills: [],
     inlineExtensions: [],
     externalExtensions: [],
-    piArgs: ["--no-extensions", "--no-skills"],
+    resourceArgs: ["--no-extensions", "--no-skills"],
   }, null, 2)}\n`);
   process.exit(0);
 }
@@ -49,7 +46,7 @@ if (prompt === "SLEEP") {
   await delay(30_000);
 }
 // How each prompt ends (scripts/benchmark-adapter.mjs classifyRun): MODEL_ERROR exits 0 as Pi does,
-// MODEL_ERROR_EXIT_1 as `epi --mode json` does; *_WARN_* adds an unrelated warning on stderr. *_THEN_*
+// MODEL_ERROR_EXIT_1 as `paco --mode json` does; *_WARN_* adds an unrelated warning on stderr. *_THEN_*
 // fails a request and then ends normally; *_EXT_ERROR* writes Pi's json-mode extension error to stderr.
 const CASES = {
   ABORTED: { abortLast: true, exit: 0 },

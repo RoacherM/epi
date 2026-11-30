@@ -45,7 +45,7 @@ export default function (pi) {
     { content: [{ type: "text", text: "WORKING" }, fauxToolCall("bash", { command: "sleep 2; echo TOOL-SLEPT" })], stopReason: "toolUse", outputTokens: 13 },
     { content: [{ type: "text", text: "AFTER-TOOL" }], stopReason: "stop", outputTokens: 3 },
   ];
-  pi.registerProvider("epi-faux-late", {
+  pi.registerProvider("paco-faux-late", {
     baseUrl: "http://localhost:0",
     apiKey: "faux-test-key",
     api: "faux-late",

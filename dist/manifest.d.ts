@@ -7,11 +7,11 @@ export type ResourceSource = "global" | "project";
  * default; it has no `declaredIn`. */
 export type InlineExtensionSource = ResourceSource | "default";
 export type ResourceKind = "rule" | "skill" | "extension";
-export type BuiltInExtensionName = "epi:task" | "epi:mcp" | "epi:hooks" | "epi:web";
+export type BuiltInExtensionName = "paco:task" | "paco:mcp" | "paco:hooks" | "paco:web";
 /** Which fixed auto-discovery directory a skill root came from (docs/decisions.md S1); undefined
  * for a skill declared explicitly in a Manifest. */
-export type DiscoveredSkillProvenance = "agents" | "epi" | "project";
-export interface EpiManifestV1 {
+export type DiscoveredSkillProvenance = "agents" | "paco" | "project";
+export interface PacoManifestV1 {
     version: 1;
     rules?: string[];
     skills?: string[];
@@ -51,7 +51,7 @@ export interface ResolvedManifest {
     disabledExtensions: ResolvedDisabledExtension[];
 }
 /** Whether this Manifest's `"disable"` lists `name`. Reads the file only: a command that asks just
- * this (`epi mcp list`) is not stopped by a declared path that does not exist. */
+ * this (`paco mcp list`) is not stopped by a declared path that does not exist. */
 export declare function manifestDisables(manifestPath: string, name: BuiltInExtensionName): boolean;
 export declare function resolveManifest(manifestPath: string, source: ResourceSource): ResolvedManifest;
 //# sourceMappingURL=manifest.d.ts.map

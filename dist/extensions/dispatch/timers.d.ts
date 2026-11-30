@@ -26,6 +26,8 @@ export interface TimerRuntimeOptions {
     role: DispatchRole;
     stateDir: () => string;
     inboxTarget: () => string | undefined;
+    /** How the target gets bound, named in the error when it is not (DispatchHostAdapter.inboxHint). */
+    inboxHint: string;
     /** Root only: append the follow-up's state change to the session. */
     persist?: ((data: TimerEntryData) => void) | undefined;
     onFire: (timer: TimerItem) => void;

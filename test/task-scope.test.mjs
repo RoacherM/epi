@@ -12,14 +12,14 @@ import test from "node:test";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 
 import { readPreloadedSkills, scopeAssemblyForTask } from "../dist/assembly.js";
-import { createEpiDispatchExtension } from "../dist/extensions/dispatch-epi-host.js";
+import { createPacoDispatchExtension } from "../dist/extensions/dispatch-paco-host.js";
 import { loadAgents } from "../dist/extensions/dispatch/agents.js";
 import { defaultConcurrency, forkableBranch } from "../dist/extensions/dispatch/worker-host.js";
 
 const fakeWorker = fileURLToPath(new URL("./fixtures/fake-task-worker.mjs", import.meta.url));
 
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), "epi-task-scope-"));
+  const root = mkdtempSync(join(tmpdir(), "paco-task-scope-"));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
   return root;
 }
@@ -38,29 +38,29 @@ function skillsRoot(root) {
 
 function assembly(root) {
   return {
-    agentDir: join(root, "pi"),
-    globalManifest: join(root, "epi.json"),
+    agentDir: join(root, "state"),
+    globalManifest: join(root, "paco.json"),
     globalManifestLoaded: true,
     projectDiscovery: "none",
     projectManifest: undefined,
-    rules: [{ kind: "rule", value: join(root, "RULES.md"), source: "global", declaredIn: join(root, "epi.json") }],
-    rulesText: "# Epi Rules\n\nparent rules",
-    skills: [{ kind: "skill", value: skillsRoot(root), source: "global", declaredIn: join(root, "epi.json") }],
+    rules: [{ kind: "rule", value: join(root, "RULES.md"), source: "global", declaredIn: join(root, "paco.json") }],
+    rulesText: "# Paco Rules\n\nparent rules",
+    skills: [{ kind: "skill", value: skillsRoot(root), source: "global", declaredIn: join(root, "paco.json") }],
     inlineExtensions: [
-      { name: "epi:task", source: "default" },
-      { name: "epi:mcp", source: "default" },
-      { name: "epi:hooks", source: "default" },
-      { name: "epi:web", source: "default" },
+      { name: "paco:task", source: "default" },
+      { name: "paco:mcp", source: "default" },
+      { name: "paco:hooks", source: "default" },
+      { name: "paco:web", source: "default" },
     ],
     externalExtensions: [
-      { kind: "extension", value: "/ext/one/index.mjs", source: "global", declaredIn: join(root, "epi.json") },
-      { kind: "extension", value: "/ext/two/index.mjs", source: "global", declaredIn: join(root, "epi.json") },
+      { kind: "extension", value: "/ext/one/index.mjs", source: "global", declaredIn: join(root, "paco.json") },
+      { kind: "extension", value: "/ext/two/index.mjs", source: "global", declaredIn: join(root, "paco.json") },
     ],
     disabledExtensions: [],
   };
 }
 
-test("a plain subagent gets no rules, no skills, no MCP and no epi:web -- only what it asks for is paid for", (t) => {
+test("a plain subagent gets no rules, no skills, no MCP and no paco:web -- only what it asks for is paid for", (t) => {
   const base = assembly(fixture(t));
   const scoped = scopeAssemblyForTask(base, {});
 
@@ -68,18 +68,18 @@ test("a plain subagent gets no rules, no skills, no MCP and no epi:web -- only w
   assert.equal(scoped.rulesText, "");
   assert.deepEqual(scoped.skills, []);
   const names = scoped.inlineExtensions.map((extension) => extension.name);
-  assert.ok(!names.includes("epi:mcp"), "MCP must not connect in a child that never asked for it");
-  assert.ok(!names.includes("epi:web"), "epi:web must stay off in a child unless requested");
+  assert.ok(!names.includes("paco:mcp"), "MCP must not connect in a child that never asked for it");
+  assert.ok(!names.includes("paco:web"), "paco:web must stay off in a child unless requested");
   // Hooks and Manifest extensions stay on by default: one hooks.json guards every tool call.
-  assert.ok(names.includes("epi:hooks"));
+  assert.ok(names.includes("paco:hooks"));
   assert.equal(scoped.externalExtensions.length, 2);
 });
 
-test("a subagent can never load epi:task, so subagents cannot spawn subagents", (t) => {
+test("a subagent can never load paco:task, so subagents cannot spawn subagents", (t) => {
   const base = assembly(fixture(t));
   for (const scope of [{}, { hooks: true, mcp: true, web: true, extensions: true }]) {
     const names = scopeAssemblyForTask(base, scope).inlineExtensions.map((extension) => extension.name);
-    assert.ok(!names.includes("epi:task"), `epi:task leaked into a child with scope ${JSON.stringify(scope)}`);
+    assert.ok(!names.includes("paco:task"), `paco:task leaked into a child with scope ${JSON.stringify(scope)}`);
   }
 });
 
@@ -87,10 +87,10 @@ test("each switch turns on exactly its own capability", (t) => {
   const base = assembly(fixture(t));
 
   assert.equal(scopeAssemblyForTask(base, { rules: true }).rulesText, base.rulesText);
-  assert.ok(scopeAssemblyForTask(base, { mcp: true }).inlineExtensions.some((e) => e.name === "epi:mcp"));
-  assert.ok(scopeAssemblyForTask(base, { web: true }).inlineExtensions.some((e) => e.name === "epi:web"));
-  assert.ok(!scopeAssemblyForTask(base, { web: false }).inlineExtensions.some((e) => e.name === "epi:web"));
-  assert.ok(!scopeAssemblyForTask(base, { hooks: false }).inlineExtensions.some((e) => e.name === "epi:hooks"));
+  assert.ok(scopeAssemblyForTask(base, { mcp: true }).inlineExtensions.some((e) => e.name === "paco:mcp"));
+  assert.ok(scopeAssemblyForTask(base, { web: true }).inlineExtensions.some((e) => e.name === "paco:web"));
+  assert.ok(!scopeAssemblyForTask(base, { web: false }).inlineExtensions.some((e) => e.name === "paco:web"));
+  assert.ok(!scopeAssemblyForTask(base, { hooks: false }).inlineExtensions.some((e) => e.name === "paco:hooks"));
   assert.deepEqual(scopeAssemblyForTask(base, { extensions: false }).externalExtensions, []);
   assert.deepEqual(
     scopeAssemblyForTask(base, { extensions: ["/ext/two/index.mjs"] }).externalExtensions.map((e) => e.value),
@@ -127,7 +127,7 @@ test("a Manifest may name a single SKILL.md, and preloading reports the skill's 
   );
   const base = {
     ...assembly(root),
-    skills: [{ kind: "skill", value: file, source: "global", declaredIn: join(root, "epi.json") }],
+    skills: [{ kind: "skill", value: file, source: "global", declaredIn: join(root, "paco.json") }],
   };
   const scoped = scopeAssemblyForTask(base, { skills: ["standalone"] });
 
@@ -146,11 +146,11 @@ test("extensions resolve by Manifest value or short name, and an ambiguous short
   const base = {
     ...assembly(fixture(t)),
     externalExtensions: [
-      { kind: "extension", value: "npm:some-pi-extension", source: "global", declaredIn: "epi.json" },
-      { kind: "extension", value: "npm:@scope/pkg@1.2", source: "global", declaredIn: "epi.json" },
-      { kind: "extension", value: "git:https://github.com/x/y.git", source: "global", declaredIn: "epi.json" },
-      { kind: "extension", value: "/ext/one/index.mjs", source: "global", declaredIn: "epi.json" },
-      { kind: "extension", value: "/ext/two/index.mjs", source: "global", declaredIn: "epi.json" },
+      { kind: "extension", value: "npm:some-pi-extension", source: "global", declaredIn: "paco.json" },
+      { kind: "extension", value: "npm:@scope/pkg@1.2", source: "global", declaredIn: "paco.json" },
+      { kind: "extension", value: "git:https://github.com/x/y.git", source: "global", declaredIn: "paco.json" },
+      { kind: "extension", value: "/ext/one/index.mjs", source: "global", declaredIn: "paco.json" },
+      { kind: "extension", value: "/ext/two/index.mjs", source: "global", declaredIn: "paco.json" },
     ],
   };
   const values = (name) =>
@@ -330,8 +330,8 @@ test("a subagent inherits the parent's model and thinking level unless the call 
   mkdirSync(join(root, "agents"), { recursive: true });
   const captured = [];
   const tools = new Map();
-  const extension = createEpiDispatchExtension({
-    epiHome: root,
+  const extension = createPacoDispatchExtension({
+    pacoHome: root,
     projectAgentsDir: undefined,
     projectTrusted: false,
     workerPath: fakeWorker,
@@ -364,8 +364,8 @@ test("a subagent inherits the parent's model and thinking level unless the call 
     join(root, "agents", "cheap.md"),
     "---\nname: cheap\ndescription: Runs on a cheap model.\nmodel: other/cheap-model\n---\nBody\n",
   );
-  const withPreset = createEpiDispatchExtension({
-    epiHome: root,
+  const withPreset = createPacoDispatchExtension({
+    pacoHome: root,
     projectAgentsDir: undefined,
     projectTrusted: false,
     workerPath: fakeWorker,
@@ -391,13 +391,13 @@ test("the default subagent concurrency follows the machine within [2, 16]", () =
   assert.equal(defaultConcurrency(64), 16, "never above 16");
 });
 
-test("a background task start tells the model a concise receipt and records epi:task-usage on settle", async (t) => {
+test("a background task start tells the model a concise receipt and records paco:task-usage on settle", async (t) => {
   const root = fixture(t);
   mkdirSync(join(root, "agents"), { recursive: true });
   const tools = new Map();
   const entries = [];
-  await createEpiDispatchExtension({
-    epiHome: root,
+  await createPacoDispatchExtension({
+    pacoHome: root,
     projectAgentsDir: undefined,
     projectTrusted: false,
     workerPath: fakeWorker,
@@ -417,7 +417,7 @@ test("a background task start tells the model a concise receipt and records epi:
   assert.ok(started.details.job.sessionPath, "details still carry the full snapshot");
 
   await tools.get("task_wait").execute("c2", { ids: [started.details.job.id] }, undefined, undefined, ctx);
-  const usage = entries.find((entry) => entry.type === "epi:task-usage");
+  const usage = entries.find((entry) => entry.type === "paco:task-usage");
   assert.ok(usage, "the child's usage is recorded");
   assert.equal(usage.data.inputTokens, 10);
   assert.ok(usage.data.createdAt <= usage.data.startedAt && usage.data.startedAt <= usage.data.finishedAt,

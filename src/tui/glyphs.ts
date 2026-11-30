@@ -20,7 +20,7 @@ export const GLYPHS = {
   event: "·",
 } as const;
 
-/** Epi's animation tick (chrome.ts MOTION_TICK_MS). */
+/** Paco's animation tick (chrome.ts MOTION_TICK_MS). */
 export const TICK_MS = 80;
 // A quarter turn (`+` to `×`) every 4 ticks, evenly.
 const TURN_TICKS = 4;

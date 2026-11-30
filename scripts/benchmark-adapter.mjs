@@ -30,7 +30,7 @@ import { BASE_PI_RESOURCE_ARGS } from "../dist/host.js";
 import { canonicalize, normalizeSnapshot } from "./normalize-snapshot.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const defaultEpiEntry = join(root, "dist", "cli.js");
+const defaultPacoEntry = join(root, "dist", "cli.js");
 const defaultPiEntry = join(
   root,
   "node_modules",
@@ -40,7 +40,7 @@ const defaultPiEntry = join(
   "cli.js",
 );
 const PACKAGE_JSON = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-const EPI_VERSION = PACKAGE_JSON.version;
+const PACO_VERSION = PACKAGE_JSON.version;
 // package.json's dependency entry is the single source of truth for the pinned Pi version
 // (docs/pi-upgrade-design.md 4): this catches a node_modules install that drifted from it.
 const EXPECTED_PI_VERSION = PACKAGE_JSON.dependencies["@earendil-works/pi-coding-agent"];
@@ -57,17 +57,17 @@ const EXIT_CODE = {
 };
 const VARIANTS = new Set([
   "pi-baseline",
-  "epi-core-empty",
-  "epi-rules-skills",
-  "epi-full",
+  "paco-core-empty",
+  "paco-rules-skills",
+  "paco-full",
 ]);
 
-const help = `Epi benchmark adapter
+const help = `Paco benchmark adapter
 
 Usage:
   node scripts/benchmark-adapter.mjs \\
     --variant <name> \\
-    --bundle <EPI_HOME template> \\
+    --bundle <PACO_HOME template> \\
     --output-dir <new directory> \\
     --cwd <workspace> \\
     --model <provider/model> \\
@@ -232,7 +232,7 @@ function resolveOptions(raw) {
   const cwd = resolve(raw.cwd);
   const promptFile = raw.promptFile === undefined ? undefined : resolve(raw.promptFile);
   const entry = resolve(
-    raw.entry ?? (raw.variant === "pi-baseline" ? defaultPiEntry : defaultEpiEntry),
+    raw.entry ?? (raw.variant === "pi-baseline" ? defaultPiEntry : defaultPacoEntry),
   );
   requirePathType(bundle, "directory", "--bundle");
   requirePathType(cwd, "directory", "--cwd");
@@ -264,9 +264,14 @@ function resolveOptions(raw) {
     promptFile,
     grader,
     graderTimeoutMs,
-    harness: raw.variant === "pi-baseline" ? "pi" : "epi",
+    harness: raw.variant === "pi-baseline" ? "pi" : "paco",
   };
 }
+
+// Credential and trust stores, wherever a bundle has them: the state dir's login and project trust,
+// MCP OAuth tokens, and web search keys (`<PACO_HOME>/web-auth.json`). Model credentials reach a
+// trial through the runner's environment only.
+const CREDENTIAL_FILES = new Set(["auth.json", "trust.json", "mcp-auth.json", "web-auth.json"]);
 
 function sensitiveBundlePath(source, bundle) {
   const rel = relative(bundle, source);
@@ -277,10 +282,15 @@ function sensitiveBundlePath(source, bundle) {
   if (parts.includes(".DS_Store") || parts.some((part) => part === ".env" || part.startsWith(".env."))) {
     return true;
   }
+  if (CREDENTIAL_FILES.has(parts.at(-1))) {
+    return true;
+  }
   const normalized = parts.join("/");
-  return normalized === "pi/auth.json" ||
-    normalized === "pi/trust.json" ||
-    normalized.startsWith("pi/sessions/") ||
+  // `pi/` is the state dir's name before Paco (decision NM4): a bundle made then carries logins
+  // and sessions Paco never reads, so none of it is copied.
+  return normalized === "pi" ||
+    normalized.startsWith("pi/") ||
+    normalized.startsWith("state/sessions/") ||
     normalized === "runtime" ||
     normalized.startsWith("runtime/") ||
     normalized === "artifacts" ||
@@ -295,8 +305,8 @@ function copyBundle(bundle, trialHome, harness) {
       if (
         harness === "pi" &&
         rel !== "" &&
-        rel !== "pi" &&
-        !rel.startsWith(`pi${sep}`)
+        rel !== "state" &&
+        !rel.startsWith(`state${sep}`)
       ) {
         return false;
       }
@@ -514,7 +524,7 @@ function createMetricsCollector() {
     toolErrors: 0,
     compactions: 0,
     // Subagents run in their own process, so their tokens never appear as assistant messages in
-    // this stream. epi:task reports them as an `epi:task-usage` entry; counted into the totals
+    // this stream. paco:task reports them as an `paco:task-usage` entry; counted into the totals
     // above (it is the same bill) and kept separately so delegation's own cost stays visible.
     subagents: 0,
     subagentInputTokens: 0,
@@ -578,7 +588,7 @@ function createMetricsCollector() {
         }
         state.lastAssistantStopReason = event.message.stopReason;
       }
-      if (event.type === "entry_appended" && event.entry?.customType === "epi:task-usage") {
+      if (event.type === "entry_appended" && event.entry?.customType === "paco:task-usage") {
         const data = event.entry.data ?? {};
         metrics.subagents += 1;
         metrics.subagentInputTokens += Number(data.inputTokens ?? 0);
@@ -605,14 +615,14 @@ function createMetricsCollector() {
 
 function baselineAssembly(trialHome, cwd) {
   return {
-    epiVersion: EPI_VERSION,
+    pacoVersion: PACO_VERSION,
     piVersion: PI_VERSION,
     harness: "pi",
-    epiHome: trialHome,
-    agentDir: join(trialHome, "pi"),
+    pacoHome: trialHome,
+    agentDir: join(trialHome, "state"),
     projectDiscovery: "disabled",
     cwd,
-    piResourceArgs: [...BASE_PI_RESOURCE_ARGS],
+    resourceArgs: [...BASE_PI_RESOURCE_ARGS],
     rules: [],
     skills: [],
     inlineExtensions: [],
@@ -658,7 +668,7 @@ function classifyRun(run, collector) {
   if (run.spawnError !== undefined || run.timedOut || run.interrupted || run.signal !== null) {
     return "infra";
   }
-  // Epi exits 1 after a failed or aborted final request; Pi's JSON mode exits 0. Neither exit
+  // Paco exits 1 after a failed or aborted final request; Pi's JSON mode exits 0. Neither exit
   // convention should change the classification, or hide an independent protocol/extension error.
   const cancelled = collector.lastAssistantStopReason === "aborted";
   const requestExit = run.code === 1 && (collector.lastAssistantStopReason === "error" || cancelled);
@@ -696,7 +706,7 @@ async function main(argv) {
   } else {
     mkdirSync(options.outputDir, { recursive: true });
   }
-  const trialHome = join(options.outputDir, "epi-home");
+  const trialHome = join(options.outputDir, "paco-home");
   copyBundle(options.bundle, trialHome, options.harness);
   const requestPath = join(options.outputDir, "request.json");
   const assemblyPath = join(options.outputDir, "assembly.json");
@@ -730,24 +740,24 @@ async function main(argv) {
   process.once("SIGTERM", onSigterm);
 
   // Both harnesses get this script's env as-is, after the bridge above: the operator's own PI_*
-  // are gone, EPI_* knobs (EPI_OFFLINE, ...) arrive as PI_*, everything else passes through. Bare
+  // are gone, PACO_* knobs (PACO_OFFLINE, ...) arrive as PI_*, everything else passes through. Bare
   // `pi` gets no further isolation: this is a dev tool the operator runs, not something users do.
   const environment = {
     ...process.env,
-    // HOME isolation matters beyond auth/session state now: Epi auto-discovers skills from
+    // HOME isolation matters beyond auth/session state now: Paco auto-discovers skills from
     // ~/.agents/skills (docs/decisions.md S1), so a real HOME would leak the operator's own
     // skills into every trial, breaking "capability tier is decided by the bundle alone" for
-    // epi-core-empty and making assemblyDigest differ machine to machine.
+    // paco-core-empty and making assemblyDigest differ machine to machine.
     HOME: trialHome,
-    EPI_HOME: trialHome,
-    PI_CODING_AGENT_DIR: join(trialHome, "pi"),
+    PACO_HOME: trialHome,
+    PI_CODING_AGENT_DIR: join(trialHome, "state"),
   };
   let assembly;
   let preflightRun;
   let preflightError = null;
   let assemblyDeterministic = true;
   let preflightFailure = null;
-  if (options.harness === "epi") {
+  if (options.harness === "paco") {
     const preflightArgs = ["--dry-run", "--no-approve"];
     const first = preflightRun = await runChild({
       entry: options.entry,
@@ -799,7 +809,7 @@ async function main(argv) {
   const normalizedAssembly = assembly === undefined
     ? null
     : canonicalize(normalizeSnapshot(assembly, [
-        [trialHome, "$EPI_HOME"],
+        [trialHome, "$PACO_HOME"],
         [options.cwd, "$CWD"],
       ]));
   const fingerprints = bundleFingerprints(trialHome);
@@ -831,7 +841,7 @@ async function main(argv) {
       "--print",
       options.prompt,
     ];
-    const measuredArgs = options.harness === "epi"
+    const measuredArgs = options.harness === "paco"
       ? commonArgs
       : [...BASE_PI_RESOURCE_ARGS, ...commonArgs];
     run = await runChild({
@@ -860,9 +870,9 @@ async function main(argv) {
       cwd: options.cwd,
       env: {
         ...environment,
-        EPI_BENCHMARK_OUTPUT_DIR: options.outputDir,
-        EPI_BENCHMARK_EVENTS: eventsPath,
-        EPI_BENCHMARK_REQUEST: requestPath,
+        PACO_BENCHMARK_OUTPUT_DIR: options.outputDir,
+        PACO_BENCHMARK_EVENTS: eventsPath,
+        PACO_BENCHMARK_REQUEST: requestPath,
       },
       timeoutMs: options.graderTimeoutMs,
       stdoutPath: join(options.outputDir, "grader.stdout"),
@@ -891,8 +901,8 @@ async function main(argv) {
   const runtimeFiles = listRelativeFiles(join(trialHome, "runtime"));
   const isSubagentSession = (path) => /(^|\/)sessions\/[^/]+\.jsonl$/.test(path);
   const isolationCheck = {
-    sessionFiles: listRelativeFiles(join(trialHome, "pi", "sessions")),
-    trustFilePresent: existsSync(join(trialHome, "pi", "trust.json")),
+    sessionFiles: listRelativeFiles(join(trialHome, "state", "sessions")),
+    trustFilePresent: existsSync(join(trialHome, "state", "trust.json")),
     capsuleFiles: runtimeFiles.filter((path) => !isSubagentSession(path)),
     subagentSessionFiles: runtimeFiles.filter(isSubagentSession),
   };
@@ -916,7 +926,7 @@ async function main(argv) {
     variant: options.variant,
     harness: options.harness,
     versions: {
-      epi: EPI_VERSION,
+      paco: PACO_VERSION,
       pi: PI_VERSION,
       node: process.version,
     },
@@ -989,6 +999,6 @@ try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
-  process.stderr.write(`epi-benchmark: ${message}\n`);
+  process.stderr.write(`paco-benchmark: ${message}\n`);
   process.exitCode = error?.exitCode ?? EXIT_CODE.infra;
 }

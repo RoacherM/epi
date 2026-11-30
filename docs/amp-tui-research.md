@@ -1,6 +1,6 @@
 # Amp CLI TUI 配色与字符渲染调研
 
-日期：2026-10-26。只读调研，没改代码。给后续 Epi TUI 的配色和字体显示升级做参照。
+日期：2026-10-26。只读调研，没改代码。给后续 Paco TUI 的配色和字体显示升级做参照。
 
 调研对象：Amp CLI `0.0.1792972877-g78a0d4`（2026-10-26 构建；Bun 1.4.4 单文件可执行，`~/.amp/bin/amp`，约 135 MB）。
 
@@ -93,14 +93,14 @@
 - 运行中动画是 `≈ ∼ ≋` 三帧轮转，不是盲文 spinner。
 - 欢迎页的球体用 `• ● · : .` 五档字符画渐变，颜色由程序生成。
 
-对字体升级的意义：这批字符绝大多数落在 Ambiguous 区。Epi 的 `visibleWidth` 走 pi-tui（`pi-tui/dist/utils.js:180` 调 `get-east-asian-width`，默认 `ambiguousAsWide: false`），把它们都算 1 格；而部分终端（不少 CJK 字体配置）把 A 类画成 2 格，于是框线和图标会错位。Amp 的 `?2027$p` 只问 emoji 宽度，管不到这里。Epi 现在用的是同一套字符区（[tui-glyphs-design.md](tui-glyphs-design.md) §2 规定单格宽、不用 emoji），字体升级要覆盖的就是这个场景，不是再加新符号。
+对字体升级的意义：这批字符绝大多数落在 Ambiguous 区。Paco 的 `visibleWidth` 走 pi-tui（`pi-tui/dist/utils.js:180` 调 `get-east-asian-width`，默认 `ambiguousAsWide: false`），把它们都算 1 格；而部分终端（不少 CJK 字体配置）把 A 类画成 2 格，于是框线和图标会错位。Amp 的 `?2027$p` 只问 emoji 宽度，管不到这里。Paco 现在用的是同一套字符区（[tui-glyphs-design.md](tui-glyphs-design.md) §2 规定单格宽、不用 emoji），字体升级要覆盖的就是这个场景，不是再加新符号。
 
-## 7. 对 Epi 的启示
+## 7. 对 Paco 的启示
 
 1. [tui-theme.md](tui-theme.md) 现在是两套完整主题（groknight / grokday），token 已经齐了。Amp 的三层取值可以作为一个补充方向：正文用默认前景、结构用 ANSI 索引、只在品牌处写死 hex。是否采用要单独定，不在这份调研里下结论。
-2. Amp 不画底色，换终端主题时不会和背景打架；Epi 现在给消息块加 `userMessageBg` 这类底色，升级配色时可以拿 Amp 的帧做对照。
-3. 字符集规则和 Epi 一致（单格宽、无 emoji），字体升级的重点应放在 ambiguous width 和字体回退，而不是扩充符号。
-4. 亮暗：Epi 已有完整双主题，不必照搬「对比度变体」；但用 OSC 11 探测背景色来自动选 groknight / grokday 这件事可以做。
+2. Amp 不画底色，换终端主题时不会和背景打架；Paco 现在给消息块加 `userMessageBg` 这类底色，升级配色时可以拿 Amp 的帧做对照。
+3. 字符集规则和 Paco 一致（单格宽、无 emoji），字体升级的重点应放在 ambiguous width 和字体回退，而不是扩充符号。
+4. 亮暗：Paco 已有完整双主题，不必照搬「对比度变体」；但用 OSC 11 探测背景色来自动选 groknight / grokday 这件事可以做。
 
 ## 8. 复现
 

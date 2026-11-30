@@ -14,7 +14,7 @@ import type {
   HookMatchValue,
   ResolvedHook,
 } from "./hooks-config.js";
-import { EPI_SHARED_DAEMON_NAMES, epiWorkerBootstrapUrl } from "./extensions/dispatch-epi-host.js";
+import { PACO_SHARED_DAEMON_NAMES, pacoWorkerBootstrapUrl } from "./extensions/dispatch-paco-host.js";
 import type { AgentDefinition } from "./extensions/dispatch/agents.js";
 import { inheritedModelReference, WorkerPool } from "./extensions/dispatch/worker-host.js";
 import type { HookDecision } from "./hook-events.js";
@@ -54,14 +54,14 @@ export type HookPayload = Record<string, unknown> & {
 export interface HooksRuntimeOptions {
   hooks: readonly ResolvedHook[];
   agentDir: string;
-  epiHome: string;
+  pacoHome: string;
   agents: readonly AgentDefinition[];
   workerPath: string;
   capsuleRoot: string;
   artifactRoot?: string;
   sessionRoot?: string;
   projectTrusted: boolean;
-  /** The parent's trusted project root (`epi:hooks` passes the parent of `.epi/agents`). A child
+  /** The parent's trusted project root (`paco:hooks` passes the parent of `.paco/agents`). A child
    * whose cwd lies in another project resolves untrusted instead of re-reading `trust.json`. */
   projectRoot?: string | undefined;
 }
@@ -359,17 +359,17 @@ export class HooksRuntime {
       nodeExecPath: process.execPath,
       workerPath: options.workerPath,
       sdkEntryUrl: import.meta.resolve("@earendil-works/pi-coding-agent"),
-      bootstrapModule: epiWorkerBootstrapUrl(),
+      bootstrapModule: pacoWorkerBootstrapUrl(),
       bootstrapOptions: (request) => ({
         ...request,
-        epiHome: options.epiHome,
+        pacoHome: options.pacoHome,
         projectTrusted: options.projectTrusted,
         ...(options.projectRoot === undefined ? {} : { projectRoot: options.projectRoot }),
         // Design §9 (defect 4): a hook's agent handler must not itself trigger hooks.
         hooks: false,
       }),
       agents: () => options.agents,
-      sharedDaemonNames: EPI_SHARED_DAEMON_NAMES,
+      sharedDaemonNames: PACO_SHARED_DAEMON_NAMES,
       rewriteOutputText: rewritePiText,
       sessionShort: () => "hooks",
       boardPath: () => undefined,

@@ -1,4 +1,4 @@
-// epi:web in the real TUI (docs/web-search-design.md §6): the first-run prompt, a model's search
+// paco:web in the real TUI (docs/web-search-design.md §6): the first-run prompt, a model's search
 // through the local fake APIs, its call row, and the welcome page's /web entry.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -33,16 +33,16 @@ async function fakeExa(t) {
 
 /** The harness, run async so the fake API in this process can answer. */
 function runApp(t, { steps, env = {}, setup }) {
-  const root = mkdtempSync(join(tmpdir(), "epi-web-tui-"));
+  const root = mkdtempSync(join(tmpdir(), "paco-web-tui-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, "home");
-  mkdirSync(join(home, ".epi"), { recursive: true });
-  writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions: [fauxWeb] }));
-  setup?.(join(home, ".epi"));
+  mkdirSync(join(home, ".paco"), { recursive: true });
+  writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fauxWeb] }));
+  setup?.(join(home, ".paco"));
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [harness], {
       cwd: root,
-      env: { PATH: process.env.PATH, HOME: home, EPI_HOME: join(home, ".epi"), ...env, EPI_TUI_HARNESS: JSON.stringify({ steps, args: ["--no-project", "--model", "epi-faux/websearch"] }) },
+      env: { PATH: process.env.PATH, HOME: home, PACO_HOME: join(home, ".paco"), ...env, PACO_TUI_HARNESS: JSON.stringify({ steps, args: ["--no-project", "--model", "paco-faux/websearch"] }) },
     });
     let stdout = "";
     let stderr = "";
@@ -52,7 +52,7 @@ function runApp(t, { steps, env = {}, setup }) {
     child.on("exit", (code) => {
       clearTimeout(timer);
       if (code !== 0) return reject(new Error(`harness exit ${code}\n${stderr}\n${stdout.slice(-2000)}`));
-      resolve({ ...JSON.parse(stdout), epiHome: join(home, ".epi") });
+      resolve({ ...JSON.parse(stdout), pacoHome: join(home, ".paco") });
     });
   });
 }
@@ -61,7 +61,7 @@ const shown = (screen) => screen.join("\n");
 
 test("no source: the first message asks once; Don't ask again is remembered, and the message still goes", async (t) => {
   // Not offline: offline it doesn't ask (search couldn't run). The faux model is local either way.
-  const { screens, epiHome } = await runApp(t, {
+  const { screens, pacoHome } = await runApp(t, {
     steps: [
       ["waitReady"], ["screen", "welcome"],
       ["type", "hello"], ["key", "enter"], ["waitFor", "Set up web search?", { screen: true }], ["screen", "ask"],
@@ -72,14 +72,14 @@ test("no source: the first message asks once; Don't ask again is remembered, and
   });
   assert.match(shown(screens.welcome), /\/web web search/, "the welcome page names /web");
   assert.match(shown(screens.ask), /Set it up now[\s\S]*Later[\s\S]*Don't ask again/);
-  assert.equal(JSON.parse(readFileSync(join(epiHome, "web.json"), "utf8")).prompt, false);
+  assert.equal(JSON.parse(readFileSync(join(pacoHome, "web.json"), "utf8")).prompt, false);
   assert.match(shown(screens.after), /hello/, "the message was sent");
 });
 
 test("a model's search: through the fake Exa, dated, the call row names the range and the count", async (t) => {
   const exa = await fakeExa(t);
   const { screens } = await runApp(t, {
-    env: { EPI_TEST_WEB_EXA_URL: exa.url, EPI_WEB_EXA_API_KEY: "test-key" },
+    env: { PACO_TEST_WEB_EXA_URL: exa.url, PACO_WEB_EXA_API_KEY: "test-key" },
     steps: [
       ["waitReady"], ["type", "search it"], ["key", "enter"],
       ["waitFor", { regex: "WEB-DONE[\\s\\S]*Worked for" }, { timeoutMs: 20_000 }], ["wait", 500], ["screen", "done"],
@@ -99,12 +99,12 @@ test("a model's search: through the fake Exa, dated, the call row names the rang
 
 test("offline, or after Don't ask again, the first message goes without asking", async (t) => {
   const offline = await runApp(t, {
-    env: { EPI_OFFLINE: "1" },
+    env: { PACO_OFFLINE: "1" },
     steps: [["waitReady"], ["type", "hello"], ["key", "enter"], ["waitFor", "Worked for", { timeoutMs: 20_000 }], ["screen", "s"], ["detach"]],
   });
   assert.doesNotMatch(offline.output, /Set up web search\?/);
   const declined = await runApp(t, {
-    setup: (epiHome) => writeFileSync(join(epiHome, "web.json"), JSON.stringify({ version: 1, prompt: false })),
+    setup: (pacoHome) => writeFileSync(join(pacoHome, "web.json"), JSON.stringify({ version: 1, prompt: false })),
     steps: [["waitReady"], ["type", "hello"], ["key", "enter"], ["waitFor", "Worked for", { timeoutMs: 20_000 }], ["screen", "s"], ["detach"]],
   });
   assert.doesNotMatch(declined.output, /Set up web search\?/);
@@ -112,9 +112,9 @@ test("offline, or after Don't ask again, the first message goes without asking",
 
 test("/web: enter a key (masked), its test search runs, and the model can search right away", async (t) => {
   const exa = await fakeExa(t);
-  const { screens, epiHome, output } = await runApp(t, {
-    env: { EPI_TEST_WEB_EXA_URL: exa.url },
-    setup: (epiHome) => writeFileSync(join(epiHome, "web.json"), JSON.stringify({ version: 1, prompt: false })),
+  const { screens, pacoHome, output } = await runApp(t, {
+    env: { PACO_TEST_WEB_EXA_URL: exa.url },
+    setup: (pacoHome) => writeFileSync(join(pacoHome, "web.json"), JSON.stringify({ version: 1, prompt: false })),
     steps: [
       ["waitReady"], ["type", "/web"], ["key", "enter"], ["waitFor", "Web search sources", { screen: true }], ["screen", "panel"],
       // deepseek is first; exa second.
@@ -133,7 +133,7 @@ test("/web: enter a key (masked), its test search runs, and the model can search
   assert.doesNotMatch(shown(screens.typing), /secret-exa-key/, "the key is drawn masked");
   assert.match(shown(screens.typing), /•{10,}/);
   assert.doesNotMatch(output, /secret-exa-key-9876/, "never written to the terminal at all");
-  assert.equal(JSON.parse(readFileSync(join(epiHome, "web-auth.json"), "utf8")).exa.key, "secret-exa-key-9876");
+  assert.equal(JSON.parse(readFileSync(join(pacoHome, "web-auth.json"), "utf8")).exa.key, "secret-exa-key-9876");
   assert.match(shown(screens.tested), /exa: test ok: 2 results/);
   assert.equal(exa.requests.length, 2, "the test search, then the model's");
   assert.match(shown(screens.done), /├─◆ search "deepseek search/);

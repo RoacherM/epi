@@ -1,29 +1,29 @@
-// Web search configuration (docs/web-search-design.md §5): `<epiHome>/web.json` names the sources and
-// their settings, `<epiHome>/web-auth.json` (0600) holds their keys, apart from any model provider's
+// Web search configuration (docs/web-search-design.md §5): `<pacoHome>/web.json` names the sources and
+// their settings, `<pacoHome>/web-auth.json` (0600) holds their keys, apart from any model provider's
 // key. Global only: a key must not travel with a repository. A broken file fails startup visibly.
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { EpiConfigError } from "../errors.js";
-/** The HTTP sources Epi has built in; any other source id is an MCP source (§4.5). */
+import { PacoConfigError } from "../errors.js";
+/** The HTTP sources Paco has built in; any other source id is an MCP source (§4.5). */
 export const BUILT_IN_SOURCES = ["deepseek", "exa"];
 const DEFAULT_COUNT = 8;
 export const MAX_COUNT = 20;
 const TOP_KEYS = new Set(["version", "sources", "search", "fetch", "prompt"]);
 /** The environment variable that overrides a built-in source's stored key (CI, headless runs). */
 export function keyEnvName(source) {
-    return `EPI_WEB_${source.toUpperCase()}_API_KEY`;
+    return `PACO_WEB_${source.toUpperCase()}_API_KEY`;
 }
-export function webConfigPath(epiHome) {
-    return join(epiHome, "web.json");
+export function webConfigPath(pacoHome) {
+    return join(pacoHome, "web.json");
 }
-function webAuthPath(epiHome) {
-    return join(epiHome, "web-auth.json");
+function webAuthPath(pacoHome) {
+    return join(pacoHome, "web-auth.json");
 }
 function isBuiltIn(id) {
     return BUILT_IN_SOURCES.includes(id);
 }
 function fail(path, message) {
-    throw new EpiConfigError(`${path}: ${message}`);
+    throw new PacoConfigError(`${path}: ${message}`);
 }
 /** Whether V8's message says the text merely ended early, rather than holding something wrong. */
 function endedEarly(message, length) {
@@ -159,9 +159,9 @@ function parseFetchOrder(path, fetch, sources) {
     }
     return [...new Set(order)];
 }
-/** `web.json`, or the defaults when there is none. Throws EpiConfigError naming what is wrong. */
-export function loadWebConfig(epiHome) {
-    const path = webConfigPath(epiHome);
+/** `web.json`, or the defaults when there is none. Throws PacoConfigError naming what is wrong. */
+export function loadWebConfig(pacoHome) {
+    const path = webConfigPath(pacoHome);
     if (!existsSync(path))
         return { sources: parseSources(path, undefined), count: DEFAULT_COUNT, fetchOrder: [...BUILT_IN_SOURCES], prompt: true };
     const raw = readJson(path);
@@ -188,19 +188,19 @@ function writeAtomically(path, text, mode) {
 }
 /** Changes `web.json` with `edit` on its raw JSON (unknown-to-this-version settings kept), creating it
  * when missing, then checks the result loads. */
-export function updateWebConfig(epiHome, edit) {
-    const path = webConfigPath(epiHome);
+export function updateWebConfig(pacoHome, edit) {
+    const path = webConfigPath(pacoHome);
     const raw = existsSync(path) ? readJson(path) : { version: 1 };
     if (!isObject(raw))
         fail(path, "must be a JSON object");
     edit(raw);
     writeAtomically(path, `${JSON.stringify(raw, null, 2)}\n`);
-    return loadWebConfig(epiHome);
+    return loadWebConfig(pacoHome);
 }
 /** Turns a source on or off in `web.json`. */
-export function setSourceEnabled(epiHome, id, enabled) {
-    const order = loadWebConfig(epiHome).sources.map((source) => source.id);
-    return updateWebConfig(epiHome, (raw) => {
+export function setSourceEnabled(pacoHome, id, enabled) {
+    const order = loadWebConfig(pacoHome).sources.map((source) => source.id);
+    return updateWebConfig(pacoHome, (raw) => {
         const sources = isObject(raw.sources) ? raw.sources : {};
         // Every source written in the order now in effect: a built-in left out of the file would
         // otherwise move behind this one, and the order decides ties in the merge.
@@ -211,8 +211,8 @@ export function setSourceEnabled(epiHome, id, enabled) {
         raw.sources = next;
     });
 }
-function readKeys(epiHome) {
-    const path = webAuthPath(epiHome);
+function readKeys(pacoHome) {
+    const path = webAuthPath(pacoHome);
     if (!existsSync(path))
         return {};
     const raw = readJson(path);
@@ -232,29 +232,29 @@ function readKeys(epiHome) {
     return keys;
 }
 /** A built-in source's key: the environment variable first, then `web-auth.json`. */
-export function sourceKey(epiHome, source, environment = process.env) {
+export function sourceKey(pacoHome, source, environment = process.env) {
     const fromEnv = environment[keyEnvName(source)];
     if (fromEnv !== undefined && fromEnv.trim() !== "") {
         const problem = keyProblem(fromEnv.trim());
         if (problem !== undefined)
-            throw new EpiConfigError(`${keyEnvName(source)}: ${problem}`);
+            throw new PacoConfigError(`${keyEnvName(source)}: ${problem}`);
         return { key: fromEnv.trim(), origin: keyEnvName(source) };
     }
-    const stored = readKeys(epiHome)[source];
+    const stored = readKeys(pacoHome)[source];
     return stored === undefined || stored === "" ? { key: undefined, origin: undefined } : { key: stored, origin: "web-auth.json" };
 }
 /** Stores (or, with undefined, removes) a built-in source's key in `web-auth.json`, mode 0600. */
-export function storeSourceKey(epiHome, source, key) {
-    const keys = readKeys(epiHome);
+export function storeSourceKey(pacoHome, source, key) {
+    const keys = readKeys(pacoHome);
     if (key === undefined)
         delete keys[source];
     else {
         const problem = keyProblem(key.trim());
         if (problem !== undefined)
-            throw new EpiConfigError(`${source}: ${problem}`);
+            throw new PacoConfigError(`${source}: ${problem}`);
         keys[source] = key.trim();
     }
     const out = Object.fromEntries(Object.entries(keys).map(([id, value]) => [id, { key: value }]));
-    writeAtomically(webAuthPath(epiHome), `${JSON.stringify(out, null, 2)}\n`, 0o600);
+    writeAtomically(webAuthPath(pacoHome), `${JSON.stringify(out, null, 2)}\n`, 0o600);
 }
 //# sourceMappingURL=config.js.map

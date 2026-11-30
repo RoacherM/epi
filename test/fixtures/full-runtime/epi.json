@@ -1,6 +1,0 @@
-{
-  "version": 1,
-  "rules": ["./RULES.md"],
-  "skills": ["./skills"],
-  "extensions": ["epi:task", "epi:mcp", "epi:hooks"]
-}

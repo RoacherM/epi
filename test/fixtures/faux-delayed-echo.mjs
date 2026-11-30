@@ -1,5 +1,5 @@
 // Faux model that echoes the latest user message back, prefixed, after a delay like a real model's
-// latency ($EPI_TEST_FAUX_DELAY_MS, default 1500 ms): an MCP server connecting in the background
+// latency ($PACO_TEST_FAUX_DELAY_MS, default 1500 ms): an MCP server connecting in the background
 // has settled by the time the run ends, which the instant faux-echo.mjs does not give it.
 import { fauxAssistantMessage, fauxText } from "@earendil-works/pi-ai";
 import { pause, registerFaux } from "./faux-register.mjs";
@@ -16,7 +16,7 @@ export default function (pi) {
     models: ["delayed"],
     responses: [
       async (context, options) => {
-        await pause(Number(process.env.EPI_TEST_FAUX_DELAY_MS ?? 1500), options?.signal);
+        await pause(Number(process.env.PACO_TEST_FAUX_DELAY_MS ?? 1500), options?.signal);
         return fauxAssistantMessage(fauxText(`ECHO:${lastUserText(context)}`));
       },
     ],

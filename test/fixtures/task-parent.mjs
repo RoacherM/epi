@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A stand-in for Epi in the orphan test (test/task-worker.test.mjs): it spawns the real worker
+// A stand-in for Paco in the orphan test (test/task-worker.test.mjs): it spawns the real worker
 // exactly as TaskRuntime does -- stdin piped, because that pipe is the steer/abort channel and its
 // EOF is the orphan net -- records the worker's pid once it reports "started", and then waits to be
 // killed. The test SIGKILLs *this* process; the kernel closes the pipe, and the worker must stop

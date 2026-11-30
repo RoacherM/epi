@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const scratch = mkdtempSync(join(tmpdir(), 'epi-trace-probe-'));
+const scratch = mkdtempSync(join(tmpdir(), 'paco-trace-probe-'));
 // Set before dynamic SDK imports, which resolve some paths at module load.
 process.env.HOME = join(scratch, 'home');
-process.env.EPI_HOME = join(scratch, 'epi');
-process.env.PI_CODING_AGENT_DIR = join(scratch, 'epi', 'pi');
+process.env.PACO_HOME = join(scratch, 'paco');
+process.env.PI_CODING_AGENT_DIR = join(scratch, 'paco', 'state');
 process.env.PI_OFFLINE = '1';
 mkdirSync(process.env.HOME, { recursive: true });
 
@@ -101,7 +101,7 @@ try {
   assert.equal(manager.getBranch().length, before + 1);
   assert.ok(manager.buildContextEntries().length < manager.getBranch().length);
   const bytesBefore = JSON.stringify(manager.buildSessionContext().messages);
-  manager.appendCustomEntry('epi.trace.probe', { toolCallId: 'fast', observed: fastEnd.at });
+  manager.appendCustomEntry('paco.trace.probe', { toolCallId: 'fast', observed: fastEnd.at });
   assert.equal(JSON.stringify(manager.buildSessionContext().messages), bytesBefore,
     'custom observation entries do not alter model context');
   const observedLeaf = manager.getLeafId();

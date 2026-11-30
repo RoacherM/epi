@@ -2,10 +2,11 @@
 // Mirrors Pi's handleExportCommand, handleImportCommand (interactive-mode.js).
 import type { CommandHost } from "./command-host.js";
 import { confirmInEditorSlot } from "./dialogs.js";
+import { defaultExportPath } from "../pi-output.js";
 import { errorText } from "./errors.js";
 import { crossProjectRefusal } from "./project-guard.js";
 
-/** Pi's getPathCommandArgument, simplified: Epi only needs the whole remainder, optionally quoted
+/** Pi's getPathCommandArgument, simplified: Paco only needs the whole remainder, optionally quoted
  * (so a path with spaces can be typed as `/export "my file.html"`), not partial-token parsing. */
 function pathArgument(args: string): string | undefined {
   const trimmed = args.trim();
@@ -25,7 +26,9 @@ export async function runExport(host: CommandHost, args: string): Promise<void> 
       const filePath = host.session().exportToJsonl(outputPath);
       host.notice(`Session exported to: ${filePath}`);
     } else {
-      const filePath = await host.session().exportToHtml(outputPath, { ...(host.theme.name === undefined ? {} : { themeName: host.theme.name }) });
+      const sessionFile = host.session().sessionFile;
+      const target = outputPath ?? (sessionFile === undefined ? undefined : defaultExportPath(sessionFile));
+      const filePath = await host.session().exportToHtml(target, { ...(host.theme.name === undefined ? {} : { themeName: host.theme.name }) });
       host.notice(`Session exported to: ${filePath}`);
     }
   } catch (error) {
@@ -34,7 +37,7 @@ export async function runExport(host: CommandHost, args: string): Promise<void> 
 }
 
 /** `/import <path>`: confirm, then replace the current session (Pi's handleImportCommand).
- * Refuses a session whose cwd belongs to a different Epi project, like /resume
+ * Refuses a session whose cwd belongs to a different Paco project, like /resume
  * (src/tui/project-guard.ts): manifest extensions are fixed for this process at launch. */
 export async function runImport(host: CommandHost, args: string): Promise<void> {
   const inputPath = pathArgument(args);

@@ -64,7 +64,7 @@ export function endOnClosedPipe(stream, onClosed) {
  * Guards stdout and stderr (before the takeover, so Pi's output guard binds the wrappers) and returns an
  * inline extension that aborts the run and skips further prompts once stdout's reader has gone, and
  * whether it has gone (an aborted run is then not a failure, noninteractive.ts). A closed stderr
- * (`2>&1 | head`) only stops Epi writing there: nothing could show an error anyway.
+ * (`2>&1 | head`) only stops Paco writing there: nothing could show an error anyway.
  * Print/json runs only: host.ts leaves `--mode rpc` to Pi.
  */
 export function guardClosedStdout() {
@@ -77,7 +77,7 @@ export function guardClosedStdout() {
     });
     endOnClosedPipe(process.stderr, () => { });
     const extension = {
-        name: "epi:closed-stdout",
+        name: "paco:closed-stdout",
         factory(pi) {
             let abort;
             onStdoutClosed.push(() => abort?.());

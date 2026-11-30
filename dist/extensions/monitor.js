@@ -1,9 +1,9 @@
 /**
  * Built-in `monitor` (plus hidden legacy `Monitor` alias), `monitor_stop`, and
- * `monitor_list` tools for `epi:task`.
+ * `monitor_list` tools for `paco:task`.
  *
- * Ports Claude Code's Monitor tool (`pi-cc-monitor`) into Epi's built-in task
- * extension, storing monitor logs under `<epiHome>/runtime/monitors` and using
+ * Ports Claude Code's Monitor tool (`pi-cc-monitor`) into Paco's built-in task
+ * extension, storing monitor logs under `<pacoHome>/runtime/monitors` and using
  * `<agentDir>/bin` in PATH so no ambient Pi directories are touched.
  */
 import fs from "node:fs";
@@ -217,7 +217,7 @@ class MonitorController {
     };
     constructor(options) {
         this.options = options;
-        this.logDir = path.join(options.epiHome, "runtime", "monitors");
+        this.logDir = path.join(options.pacoHome, "runtime", "monitors");
         this.bridge = options.bridge ?? createTaskMonitorBridge();
         this.ledger = new NotificationLedger({
             customType: EVENT_MESSAGE_TYPE,
@@ -727,7 +727,7 @@ function registerMonitorListTool(pi, controller) {
 export function createMonitorInlineExtension(options) {
     const controller = new MonitorController(options);
     return {
-        name: "epi:monitor",
+        name: "paco:monitor",
         factory(pi) {
             const unbindLoop = controller.bindSession(pi);
             pi.registerMessageRenderer?.(EVENT_MESSAGE_TYPE, (message, renderOpts, theme) => renderMonitorMessage(message, renderOpts.expanded, renderOpts.outputPad, theme));

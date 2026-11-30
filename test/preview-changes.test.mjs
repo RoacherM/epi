@@ -11,7 +11,7 @@ import test from "node:test";
 import { diffTexts } from "../dist/extensions/preview/diff.js";
 import { DiffView } from "../dist/extensions/preview/changes.js";
 import { ChangeLedger } from "../dist/extensions/preview/ledger.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 import { Finder } from "../dist/tui/buffer/search.js";
 
 const harness = fileURLToPath(new URL("./fixtures/tui-harness.mjs", import.meta.url));
@@ -23,7 +23,7 @@ const summary = (diff) => ({
 const fauxEdit = fileURLToPath(new URL("./fixtures/faux-edit-tool.mjs", import.meta.url));
 
 function tempDir(t) {
-  const dir = mkdtempSync(join(tmpdir(), "epi-preview-changes-"));
+  const dir = mkdtempSync(join(tmpdir(), "paco-preview-changes-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -44,7 +44,7 @@ test("]c on the last page says there is no change below instead of going nowhere
   after[58] = "changed 59";
   writeFileSync(path, `${after.join("\n")}\n`);
   ledger.onAgentEnd();
-  const view = new DiffView(ledger, createEpiTheme("dark"), path, "session", dir);
+  const view = new DiffView(ledger, createPacoTheme("dark"), path, "session", dir);
   const status = () => view.render(80, 8).status.replace(/\x1b\[[0-9;]*m/g, "");
   status();
   const press = (keys) => { for (const key of keys) view.handleInput(key); };
@@ -160,14 +160,14 @@ function runApp(t, steps, { rows } = {}) {
   const root = tempDir(t);
   const home = join(root, "home");
   const project = join(root, "project");
-  mkdirSync(join(home, ".epi"), { recursive: true });
+  mkdirSync(join(home, ".paco"), { recursive: true });
   mkdirSync(project);
-  writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions: [fauxEdit] }));
+  writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fauxEdit] }));
   const result = spawnSync(process.execPath, [harness], {
     cwd: project,
     env: {
-      PATH: process.env.PATH, HOME: home, EPI_HOME: join(home, ".epi"), EPI_OFFLINE: "1",
-      EPI_TUI_HARNESS: JSON.stringify({ steps, args: ["--no-project", "--model", "epi-faux/editor"], ...(rows === undefined ? {} : { rows }) }),
+      PATH: process.env.PATH, HOME: home, PACO_HOME: join(home, ".paco"), PACO_OFFLINE: "1",
+      PACO_TUI_HARNESS: JSON.stringify({ steps, args: ["--no-project", "--model", "paco-faux/editor"], ...(rows === undefined ? {} : { rows }) }),
     },
     encoding: "utf8",
     timeout: 60_000,

@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { VERSION as PI_VERSION } from "@earendil-works/pi-coding-agent";
 import { visibleWidth } from "@earendil-works/pi-tui";
 
-import { EPI_PACKAGE_VERSION as EPI_VERSION } from "./fixtures/epi-package-version.mjs";
-import { createEpiRuntimeExtensions } from "../dist/extensions/runtime.js";
-import { renderAnimatedEpiStartupPage, renderEpiStartupPage, welcomeMotionStrength } from "../dist/startup-page.js";
+import { PACO_PACKAGE_VERSION as PACO_VERSION } from "./fixtures/paco-package-version.mjs";
+import { createPacoRuntimeExtensions } from "../dist/extensions/runtime.js";
+import { renderAnimatedPacoStartupPage, renderPacoStartupPage, welcomeMotionStrength } from "../dist/startup-page.js";
 import { piTui } from "../dist/tui/pi-tui.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -23,18 +22,16 @@ const stripAnsi = (text) => text.replace(/\x1b\[[0-9;]*m/g, "");
 
 const identity = {
   runtime: {
-    name: "Epi",
-    version: EPI_VERSION,
-    engine: "Pi",
-    engineVersion: PI_VERSION,
+    name: "Paco",
+    version: PACO_VERSION,
   },
   paths: {
-    epiHome: "/fixture/.epi",
-    agentDir: "/fixture/.epi/pi",
+    pacoHome: "/fixture/.paco",
+    stateDir: "/fixture/.paco/state",
   },
   manifests: {
     global: {
-      path: "/fixture/.epi/epi.json",
+      path: "/fixture/.paco/paco.json",
       loaded: false,
     },
     project: {
@@ -47,7 +44,7 @@ const identity = {
   resourcePolicy: {
     discovery: "manifest-and-fixed-skill-roots",
     relativePaths: "declaring-manifest-directory",
-    fixedSkillRoots: ["~/.agents/skills", "<epiHome>/skills", "<trusted project>/.epi/skills"],
+    fixedSkillRoots: ["~/.agents/skills", "<pacoHome>/skills", "<trusted project>/.paco/skills"],
     piDiscoveryPathsLoaded: false,
   },
   declaredResources: {
@@ -59,8 +56,8 @@ const identity = {
 };
 
 const assembly = {
-  agentDir: "/fixture/.epi/pi",
-  globalManifest: "/fixture/.epi/epi.json",
+  agentDir: "/fixture/.paco/state",
+  globalManifest: "/fixture/.paco/paco.json",
   globalManifestLoaded: false,
   projectDiscovery: "none",
   projectManifest: undefined,
@@ -71,18 +68,18 @@ const assembly = {
   externalExtensions: [],
 };
 
-// The whole logo, row by row: the mark (bars and legs), then the wordmark e, p, i.
+// The whole logo, row by row: the mark (bars and legs), then the wordmark p, a, c, o.
 const LOGO_ROWS = [
-  "██████████████                    ",
-  "                               ▀  ",
-  "██████████████   ▄▀▀▀▄ █▀▀▀▄ ▀▀█  ",
-  "  ██      ██     █▀▀▀▀ █   █   █  ",
-  "  ██      ██     ▀▄▄▄▀ █▄▄▄▀ ▄▄█▄▄",
-  "  ██      ██           █          ",
+  "██████████████                     ",
+  "                                   ",
+  "██████████████  █▀▀▄  ▀▀▄ ▄▀▀▀ ▄▀▀▄",
+  "  ██      ██    █  █ ▄▀▀█ █    █  █",
+  "  ██      ██    █▄▄▀ ▀▄▄█ ▀▄▄▄ ▀▄▄▀",
+  "  ██      ██    █                  ",
 ];
 const LOGO = new RegExp(LOGO_ROWS.map((row) => `│\\s*${escapeRegExp(row)}\\s*│[^\\n]*`).join("\\n"));
 const MARK_ONLY = /│\s+██████████████\s+│/;
-const WORDMARK_LINE = /\s{2,}epi\s{2,}│/;
+const WORDMARK_LINE = /\s{2,}paco\s{2,}│/;
 
 function assertFits(lines, width) {
   for (const line of lines) {
@@ -93,8 +90,8 @@ function assertFits(lines, width) {
   }
 }
 
-test("wide startup page presents the Epi brand and assembly controls", () => {
-  const lines = renderEpiStartupPage(identity, theme, 120, {
+test("wide startup page presents the Paco brand and assembly controls", () => {
+  const lines = renderPacoStartupPage(identity, theme, 120, {
     modelName: "MoonshotAI: Kimi K2.5",
     modelProvider: "openrouter",
     modelId: "moonshotai/kimi-k2.5",
@@ -102,18 +99,19 @@ test("wide startup page presents the Epi brand and assembly controls", () => {
   const output = lines.join("\n");
 
   assertFits(lines, 108);
-  assert.match(output, new RegExp(`epi v${escapeRegExp(EPI_VERSION)}`));
+  assert.match(output, new RegExp(`paco v${escapeRegExp(PACO_VERSION)}`));
   assert.match(output, LOGO);
-  assert.match(output, /Compose Pi your way\./);
+  assert.match(output, /Compose your own coding agent\./);
   assert.match(output, /MoonshotAI: Kimi K2\.5/);
-  assert.match(output, new RegExp(`openrouter · Pi ${escapeRegExp(PI_VERSION)}`));
+  assert.match(output, /│\s+openrouter\s+│/);
   assert.match(output, /ASSEMBLY/);
   assert.match(output, /COMPOSITION/);
   assert.match(output, /rules \+ skills \+ extensions/);
-  assert.match(output, /Epi ──▶ Pi/);
+  assert.match(output, /└──▶ Paco\s+│/);
+  assert.doesNotMatch(output, /\bPi\b/);
   assert.match(output, /manifest\s+not configured/);
-  assert.match(output, /\/fixture\/\.epi\/epi\.json/);
-  assert.match(output, /\/epi inspect · \/login authenticate/);
+  assert.match(output, /\/fixture\/\.paco\/paco\.json/);
+  assert.match(output, /\/paco inspect · \/login authenticate/);
   assert.match(output, /\/trust/);
 });
 
@@ -124,18 +122,18 @@ test("startup page shows an explicitly untrusted project", () => {
       ...identity.manifests,
       project: {
         discovery: "ignored",
-        path: "/repo/.epi/epi.json",
+        path: "/repo/.paco/paco.json",
         trusted: false,
         loaded: false,
       },
     },
   };
-  const output = renderEpiStartupPage(untrusted, theme, 120).join("\n");
+  const output = renderPacoStartupPage(untrusted, theme, 120).join("\n");
   assert.match(output, /not trusted · \/trust/);
 });
 
 test("narrow startup page remains within the terminal width", () => {
-  const lines = renderEpiStartupPage(identity, theme, 44);
+  const lines = renderPacoStartupPage(identity, theme, 44);
   const output = lines.join("\n");
 
   assertFits(lines, 44);
@@ -147,7 +145,7 @@ test("narrow startup page remains within the terminal width", () => {
 test("a column narrower than the logo shows the mark with the wordmark under it", () => {
   // 88 columns: the split layout's left column is 32 wide; 37: the narrow layout's inner width is 33.
   for (const width of [88, 37]) {
-    const lines = renderEpiStartupPage(identity, theme, width);
+    const lines = renderPacoStartupPage(identity, theme, width);
     const output = lines.join("\n");
     assertFits(lines, width);
     assert.match(output, MARK_ONLY, `mark at ${width}`);
@@ -158,7 +156,7 @@ test("a column narrower than the logo shows the mark with the wordmark under it"
 
 function runtimeHandlers() {
   const handlers = new Map();
-  const extension = createEpiRuntimeExtensions(identity, assembly).runtime;
+  const extension = createPacoRuntimeExtensions(identity, assembly).runtime;
   extension.factory({
     on(event, handler) {
       handlers.set(event, handler);
@@ -205,7 +203,7 @@ test("runtime extension installs the startup page only in TUI mode", async (t) =
   });
   assert.equal(typeof headerFactory, "function");
 
-  const component = headerFactory(fakeTui(), createEpiTheme("dark"));
+  const component = headerFactory(fakeTui(), createPacoTheme("dark"));
   const lines = component.render(80);
   assertFits(lines, 80);
   assert.match(stripAnsi(lines.join("\n")), LOGO);
@@ -216,11 +214,11 @@ test("runtime extension installs the startup page only in TUI mode", async (t) =
 // docs/tui-motion-design.md §5.1: every frame keeps the static page's text and fits the width; the
 // rules may show `━` under a highlight where the static page has `─`.
 test("animated welcome frames keep the static page's text and fit every width", () => {
-  const real = createEpiTheme("dark");
+  const real = createPacoTheme("dark");
   for (const width of [12, 40, 44, 80, 88, 108, 120]) {
-    const still = renderEpiStartupPage(identity, real, width).map(stripAnsi);
+    const still = renderPacoStartupPage(identity, real, width).map(stripAnsi);
     for (const t of [0, 0.37, 1.1, 2.5, 7.9, 1234.5]) {
-      const frame = renderAnimatedEpiStartupPage(identity, real, width, {}, t);
+      const frame = renderAnimatedPacoStartupPage(identity, real, width, {}, t);
       assertFits(frame, width);
       assert.deepEqual(frame.map((line) => stripAnsi(line).replaceAll("━", "─")), still, `width ${width}, t ${t}`);
     }
@@ -228,8 +226,8 @@ test("animated welcome frames keep the static page's text and fit every width", 
 });
 
 test("the welcome page shimmers and pulses: frames differ over time", () => {
-  const real = createEpiTheme("dark");
-  const frames = [0.2, 0.9, 1.6].map((t) => renderAnimatedEpiStartupPage(identity, real, 120, {}, t).join("\n"));
+  const real = createPacoTheme("dark");
+  const frames = [0.2, 0.9, 1.6].map((t) => renderAnimatedPacoStartupPage(identity, real, 120, {}, t).join("\n"));
   assert.notEqual(frames[0], frames[1]);
   assert.notEqual(frames[1], frames[2]);
   assert.match(frames.join("\n"), /━/, "a highlight thickens part of a rule");
@@ -241,7 +239,7 @@ test("animated colors are 24-bit in truecolor and indexed in 256-color mode", ()
   const themeIn = (trueColor) => {
     piTui.setCapabilityOverrides({ trueColor });
     try {
-      return createEpiTheme("dark");
+      return createPacoTheme("dark");
     } finally {
       piTui.setCapabilityOverrides({});
       piTui.resetCapabilitiesCache();
@@ -249,12 +247,12 @@ test("animated colors are 24-bit in truecolor and indexed in 256-color mode", ()
   };
   const indexed = themeIn(false);
   assert.equal(indexed.getColorMode(), "256color");
-  const frame = renderAnimatedEpiStartupPage(identity, indexed, 120, {}, 0.9).join("\n");
+  const frame = renderAnimatedPacoStartupPage(identity, indexed, 120, {}, 0.9).join("\n");
   assert.doesNotMatch(frame, /\x1b\[38;2;/);
   assert.match(frame, /\x1b\[38;5;\d+m/);
   const full = themeIn(true);
   assert.equal(full.getColorMode(), "truecolor");
-  assert.match(renderAnimatedEpiStartupPage(identity, full, 120, {}, 0.9).join("\n"), /\x1b\[38;2;/);
+  assert.match(renderAnimatedPacoStartupPage(identity, full, 120, {}, 0.9).join("\n"), /\x1b\[38;2;/);
 });
 
 // docs/tui-motion-design.md §3.2: the timer runs while the transcript draws the page and stops
@@ -268,7 +266,7 @@ test("the welcome page's redraw timer stops itself once the page is no longer dr
     ui: { setHeader(factory) { headerFactory = factory; }, setStatus() {}, notify() {} },
   });
   const tui = fakeTui();
-  const header = headerFactory(tui, createEpiTheme("dark"));
+  const header = headerFactory(tui, createPacoTheme("dark"));
 
   // Drawn on every requested render, as the transcript does while it has no messages.
   const draw = setInterval(() => header.render(100), 20);
@@ -296,8 +294,8 @@ test("the intro runs at full strength for 3s, eases out, and is still from 4s on
   assert.equal(welcomeMotionStrength(4000), 0);
   assert.equal(welcomeMotionStrength(60_000), 0);
   // At strength 0 an animated frame is exactly the static page, so settling never jumps.
-  const real = createEpiTheme("dark");
-  assert.deepEqual(renderAnimatedEpiStartupPage(identity, real, 120, {}, 2.7, 0), renderEpiStartupPage(identity, real, 120));
+  const real = createPacoTheme("dark");
+  assert.deepEqual(renderAnimatedPacoStartupPage(identity, real, 120, {}, 2.7, 0), renderPacoStartupPage(identity, real, 120));
 });
 
 // An idle welcome page must not keep redrawing (docs/tui-motion-design.md §1: no idle cost).
@@ -310,7 +308,7 @@ test("once the intro settles, the welcome page stops redrawing even while it is 
     ui: { setHeader(factory) { headerFactory = factory; }, setStatus() {}, notify() {} },
   });
   const tui = fakeTui();
-  const real = createEpiTheme("dark");
+  const real = createPacoTheme("dark");
   const header = headerFactory(tui, real);
   const draw = setInterval(() => header.render(100), 20);
   t.after(() => clearInterval(draw));
@@ -318,7 +316,7 @@ test("once the intro settles, the welcome page stops redrawing even while it is 
   const settled = tui.renders;
   await sleep(300);
   assert.equal(tui.renders, settled, "no timer-driven renders after the intro");
-  assert.deepEqual(header.render(100), renderEpiStartupPage(identity, real, 100));
+  assert.deepEqual(header.render(100), renderPacoStartupPage(identity, real, 100));
 });
 
 test("session_shutdown stops the welcome page's timer", async () => {
@@ -329,7 +327,7 @@ test("session_shutdown stops the welcome page's timer", async () => {
     ui: { setHeader(factory) { headerFactory = factory; }, setStatus() {}, notify() {} },
   });
   const tui = fakeTui();
-  const header = headerFactory(tui, createEpiTheme("dark"));
+  const header = headerFactory(tui, createPacoTheme("dark"));
   header.render(100);
   handlers.get("session_shutdown")();
   await sleep(150);

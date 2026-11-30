@@ -1,7 +1,7 @@
-export const EPI_TASK_HOOK_CHANNEL = "epi/hooks/task/v1";
+export const PACO_TASK_HOOK_CHANNEL = "paco/hooks/task/v1";
 export async function emitTaskHook(events, event, context) {
     const request = { event, context };
-    events.emit(EPI_TASK_HOOK_CHANNEL, request);
+    events.emit(PACO_TASK_HOOK_CHANNEL, request);
     return request.run === undefined
         ? { action: "continue" }
         : request.run();

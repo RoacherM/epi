@@ -7,7 +7,7 @@ function canonicalJson(value) {
     }
     return JSON.stringify(value);
 }
-export const REPEAT_NOTE = "[epi: This call and its result are byte-identical to the previous one. Repeating it cannot produce new information: change the approach, or stop and tell the user what blocks you.]";
+export const REPEAT_NOTE = "[paco: This call and its result are byte-identical to the previous one. Repeating it cannot produce new information: change the approach, or stop and tell the user what blocks you.]";
 export function rawResultKey(content) {
     if (!Array.isArray(content) || content.length === 0)
         return "";

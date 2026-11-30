@@ -10,18 +10,18 @@ import test from "node:test";
 
 import { getSelectListTheme, initTheme } from "@earendil-works/pi-coding-agent";
 
-import { createEpiDispatchExtension } from "../dist/extensions/dispatch-epi-host.js";
+import { createPacoDispatchExtension } from "../dist/extensions/dispatch-paco-host.js";
 import { BlockInspectorOverlay } from "../dist/tui/buffer/inspector.js";
 import { UserMessageBlock, shortcutsBar } from "../dist/tui/chrome.js";
 import { ChipEditor } from "../dist/tui/paste-chips.js";
 import { pastePreview } from "../dist/tui/paste-preview.js";
 import { piTui } from "../dist/tui/pi-tui.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 import { CallLine } from "../dist/tui/tools/common.js";
 import { toolBlock } from "../dist/tui/tools/block.js";
 
 initTheme("dark");
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const plain = (line) => piTui.stripTerminalSequences(line);
 
 function makeEditor() {
@@ -245,8 +245,8 @@ const fakeWorker = fileURLToPath(new URL("./fixtures/fake-task-worker.mjs", impo
 
 /** The real extension on a fake `pi` and a fake overlay host that records every overlay. */
 function bindTaskExtension(t, options = {}) {
-  const root = mkdtempSync(join(tmpdir(), "epi-fold-task-"));
-  const extension = createEpiDispatchExtension({ epiHome: root, projectAgentsDir: undefined, projectTrusted: false, workerPath: fakeWorker, killGraceMs: 100, ...options });
+  const root = mkdtempSync(join(tmpdir(), "paco-fold-task-"));
+  const extension = createPacoDispatchExtension({ pacoHome: root, projectAgentsDir: undefined, projectTrusted: false, workerPath: fakeWorker, killGraceMs: 100, ...options });
   const tools = new Map();
   const commands = new Map();
   const handlers = new Map();
@@ -316,7 +316,7 @@ test("a foreground task names its job in its first update, so its row opens the 
 // its first frame had no scroll position yet, so it never reached the end and stopped following.
 test("a following page opened from a list and refreshed before its first frame still follows the end", () => {
   let push;
-  // Refreshes carry content only, no `live`, as epi:task's jobPage sends them (G5 review live-follow P1).
+  // Refreshes carry content only, no `live`, as paco:task's jobPage sends them (G5 review live-follow P1).
   const job = (n) => ({ title: "job", lines: Array.from({ length: n }, (_, i) => `row ${i}`), text: "", wrap: true });
   const opened = { ...job(30), live: { follow: true, subscribe: (update) => { push = update; return () => {}; } } };
   const { overlay } = inspector({ title: "tasks", lines: ["a"], text: "", openLine: () => opened }, 20);

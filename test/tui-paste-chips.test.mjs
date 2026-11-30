@@ -15,9 +15,9 @@ import { pasteUnreadableImagePath } from "../dist/tui/key-handlers.js";
 import { ChipEditor, decidePasteChip, readPastedImageFile, resolveImagePath, sniffImageFile } from "../dist/tui/paste-chips.js";
 import { pastePreview } from "../dist/tui/paste-preview.js";
 import { piTui } from "../dist/tui/pi-tui.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const ONE_PIXEL_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
   "base64",
@@ -39,7 +39,7 @@ const BACKSPACE = "\x7f";
 const ENTER = "\r";
 
 function tempDir(t) {
-  const dir = mkdtempSync(join(tmpdir(), "epi-paste-chips-"));
+  const dir = mkdtempSync(join(tmpdir(), "paco-paste-chips-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -144,12 +144,12 @@ test("unreadable pasted image path (e.g. WeChat sandbox EPERM/EACCES) never cras
   //    while pasting an unreadable non-image path (notes.txt) NEVER attaches stale clipboard image!
   const clipImageFile = join(dir, "clip-image.png");
   writeFileSync(clipImageFile, ONE_PIXEL_PNG);
-  const prevClip = process.env.EPI_TEST_CLIPBOARD_FILE;
+  const prevClip = process.env.PACO_TEST_CLIPBOARD_FILE;
   t.after(() => {
-    if (prevClip === undefined) delete process.env.EPI_TEST_CLIPBOARD_FILE;
-    else process.env.EPI_TEST_CLIPBOARD_FILE = prevClip;
+    if (prevClip === undefined) delete process.env.PACO_TEST_CLIPBOARD_FILE;
+    else process.env.PACO_TEST_CLIPBOARD_FILE = prevClip;
   });
-  process.env.EPI_TEST_CLIPBOARD_FILE = clipImageFile;
+  process.env.PACO_TEST_CLIPBOARD_FILE = clipImageFile;
 
   const notices = [];
   const hostEditor = new ChipEditor(
@@ -189,7 +189,7 @@ test("unreadable pasted image path (e.g. WeChat sandbox EPERM/EACCES) never cras
   notices.length = 0;
   const clipEmptyFile = join(dir, "clip-empty.txt");
   writeFileSync(clipEmptyFile, "");
-  process.env.EPI_TEST_CLIPBOARD_FILE = clipEmptyFile;
+  process.env.PACO_TEST_CLIPBOARD_FILE = clipEmptyFile;
   hostEditor.clearDraft();
   paste(hostEditor, lockedPath);
   await new Promise((r) => setTimeout(r, 20));

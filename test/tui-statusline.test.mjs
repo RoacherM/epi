@@ -14,9 +14,9 @@ import { getSelectListTheme } from "@earendil-works/pi-coding-agent";
 import { aggregateStatusLineStats, defaultStatusLine, PromptFrame, TurnStatus } from "../dist/tui/chrome.js";
 import { createExtensionUIContext } from "../dist/tui/ext-host.js";
 import { piTui } from "../dist/tui/pi-tui.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const plain = (line) => line.replace(/\x1b\[[0-9;]*m/g, "");
 
 const harness = fileURLToPath(new URL("./fixtures/tui-harness.mjs", import.meta.url));
@@ -24,19 +24,19 @@ const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.met
 
 // Same runner as tui-app.test.mjs's, duplicated so this file runs standalone.
 function runApp(t, extensions, steps) {
-  const root = mkdtempSync(join(tmpdir(), "epi-tui-statusline-"));
+  const root = mkdtempSync(join(tmpdir(), "paco-tui-statusline-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, "home");
-  mkdirSync(join(home, ".epi"), { recursive: true });
-  writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions }));
+  mkdirSync(join(home, ".paco"), { recursive: true });
+  writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions }));
   const result = spawnSync(process.execPath, [harness], {
     cwd: root,
     env: {
       PATH: process.env.PATH,
       HOME: home,
-      EPI_HOME: join(home, ".epi"),
-      EPI_OFFLINE: "1",
-      EPI_TUI_HARNESS: JSON.stringify({ steps }),
+      PACO_HOME: join(home, ".paco"),
+      PACO_OFFLINE: "1",
+      PACO_TUI_HARNESS: JSON.stringify({ steps }),
     },
     encoding: "utf8",
     timeout: 60_000,

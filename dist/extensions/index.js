@@ -1,14 +1,15 @@
 import { join } from "node:path";
-import { createCodemodeExtension, createToolSearchExtension, } from "@earendil-works/pi-coding-agent";
+import { createToolSearchExtension, } from "@earendil-works/pi-coding-agent";
 import { builtInOffInstruction } from "../assembly.js";
-import { EpiConfigError } from "../errors.js";
+import { createPacoCodemodeExtension } from "./codemode.js";
+import { PacoConfigError } from "../errors.js";
 import { resolveEffectiveHooks } from "../hooks-config.js";
 import { createHooksInlineExtension, hooksForChild } from "./hooks.js";
-import { createEpiDispatchExtension } from "./dispatch-epi-host.js";
+import { createPacoDispatchExtension } from "./dispatch-paco-host.js";
 import { createMonitorInlineExtension } from "./monitor.js";
 import { createTaskMonitorBridge } from "./task-monitor-bridge.js";
-import { createEpiRuntimeExtensions } from "./runtime.js";
-import { createEpiMcpExtension, filterMcpServers, loadNativeMcpConfig } from "./mcp.js";
+import { createPacoRuntimeExtensions } from "./runtime.js";
+import { createPacoMcpExtension, filterMcpServers, loadNativeMcpConfig } from "./mcp.js";
 import { createWebInlineExtension } from "./web.js";
 /** Built-ins are on by default (decision H3/K4), so a broken mcp.json, hooks.json or agent file can
  * now stop a run whose user never asked for that capability: say how to turn it off as well. */
@@ -17,10 +18,10 @@ function withDisableHint(extension, assembly, build) {
         build();
     }
     catch (error) {
-        if (!(error instanceof EpiConfigError)) {
+        if (!(error instanceof PacoConfigError)) {
             throw error;
         }
-        throw new EpiConfigError(`${error.message}\nFix that file, or turn ${extension.name} off: ${builtInOffInstruction(extension.name, assembly)}.`);
+        throw new PacoConfigError(`${error.message}\nFix that file, or turn ${extension.name} off: ${builtInOffInstruction(extension.name, assembly)}.`);
     }
 }
 /** Whether the subagent argument is the bare filter array rather than an options object. A helper
@@ -35,17 +36,17 @@ function subagentOptions(value) {
     }
     return isFilterArray(value) ? { mcpServerFilter: value } : value;
 }
-function buildTaskPair(assembly, epiHome) {
+function buildTaskPair(assembly, pacoHome) {
     const bridge = createTaskMonitorBridge();
     const projectTrusted = assembly.projectManifest?.loaded === true;
     const projectRoot = projectTrusted ? assembly.projectManifest.root : undefined;
-    const projectAgentsDir = projectRoot === undefined ? undefined : join(projectRoot, ".epi", "agents");
+    const projectAgentsDir = projectRoot === undefined ? undefined : join(projectRoot, ".paco", "agents");
     return [
-        createEpiDispatchExtension({ epiHome, projectAgentsDir, projectTrusted, projectRoot, bridge }),
-        createMonitorInlineExtension({ epiHome, agentDir: assembly.agentDir, bridge }),
+        createPacoDispatchExtension({ pacoHome, projectAgentsDir, projectTrusted, projectRoot, bridge }),
+        createMonitorInlineExtension({ pacoHome, agentDir: assembly.agentDir, bridge }),
     ];
 }
-export function buildInlineExtensions(assembly, epiHome, runtimeIdentity, 
+export function buildInlineExtensions(assembly, pacoHome, runtimeIdentity, 
 /** A subagent's own process (src/worker.ts): `{ mcpServerFilter: ["name"] }` narrows the MCP
  * servers it connects to (docs/subagents-design.md §3), `{ child: true }` drops the hook handlers
  * a child may not run (docs/subagents-design.md §9.4). A bare array is the pre-`child` shorthand
@@ -53,65 +54,66 @@ export function buildInlineExtensions(assembly, epiHome, runtimeIdentity,
 ...optional) {
     const [resolveAssembly = () => assembly, updateCheck, verbose = false, subagent] = optional;
     const { mcpServerFilter, child = false } = subagentOptions(subagent);
-    const epiRuntime = createEpiRuntimeExtensions(runtimeIdentity, assembly, resolveAssembly, {
+    const pacoRuntime = createPacoRuntimeExtensions(runtimeIdentity, assembly, resolveAssembly, {
         updateCheck,
         verbose,
         role: child ? "subagent" : "root",
     });
-    const extensions = [epiRuntime.runtime];
+    const extensions = [pacoRuntime.runtime];
     for (const extension of assembly.inlineExtensions) {
         withDisableHint(extension, assembly, () => {
             switch (extension.name) {
-                case "epi:task":
-                    extensions.push(...buildTaskPair(assembly, epiHome));
+                case "paco:task":
+                    extensions.push(...buildTaskPair(assembly, pacoHome));
                     break;
-                case "epi:mcp": {
-                    // Eager, synchronous validation (mirrors epi:hooks below): a bad mcp.json must fail
+                case "paco:mcp": {
+                    // Eager, synchronous validation (mirrors paco:hooks below): a bad mcp.json must fail
                     // --dry-run and startup immediately. Pi's own createMcpExtension only surfaces
                     // LoadedMcpConfig.errors as a soft `ctx.ui.notify(..., "warning")` after session_start
                     // (extensions/mcp/index.js's reportProblems) -- not visible enough for AGENTS.md's "failures
                     // must be visible" (docs/mcp-design.md; this repo's existing --dry-run contract predates the
                     // Pi 0.99 upgrade and is kept here rather than downgraded to Pi's softer default).
-                    const mcpConfigSource = { epiHome, resolveAssembly };
+                    const mcpConfigSource = { pacoHome, resolveAssembly };
                     const preflight = loadNativeMcpConfig(mcpConfigSource, process.cwd());
                     if (preflight.errors.length > 0) {
-                        throw new EpiConfigError(`epi:mcp: ${preflight.errors.join("; ")}`);
+                        throw new PacoConfigError(`paco:mcp: ${preflight.errors.join("; ")}`);
                     }
                     // Fail here, before the child session starts: Pi's `session_start` emit swallows a throw
                     // from createMcpExtension's own loadConfig, so a bad filter would otherwise let the
                     // child run with a silently empty server set (stage-1 review P1-1).
                     filterMcpServers(preflight, mcpServerFilter);
-                    extensions.push(createEpiMcpExtension(mcpConfigSource, mcpServerFilter));
-                    // Both required alongside epi:mcp (docs/mcp-design.md §2): codemode for the default
+                    extensions.push(createPacoMcpExtension(mcpConfigSource, mcpServerFilter));
+                    // Both required alongside paco:mcp (docs/mcp-design.md §2): codemode for the default
                     // exposure: "codemode" servers, tool-search for "deferred" exposure. Neither is Pi's own
-                    // builtin (those are never loaded -- Epi always runs with noExtensions, which in 0.99 also
+                    // builtin (those are never loaded -- Paco always runs with noExtensions, which in 0.99 also
                     // disables builtins, and never adds `-e builtin:*`); these are plain inline copies, so there
                     // is no name collision with the (never-instantiated) builtin registry. Both register their
                     // tool inactive (defaultActive: false) and Pi's MCP extension only activates them for
                     // configured servers, so with no mcp.json they add no tool and no prompt text -- what
-                    // keeps default-on epi:mcp invisible to the model (K4; scripts/model-snapshot.mjs).
-                    extensions.push({ name: "codemode", factory: createCodemodeExtension() });
+                    // keeps default-on paco:mcp invisible to the model (K4; scripts/model-snapshot.mjs).
+                    // codemode's description points at Paco's own reference, not the SDK's docs (src/extensions/codemode.ts).
+                    extensions.push({ name: "codemode", factory: createPacoCodemodeExtension() });
                     extensions.push({ name: "tool-search", factory: createToolSearchExtension() });
                     break;
                 }
-                case "epi:web":
-                    extensions.push(createWebInlineExtension({ epiHome }));
+                case "paco:web":
+                    extensions.push(createWebInlineExtension({ pacoHome }));
                     break;
-                case "epi:hooks": {
+                case "paco:hooks": {
                     const effective = resolveEffectiveHooks({
-                        globalConfigPath: join(epiHome, "hooks.json"),
+                        globalConfigPath: join(pacoHome, "hooks.json"),
                         ...(assembly.projectManifest?.loaded === true
                             ? {
-                                projectConfigPath: join(assembly.projectManifest.root, ".epi", "hooks.json"),
+                                projectConfigPath: join(assembly.projectManifest.root, ".paco", "hooks.json"),
                             }
                             : {}),
                     });
                     extensions.push(createHooksInlineExtension({
                         hooks: child ? hooksForChild(effective.hooks) : effective.hooks,
-                        epiHome,
+                        pacoHome,
                         agentDir: assembly.agentDir,
                         projectAgentsDir: assembly.projectManifest?.loaded === true
-                            ? join(assembly.projectManifest.root, ".epi", "agents")
+                            ? join(assembly.projectManifest.root, ".paco", "agents")
                             : undefined,
                         projectTrusted: assembly.projectManifest?.loaded === true,
                     }));
@@ -120,10 +122,10 @@ export function buildInlineExtensions(assembly, epiHome, runtimeIdentity,
             }
         });
     }
-    // Last, so Pi's own before_agent_start section edits (MCP's `mcp_servers`) land before Epi forces
+    // Last, so Pi's own before_agent_start section edits (MCP's `mcp_servers`) land before Paco forces
     // the prompt (docs/pi-internals.md "system-prompt-forced-last"). Manifest external extensions
     // need no special place: Pi runs them before every inline one, so their section edits land too.
-    extensions.push(epiRuntime.systemPrompt);
+    extensions.push(pacoRuntime.systemPrompt);
     return extensions;
 }
 //# sourceMappingURL=index.js.map

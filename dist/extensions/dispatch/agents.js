@@ -1,5 +1,5 @@
 // `agents/*.md` preset loader (ported from src/task-agents.ts). Frontmatter keys outside the
-// documented set fail loudly; errors are built through the host's error factory so Epi reports
+// documented set fail loudly; errors are built through the host's error factory so Paco reports
 // them as its own config errors.
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -73,7 +73,7 @@ class FieldParser {
         return value.trim();
     }
 }
-/** `isolation: worktree|none` is the legacy epi:task spelling of `workspace: branch|inherit`. */
+/** `isolation: worktree|none` is the legacy paco:task spelling of `workspace: branch|inherit`. */
 function parseWorkspace(fm, p) {
     const workspace = p.oneOf(fm.workspace, "workspace", ["inherit", "branch", "share"]);
     const isolation = p.oneOf(fm.isolation, "isolation", ["none", "worktree"]);

@@ -1,9 +1,9 @@
 /**
  * Built-in `monitor` (plus hidden legacy `Monitor` alias), `monitor_stop`, and
- * `monitor_list` tools for `epi:task`.
+ * `monitor_list` tools for `paco:task`.
  *
- * Ports Claude Code's Monitor tool (`pi-cc-monitor`) into Epi's built-in task
- * extension, storing monitor logs under `<epiHome>/runtime/monitors` and using
+ * Ports Claude Code's Monitor tool (`pi-cc-monitor`) into Paco's built-in task
+ * extension, storing monitor logs under `<pacoHome>/runtime/monitors` and using
  * `<agentDir>/bin` in PATH so no ambient Pi directories are touched.
  */
 import type { ChildProcess } from "node:child_process";
@@ -62,7 +62,7 @@ export type MonitorSnapshot = {
     stderrPath: string;
 };
 export interface MonitorExtensionOptions {
-    epiHome: string;
+    pacoHome: string;
     agentDir: string;
     bridge?: TaskMonitorBridge;
 }

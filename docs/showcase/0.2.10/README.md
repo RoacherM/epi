@@ -10,7 +10,7 @@
 
 - **`bash` 参数收口为 `mode` 三态契约**：删除旧 `waitMsBeforeAsync` 与 `isDaemon` 参数并启用 `additionalProperties: false`，统一为 `mode?: "auto" | "background" | "daemon"`；同步等待窗口收归宿主适配器 `syncWindowMs` 控制，减少模型参数误用与长耗时阻塞。
 - **首轮静态工具集，消除 KV-Cache 前缀失效**：删去运行时动态 `activateTools()` 与一切中途 `setActiveTools` 调用；根会话首轮即静态固定注册 `board_post` 与 `board_read`（去掉极少使用的 `board_wait`），外部收件箱工具按启动配置静态挂载，确保多轮对话中工具 schema 前缀零抖动。
-- **`task` 角色分离与子代理能力裁剪**：新增 `role?: "worker" | "peer"`（`name` 仅作句柄，`role: "peer"` 才加入共享看板并默认后台运转，普通具名 `worker` 不再被误拉看板）；子代理预设作用域（`AgentScope` / `TaskAssemblyScope`）默认关闭 `epi:web` 联网检索以节省前缀（需要在预设中配置 `web: true` 按需开启），`epi:runtime` 系统提示词按 `interactive-root`、`headless-root` 与 `subagent` 三路受众分别裁剪。
+- **`task` 角色分离与子代理能力裁剪**：新增 `role?: "worker" | "peer"`（`name` 仅作句柄，`role: "peer"` 才加入共享看板并默认后台运转，普通具名 `worker` 不再被误拉看板）；子代理预设作用域（`AgentScope` / `TaskAssemblyScope`）默认关闭 `paco:web` 联网检索以节省前缀（需要在预设中配置 `web: true` 按需开启），`paco:runtime` 系统提示词按 `interactive-root`、`headless-root` 与 `subagent` 三路受众分别裁剪。
 
 ## 2. 死循环护栏、`task_wait` 预算钳制与无头 `Monitor` 排空统一
 

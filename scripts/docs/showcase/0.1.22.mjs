@@ -1,7 +1,7 @@
 // The 0.1.22 showcase (docs/showcase/0.1.22/): one agent turn on the turn spine, then /preview,
 // /review and /trace. Recorded by scripts/docs/capture-showcase.mjs.
 //
-// As an Epi extension (the default export) it registers an offline, scripted model; tools still run
+// As a Paco extension (the default export) it registers an offline, scripted model; tools still run
 // for real in the temporary demo project. Timings on screen are real; the model's replies are not.
 import { fauxAssistantMessage, fauxText, fauxThinking, fauxToolCall } from "@earendil-works/pi-ai";
 import { pause, registerFaux } from "../../../test/fixtures/faux-register.mjs";
@@ -14,7 +14,7 @@ const OLD_RETURN = "  return `${Math.round(count / 1000)}k`;";
 /** The demo project, relative to ~/Projects/epi. */
 export const files = {
   "README.md": [
-    "# epi",
+    "# paco",
     "",
     "> Compose Pi your way.",
     "",
@@ -40,9 +40,9 @@ export const files = {
     "```",
     "",
   ].join("\n"),
-  "package.json": `${JSON.stringify({ name: "epi", type: "module" }, null, 2)}\n`,
-  "docs/architecture.md": "# Architecture\n\nEpi sits on top of Pi.\n",
-  "docs/preview.md": "# Preview\n\nBrowse files without leaving Epi.\n",
+  "package.json": `${JSON.stringify({ name: "paco", type: "module" }, null, 2)}\n`,
+  "docs/architecture.md": "# Architecture\n\nPaco sits on top of Pi.\n",
+  "docs/preview.md": "# Preview\n\nBrowse files without leaving Paco.\n",
   "src/tui/spine.ts": "export const TIP_ROWS = 8;\n",
   "src/tui/chrome.ts": [
     "export function formatTokens(count: number): string {",
@@ -143,7 +143,7 @@ export async function play(app) {
     app.key("j");
     await app.sleep(380);
   }
-  await app.expect("1 # epi");
+  await app.expect("1 # paco");
   await app.still("preview-files");
   app.key("enter");
   await app.sleep(1600);

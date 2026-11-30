@@ -6,20 +6,20 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, relative, isAbsolute, resolve } from 'node:path';
 
-const scratch = mkdtempSync(join(tmpdir(), 'epi-layerfs-extension-probe-'));
+const scratch = mkdtempSync(join(tmpdir(), 'paco-layerfs-extension-probe-'));
 const cwd = join(scratch, 'project');
 const checks = [];
 const sessions = [];
 process.env.HOME = join(scratch, 'home');
-process.env.EPI_HOME = join(scratch, 'epi');
-process.env.PI_CODING_AGENT_DIR = join(process.env.EPI_HOME, 'pi');
+process.env.PACO_HOME = join(scratch, 'paco');
+process.env.PI_CODING_AGENT_DIR = join(process.env.PACO_HOME, 'state');
 process.env.PI_OFFLINE = '1';
-process.env.EPI_OFFLINE = '1';
-process.env.EPI_NETWORK_GUARD_OUT = join(scratch, 'network.log');
+process.env.PACO_OFFLINE = '1';
+process.env.PACO_NETWORK_GUARD_OUT = join(scratch, 'network.log');
 mkdirSync(cwd, { recursive: true });
 mkdirSync(process.env.HOME, { recursive: true });
 writeFileSync(join(cwd, 'file.txt'), 'HOST_ONLY\n');
-writeFileSync(process.env.EPI_NETWORK_GUARD_OUT, '');
+writeFileSync(process.env.PACO_NETWORK_GUARD_OUT, '');
 
 function passed(name, evidence) { checks.push({ name, status: 'PASS', evidence }); }
 function text(result) { return result.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n'); }
@@ -140,7 +140,7 @@ try {
     });
     assert.deepEqual(services.diagnostics.filter((d) => d.type === 'error'), []);
     assert.deepEqual(services.resourceLoader.getExtensions().errors, []);
-    const { model } = resolveCliModel({ cliModel: 'epi-faux/layerfs-probe', modelRuntime: services.modelRuntime });
+    const { model } = resolveCliModel({ cliModel: 'paco-faux/layerfs-probe', modelRuntime: services.modelRuntime });
     assert.ok(model);
     const { session } = await createAgentSessionFromServices({
       services, model, thinkingLevel: 'off', sessionManager: SessionManager.inMemory(cwd),
@@ -268,14 +268,14 @@ try {
   [result] = await child.run([['read', { path: 'file.txt' }]]);
   assert.match(text(result), /HOST_ONLY/);
   assert.equal(child.session.extensionRunner.getCommand('layerfs-probe'), undefined);
-  passed('fresh session does not inherit parent extension', 'Unextended session uses local read; Epi task worker process NOT exercised.');
+  passed('fresh session does not inherit parent extension', 'Unextended session uses local read; Paco task worker process NOT exercised.');
 
   await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
   await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
   assert.equal(backend.state.closed, 1);
   assert.equal(readFileSync(join(cwd, 'file.txt'), 'utf8'), 'HOST_ONLY\n');
   assert.deepEqual(extensionErrors, []);
-  assert.equal(readFileSync(process.env.EPI_NETWORK_GUARD_OUT, 'utf8'), '');
+  assert.equal(readFileSync(process.env.PACO_NETWORK_GUARD_OUT, 'utf8'), '');
   passed('idempotent extension teardown and host untouched', 'Explicit shutdown event twice closes once; no network attempts; original file unchanged.');
 
   console.log(JSON.stringify({
@@ -286,7 +286,7 @@ try {
     notTested: [
       'LayerFS native/Store/FUSE/Docker and crash durability',
       'remote process kill, timeout, binary output, image reads and symlinks',
-      'Epi Manifest loading, real task worker, Review/Trace UI integration',
+      'Paco Manifest loading, real task worker, Review/Trace UI integration',
       'restart recovery, session-fork filesystem policy and disk-persisted receipts',
     ],
   }, null, 2));

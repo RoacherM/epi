@@ -21,13 +21,13 @@ const ROOT = join(HERE, "..", "..");
 
 const { piTui } = await import(join(ROOT, "dist/tui/pi-tui.js"));
 piTui.setCapabilities({ images: null, trueColor: true, hyperlinks: false });
-const { installEpiTheme } = await import(join(ROOT, "dist/tui/theme.js"));
+const { installPacoTheme } = await import(join(ROOT, "dist/tui/theme.js"));
 const { toolBlock } = await import(join(ROOT, "dist/tui/tools/block.js"));
 const { builtInToolRenderers } = await import(join(ROOT, "dist/tui/tools/index.js"));
 const { visibleWidth, truncateToWidth } = piTui;
 
-const agentDir = mkdtempSync(join(tmpdir(), "epi-density-"));
-const theme = installEpiTheme(agentDir, "dark");
+const agentDir = mkdtempSync(join(tmpdir(), "paco-density-"));
+const theme = installPacoTheme(agentDir, "dark");
 const CWD = "/Users/byronwayne/Projects/sides/storyforge";
 
 // ── 场景：照用户截图重排的一轮工具调用 ─────────────────────────────────────
@@ -284,7 +284,7 @@ const metrics = [
 
 const html = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>对话区密度与行宽 · Epi TUI</title>
+<title>对话区密度与行宽 · Paco TUI</title>
 <style>
   :root { color-scheme: dark; } * { box-sizing: border-box; }
   body { margin:0; padding:48px 24px 96px; background:#0e0f11; color:#d4d4d8;
