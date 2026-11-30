@@ -53,7 +53,7 @@ paco update
 
 Paco 在 0.2.10 及以前叫 Epi。Paco 不读取 `~/.epi`，也不自动迁移任何东西；安装时发现 `~/.epi` 而 Paco 还没有 `state/` 目录，会打印下面这些命令（路径按你的 `EPI_HOME`、`PACO_HOME` 算好）。用 Epi 0.2.10 的 `epi update` 升级时，`paco` 启动器装在 `epi` 旁边，并沿用它的 Bun（Epi 私有的那份除外）；`epi` 本身保持可用。
 
-在第一次启动 `paco` 之前搬。下面的 `mv -n` 不会覆盖已有文件；如果 `~/.paco/state` 已经存在（已经用过 `paco`），先把它改名留着（`mv ~/.paco/state ~/.paco/state.paco`），不要删：
+在第一次启动 `paco` 之前搬。下面的 `mv -n` 不会覆盖已有文件，目标已存在时它**什么也不做、也不报错**，旧文件留在原处。所以：`~/.paco/state` 已经存在（已经用过 `paco`）时，先把它改名留着（`mv ~/.paco/state ~/.paco/state.paco`），不要删；`~/.paco/paco.json` 已经存在时，把 `~/.epi/epi.json` 里的内容手动合并进去，不要直接搬：
 
 ```bash
 mkdir -p ~/.paco
@@ -73,14 +73,16 @@ mv -n ~/.epi/epi.json ~/.paco/paco.json  # 全局 Manifest
 每个用过 Epi 的项目里：
 
 ```bash
-mv -n .epi .paco && mv -n .paco/epi.json .paco/paco.json
+[ -e .paco ] && echo "已有 .paco/，把 .epi/ 里的文件逐个合并进去" || { mv .epi .paco && mv .paco/epi.json .paco/paco.json; }
 ```
+
+项目里已经有 `.paco/` 时，`mv .epi .paco` 会把旧目录放进 `.paco/.epi/`，所以上面先检查。
 
 然后：
 
 - 把全局和项目 Manifest 里的内建能力名 `epi:task`、`epi:mcp`、`epi:hooks`、`epi:web` 改成 `paco:task`、`paco:mcp`、`paco:hooks`、`paco:web`（`disable`、`extensions` 里都要改）。
 - 把环境变量 `EPI_*` 改成对应的 `PACO_*`（如 `EPI_HOME` → `PACO_HOME`）。
-- 用 `paco` 确认登录、`/resume` 和 `/review` 里的批注都在之后，再删旧启动器（`rm ~/.local/bin/epi`，或 `epi update` 时的那个目录）和 `~/.epi`。
+- 用 `paco` 确认登录、`/resume` 和 `/review` 里的批注都在，再看 `ls -A ~/.epi`：只剩 `releases`、`current`、`runtime`（以及搬空的目录）时才删 `~/.epi` 和旧启动器（`rm ~/.local/bin/epi`，或 `epi update` 时的那个目录）。还有别的文件，就是 `mv -n` 跳过、还没合并过去的，先处理掉。项目里同样看 `.epi/` 是否还在。
 
 会话存在 `state/sessions` 下，搬迁后 `/resume`、`-c` 照常可用；Epi 写下的 `/review` 批注也照常显示。
 

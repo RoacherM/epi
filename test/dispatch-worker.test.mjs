@@ -194,21 +194,3 @@ test("worker settles D85 context overflow as partial (context), stops DrainBarri
   assert.match(restricted.result, /TOOLS=read,report_progress/);
   assert.match(restricted.result, /SYS_CUSTOM=true/);
 });
-
-// Issue #18 (src/pi-env.ts DISPATCH_ENV_RULES): paco's entry keeps only PACO_DISPATCH_DEPTH, so a
-// Paco worker re-exports the worker host's marker under that name for the commands it runs.
-test("a Paco worker mirrors the depth marker as PACO_DISPATCH_DEPTH before building its session", async (t) => {
-  const { createWorkerSession } = await import("../dist/dispatch-paco-worker.js");
-  const saved = { depth: process.env.PI_DISPATCH_DEPTH, paco: process.env.PACO_DISPATCH_DEPTH };
-  t.after(() => {
-    for (const [name, value] of [["PI_DISPATCH_DEPTH", saved.depth], ["PACO_DISPATCH_DEPTH", saved.paco]]) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
-    }
-  });
-  process.env.PI_DISPATCH_DEPTH = "1";
-  delete process.env.PACO_DISPATCH_DEPTH;
-  // An empty capsule fails right after the mirror, before any session exists.
-  await assert.rejects(createWorkerSession({}, [], {}));
-  assert.equal(process.env.PACO_DISPATCH_DEPTH, "1");
-});

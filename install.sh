@@ -195,7 +195,8 @@ ensure_bun() {
 
   if command -v bun >/dev/null 2>&1; then
     sys_bun=$(command -v bun)
-    if bun_meets_version "$sys_bun" "$MIN_BUN_VERSION"; then
+    # Epi's private Bun goes away with Epi's directory, even when it is on PATH (see legacy_epi_install).
+    if [ "${sys_bun#"$legacy_epi_install"/}" = "$sys_bun" ] && bun_meets_version "$sys_bun" "$MIN_BUN_VERSION"; then
       printf '%s\n' "$sys_bun"
       return 0
     fi
@@ -436,5 +437,6 @@ if [ "$epi_migration_needed" = true ]; then
   printf '  mv -n %s/epi.json %s/paco.json\n' "$epi_q" "$paco_q"
   printf 'Then move whatever else you keep in %s into %s (skills, agents, mcp.json, hooks.json, web.json, web-auth.json, files your Manifest names by relative path, runtime/dispatch/sessions),\n' "$legacy_epi_home" "$paco_home"
   printf 'rename "epi:*" built-ins to "paco:*" in your Manifests, and each project'"'"'s .epi/epi.json to .paco/paco.json.\n'
-  printf 'Keep %s until paco works; the old epi command keeps working until you remove it. Details: docs/guide/install.md in the Paco repository.\n' "$legacy_epi_home"
+  printf 'mv -n never overwrites: anything it skips stays in %s. Before removing it, check that only releases, current and runtime are left.\n' "$legacy_epi_home"
+  printf 'The old epi command keeps working until you remove it. Details: docs/guide/install.md in the Paco repository.\n'
 fi

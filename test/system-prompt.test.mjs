@@ -79,16 +79,27 @@ test("hidden readers keep the SDK's skill hint: the other reader, or no tool nam
   }
 });
 
-test("a prompt an extension wrapped gets Paco's tools and rules back; a full replacement is kept", () => {
-  const input = session({ toolGuidelines: { bash: bashGuidelines } });
+test("a prompt an extension wrapped gets Paco's tools and rules back, and sections added after it", () => {
+  const seen = session({ toolGuidelines: { bash: bashGuidelines }, sections: {} });
   // What the SDK shows the extension as event.systemPrompt: Paco's base, no tools or rules.
-  const shown = sdkPrompt.buildSystemPrompt(input);
+  const shown = sdkPrompt.buildSystemPrompt(seen);
   assert.match(shown, /^You are Paco[^\n]*\n\n<project_context>/);
-  const wrapped = renderPacoBasePrompt({ ...input, forceSystemPrompt: `${shown}\n\nSUFFIX` });
-  assert.equal(wrapped, `${renderPacoBasePrompt(input)}\n\nSUFFIX`);
+  const wrapped = renderPacoBasePrompt({ ...seen, forceSystemPrompt: `${shown}\n\nSUFFIX` });
+  assert.equal(wrapped, `${renderPacoBasePrompt(seen)}\n\nSUFFIX`);
   assert.doesNotMatch(wrapped, /PI_\*/);
 
+  // MCP's handler runs after a Manifest extension and adds <mcp_servers> the wrapper never saw.
+  const later = { ...seen, sections: { mcp_servers: "- docs: documentation server" } };
+  const withMcp = renderPacoBasePrompt({ ...later, forceSystemPrompt: `${shown}\n\nSUFFIX` });
+  assert.equal(withMcp, `${renderPacoBasePrompt(later)}\n\nSUFFIX`);
+  assert.match(withMcp, /<mcp_servers>\n- docs: documentation server\n<\/mcp_servers>\n\nSUFFIX$/);
+});
+
+test("a full replacement is kept as-is, even one that starts with Paco's preamble", () => {
+  const input = session();
   assert.equal(renderPacoBasePrompt({ ...input, forceSystemPrompt: "FORCED" }), "FORCED");
+  const own = `${PACO_PREAMBLE}\n\nFULL_OVERRIDE`;
+  assert.equal(renderPacoBasePrompt({ ...input, forceSystemPrompt: own }), own);
 });
 
 test("any other custom prompt replaces the preamble, tools and rules, as in the SDK", () => {

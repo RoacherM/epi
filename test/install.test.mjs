@@ -463,7 +463,7 @@ test("epi update from Epi 0.2.10 installs paco next to epi with its Bun, leaving
   assert.ok(result.stdout.includes(`  mv -n '${epiHome}'/pi '${pacoHome}'/state\n`), result.stdout);
   assert.ok(result.stdout.includes(`  mv -n '${epiHome}'/epi.json '${pacoHome}'/paco.json\n`), result.stdout);
   assert.match(result.stdout, /web-auth\.json/);
-  assert.match(result.stdout, new RegExp(`Keep ${epiHome} until paco works`));
+  assert.match(result.stdout, new RegExp(`anything it skips stays in ${epiHome}\\. Before removing it, check that only releases, current and runtime are left`));
 });
 
 test("epi update never reuses Epi's private Bun, which goes away with ~/.epi", (t) => {
@@ -504,4 +504,23 @@ test("the Epi reminder points at PACO_HOME, not a separate PACO_INSTALL_DIR, and
   const second = run();
   assert.equal(second.status, 0, second.stderr);
   assert.doesNotMatch(second.stdout, /Found Epi data/);
+});
+
+test("epi update skips Epi's private Bun even when it is first on PATH", (t) => {
+  const f = createFixture(t);
+  const { epiHome, env } = epiUpdateEnv(f, "");
+  const epiBun = join(epiHome, "runtime", "bun", "bin", "bun");
+  mkdirSync(dirname(epiBun), { recursive: true });
+  writeFakeBun(epiBun, "epi\\n");
+  const homeBun = join(f.home, ".bun", "bin", "bun");
+  mkdirSync(dirname(homeBun), { recursive: true });
+  writeFakeBun(homeBun, `paco ${pacoVersion}\\n`);
+  const result = spawnSync("/bin/sh", [f.installerPath], {
+    cwd: projectRoot,
+    encoding: "utf8",
+    env: { ...env, EPI_BUN: epiBun, PATH: `${dirname(epiBun)}${delimiter}${SYSTEM_ONLY_PATH}` },
+  });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, new RegExp(`\\(runtime: ${homeBun}\\)`));
 });

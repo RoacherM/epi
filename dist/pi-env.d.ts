@@ -27,12 +27,13 @@ export declare const PI_ENV_RULES: Readonly<Record<string, PiEnvRule>>;
  * The built-in dispatch extension's own `PI_DISPATCH_*` settings (src/extensions/dispatch/types.ts,
  * runtime.ts), isolated the same way at paco's entry (issue #18): a value left in the user's shell
  * must not change which tools the model gets (`PI_DISPATCH_DEPTH` removes `task`,
- * `PI_DISPATCH_INBOX` adds `outbox`) or which extensions a worker loads. Workers are not paco
- * entries and keep what their host gives them: the worker host sets `PI_DISPATCH_DEPTH=1`, and
- * src/dispatch-paco-worker.ts mirrors it as `PACO_DISPATCH_DEPTH`, so a `paco` started inside a
- * worker still cannot delegate (docs/dispatch-design.md §2.2). Dispatch's process bookkeeping
- * (pgid ledgers, cookie, chained BASH_ENV: src/extensions/dispatch/reaper.ts) is a parent-to-child
- * protocol, not configuration, and passes through so a parent still reaps a nested paco's children.
+ * `PI_DISPATCH_INBOX` adds `outbox`) or which extensions a worker loads. Dispatch's process
+ * bookkeeping (pgid ledgers, cookie, chained BASH_ENV: src/extensions/dispatch/reaper.ts) is a
+ * parent-to-child protocol, not configuration, and passes through so a parent still reaps a nested
+ * paco's children. `PI_DISPATCH_DEPTH` is part of that protocol when it comes with the cookie every
+ * worker's environment carries (worker-host.ts `prepareExecutionGuard`): a `paco` started inside a
+ * worker, Paco's or a standalone dispatch one, keeps it and still cannot delegate
+ * (docs/dispatch-design.md §2.2). Without a cookie it is a leftover and is cleared.
  */
 export declare const DISPATCH_ENV_RULES: Readonly<Record<string, PiEnvRule>>;
 /**

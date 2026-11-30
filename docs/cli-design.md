@@ -65,7 +65,8 @@ Manifest 里的扩展启动时加载失败，两条路径都和 Pi 一样报错�
 | `PI_TUI_ESC_TIMEOUT` | `PACO_TUI_ESC_TIMEOUT` | 单独一个 ESC 等多久才算 Escape 键（毫秒；SSH 下默认 100） |
 | `PI_CLIPBOARD_OSC52` | `PACO_CLIPBOARD_OSC52` | Pi 1.4 在 SSH/MOSH 会话里用 OSC 52 把复制内容送到客户端剪贴板。远端会话 Pi 会从 `SSH_CONNECTION` 等自动识别；`PACO_CLIPBOARD_OSC52=1` 用于它识别不出的情况（例如从另一台机器接进来的 multiplexer） |
 | `PI_CODEMODE_MAX_WORKERS` | `PACO_CODEMODE_MAX_WORKERS` | Pi 1.4 的 codemode 并发 worker 上限（正整数，默认 2）；多个 codemode 调用或子代理并行时排队等空闲 worker，调大可以减少等待 |
-| `PI_DISPATCH_DEPTH`、`PI_DISPATCH_INBOX` | `PACO_DISPATCH_DEPTH`、`PACO_DISPATCH_INBOX` | 内置 dispatch 扩展自己的设置（`src/pi-env.ts` 的 `DISPATCH_ENV_RULES`，决策 NM4）：深度标记（`>= 1` 时不能再派子任务）和外部收件箱/定时任务目标名。shell 里留下的 `PI_DISPATCH_*` 不会改变模型拿到的工具。Paco 的 worker 会把宿主设的深度标记同时导出成 `PACO_DISPATCH_DEPTH`，在 worker 里启动的 `paco` 仍不能派子任务 |
+| `PI_DISPATCH_INBOX` | `PACO_DISPATCH_INBOX` | 内置 dispatch 扩展的外部收件箱/定时任务目标名（`src/pi-env.ts` 的 `DISPATCH_ENV_RULES`，决策 NM4）；shell 里留下的 `PI_DISPATCH_INBOX` 不生效 |
+| `PI_DISPATCH_DEPTH` | 随 cookie 保留，否则清掉 | 深度标记（`>= 1` 时不能再派子任务）是父子进程协议：每个 worker 的环境都带 `PI_DISPATCH_COOKIE`，有 cookie 时保留，在 worker 里启动的 `paco` 仍不能派子任务；单独留在 shell 里的会被清掉，不改变模型拿到的工具 |
 | `PI_DISPATCH_WORKER_EXTENSIONS` | 只清掉 | 独立的 `pi-dispatch` 给 worker 加载扩展文件用；Paco 的 worker 由 Manifest 装配 |
 | `PI_CODING_AGENT_DIR` | Paco 自己设 | 固定是 `<PACO_HOME>/state`。启动时就设好：Pi 的 `utils/tools-manager.js` 在模块加载时定下自管 fd/rg 的目录（`<agentDir>/bin`），以前那时 Paco 还没设，于是用的是 `~/.pi/agent/bin`（或用户自己的 `PI_CODING_AGENT_DIR`）。`PACO_HOME` 不合法时不设，运行在报这个错时就停下，`--help`/`--version` 照常 |
 | `PI_SKIP_VERSION_CHECK` | Paco 自己设 | 始终为 `1`：Pi 的更新提示让用户跑 `pi update`，更新不了 Paco 锁定的 Pi。Paco 自己的更新检查用 `PACO_DISABLE_UPDATE_CHECK` |

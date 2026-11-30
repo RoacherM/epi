@@ -76,30 +76,9 @@ function toolAndRuleSections(options, declaredTools) {
         : "(none)";
     return [tag("tools", `${tools}\n\nAdditional tools may be available.`), tag("rules", buildRules(options, declaredTools))];
 }
-/** A prompt an earlier before_agent_start handler forced. A Manifest extension that wraps
- * `event.systemPrompt` forces the SDK's rendering of Paco's base, which starts with
- * `PACO_PREAMBLE` and has no tool or rule sections: they go back in right after the preamble,
- * where `renderPacoBasePrompt` puts them. Any other forced text is the extension's own full
- * replacement and is kept as-is. */
-function restoreToolsAndRules(forced, toolsAndRules) {
-    if (forced !== PACO_PREAMBLE && !forced.startsWith(`${PACO_PREAMBLE}\n\n`))
-        return forced;
-    const rest = forced.slice(PACO_PREAMBLE.length + 2);
-    return [PACO_PREAMBLE, ...toolsAndRules, ...(rest.length > 0 ? [rest] : [])].join("\n\n");
-}
-/** The prompt Paco sends in place of the SDK's. The session's base prompt is `PACO_PREAMBLE`
- * (`customPrompt`); any other `customPrompt` replaces the preamble and the tool/rule sections, as
- * it does in the SDK. */
-export function renderPacoBasePrompt(options) {
-    const declaredTools = options.selectedTools.filter((name) => !options.hiddenTools.includes(name));
-    const customPrompt = options.customPrompt !== undefined && options.customPrompt.length > 0 && options.customPrompt !== PACO_PREAMBLE
-        ? options.customPrompt
-        : undefined;
-    const toolsAndRules = customPrompt === undefined ? toolAndRuleSections(options, declaredTools) : [];
-    if (options.forceSystemPrompt !== undefined)
-        return restoreToolsAndRules(options.forceSystemPrompt, toolsAndRules);
-    // Tagged sections by name. A Map keeps insertion order and lets a custom section of the same
-    // name replace a built-in one in place, as the SDK's section object does.
+/** Paco's tagged sections by name, in order. A Map keeps insertion order and lets a custom section of
+ * the same name replace a built-in one in place, as the SDK's section object does. */
+function pacoSections(options, declaredTools, toolsAndRules) {
     const sections = new Map();
     if (toolsAndRules.length > 0) {
         sections.set("tools", toolsAndRules[0]);
@@ -120,6 +99,36 @@ export function renderPacoBasePrompt(options) {
         if (content)
             sections.set(name, tag(name, content));
     }
-    return [customPrompt ?? PACO_PREAMBLE, ...sections.values()].join("\n\n");
+    return sections;
+}
+/** A prompt an earlier before_agent_start handler forced. A Manifest extension that wraps
+ * `event.systemPrompt` returns the SDK's rendering of Paco's base -- the preamble and every section
+ * but tools and rules, which the SDK leaves out next to a custom preamble -- plus its own text. When
+ * `forced` starts with exactly that (allowing for custom sections a later handler added, such as
+ * MCP's `mcp_servers`, which the wrapper never saw), Paco renders its full prompt and keeps the
+ * extension's text after it. Anything else is the extension's own replacement and is kept as-is. */
+function unwrapForced(forced, preamble, sections, customNames) {
+    const shown = [...sections].filter(([name, text]) => name !== "tools" && name !== "rules" && !(customNames.has(name) && !forced.includes(text)));
+    const base = [preamble, ...shown.map(([, text]) => text)].join("\n\n");
+    if (!forced.startsWith(base))
+        return forced;
+    return [preamble, ...sections.values()].join("\n\n") + forced.slice(base.length);
+}
+/** The prompt Paco sends in place of the SDK's. The session's base prompt is `PACO_PREAMBLE`
+ * (`customPrompt`); any other `customPrompt` replaces the preamble and the tool/rule sections, as
+ * it does in the SDK. */
+export function renderPacoBasePrompt(options) {
+    const declaredTools = options.selectedTools.filter((name) => !options.hiddenTools.includes(name));
+    const customPrompt = options.customPrompt !== undefined && options.customPrompt.length > 0 && options.customPrompt !== PACO_PREAMBLE
+        ? options.customPrompt
+        : undefined;
+    const toolsAndRules = customPrompt === undefined ? toolAndRuleSections(options, declaredTools) : [];
+    const sections = pacoSections(options, declaredTools, toolsAndRules);
+    const preamble = customPrompt ?? PACO_PREAMBLE;
+    if (options.forceSystemPrompt !== undefined) {
+        const customNames = new Set(Object.keys(options.sections).filter((name) => options.sections[name]));
+        return unwrapForced(options.forceSystemPrompt, preamble, sections, customNames);
+    }
+    return [preamble, ...sections.values()].join("\n\n");
 }
 //# sourceMappingURL=system-prompt.js.map

@@ -38,6 +38,7 @@ const EPI_NAME_ALLOWED = [
   { file: /^docs\/guide\/install\.md$/, section: { from: /^## 从 [E]pi 迁移$/, to: /^## / }, reason: "the migration section" },
   { file: /^docs\/guide\/install\.md$/, line: /^cd [e]pi$|\[从 [E]pi 迁移\]\(#从-[e]pi-迁移\)/, reason: "the clone directory and the link to the migration section" },
   { file: /^install\.sh$/, section: { from: /^# Paco was called [E]pi up to 0\.2\.10/, to: /^  [e]pi_migration_needed=true$/ }, reason: "the old updater's variables" },
+  { file: /^install\.sh$/, section: { from: /^    # [E]pi's private Bun goes away/, to: /legacy_[e]pi_install"\// }, reason: "skipping the old private Bun" },
   { file: /^install\.sh$/, section: { from: /^# Paco never reads [E]pi's data/, to: /^fi$/ }, reason: "the installer's migration reminder" },
   { file: /^README\.md$/, line: /^> 从 [E]pi 升级：|当时名为 [E]pi/, reason: "the migration note and the dated benchmark" },
   { file: /^\.gitignore$/, section: { from: /^# [E]pi's project dir/, to: /^\.[e]pi\/$/ }, reason: "unmigrated projects' config stays ignored" },

@@ -19,6 +19,13 @@ export declare const PROVIDER_LOGIN_HELP: string;
  * into Pi's own docs directory (docs/pi-internals.md, `pi-auth-guidance`).
  */
 export declare function piProviderLoginHelp(): string;
+/** `rewritePiText` plus the SDK's session-file error, for diagnostics only: stderr and the message a
+ * failed run ends with. Never stdout, which carries the user's and the model's own text (a prompt
+ * may quote this very sentence). */
+export declare function rewritePiDiagnostics(text: string): string;
+/** The default `--export` / `/export` file name. The SDK's is `<APP_NAME>-session-<name>.html`
+ * (core/export-html/index.js), i.e. `pi-session-...`, so Paco always passes its own. */
+export declare function defaultExportPath(sessionFile: string): string;
 /**
  * Dogfood D55: swaps Pi's login guidance for Paco's in text on its way to the user (a TUI notice or
  * error line, Pi's stderr, and Pi's JSON lines on stdout, where it arrives JSON-escaped). The error
@@ -26,9 +33,6 @@ export declare function piProviderLoginHelp(): string;
  * (D57); Paco's guidance is one line, so the codes inside Pi's go with it.
  */
 export declare function rewritePiText(text: string): string;
-/** The default `--export` / `/export` file name. The SDK's is `<APP_NAME>-session-<name>.html`
- * (core/export-html/index.js), i.e. `pi-session-...`, so Paco always passes its own. */
-export declare function defaultExportPath(sessionFile: string): string;
 /**
  * For print/json/rpc, where Pi's mode runners write: `-p`'s errors on stderr, and rpc/json's JSON
  * lines on stdout (output-guard.js takes the stdout write installed here as its raw write). There

@@ -1,4 +1,5 @@
 import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { getDocsPath } from "@earendil-works/pi-coding-agent";
 
@@ -73,14 +74,11 @@ export function piProviderLoginHelp(): string {
  * `chalk.red(formatNoModelsAvailableMessage())` on a color terminal splits the guidance there. */
 const SGR_LINE_BREAK = String.raw`(?:\x1b\[[\d;]*m)*\r?\n(?:\x1b\[[\d;]*m)*`;
 
-/**
- * Dogfood D55: swaps Pi's login guidance for Paco's in text on its way to the user (a TUI notice or
- * error line, Pi's stderr, and Pi's JSON lines on stdout, where it arrives JSON-escaped). The error
- * before it ("No API key found for ...") is kept as it is. Plain or colored line by line by chalk
- * (D57); Paco's guidance is one line, so the codes inside Pi's go with it.
- */
-export function rewritePiText(text: string): string {
-  return rewriteLoginHelp(text).replaceAll(SDK_SESSION_FILE_ERROR, PACO_SESSION_FILE_ERROR);
+/** `rewritePiText` plus the SDK's session-file error, for diagnostics only: stderr and the message a
+ * failed run ends with. Never stdout, which carries the user's and the model's own text (a prompt
+ * may quote this very sentence). */
+export function rewritePiDiagnostics(text: string): string {
+  return rewritePiText(text).replaceAll(SDK_SESSION_FILE_ERROR, PACO_SESSION_FILE_ERROR);
 }
 
 /** The SDK names itself (its package's `APP_NAME`) when `--session` or `--export` gets a file that
@@ -91,10 +89,19 @@ const PACO_SESSION_FILE_ERROR = "Session file is not a valid Paco session: ";
 /** The default `--export` / `/export` file name. The SDK's is `<APP_NAME>-session-<name>.html`
  * (core/export-html/index.js), i.e. `pi-session-...`, so Paco always passes its own. */
 export function defaultExportPath(sessionFile: string): string {
-  return `paco-session-${basename(sessionFile, ".jsonl")}.html`;
+  // The SDK opens a `file://` URL as the file it names (utils/paths.js normalizePath), so the name
+  // comes from that file, not from the URL's encoded spelling.
+  const path = sessionFile.startsWith("file://") ? fileURLToPath(sessionFile) : sessionFile;
+  return `paco-session-${basename(path, ".jsonl")}.html`;
 }
 
-function rewriteLoginHelp(text: string): string {
+/**
+ * Dogfood D55: swaps Pi's login guidance for Paco's in text on its way to the user (a TUI notice or
+ * error line, Pi's stderr, and Pi's JSON lines on stdout, where it arrives JSON-escaped). The error
+ * before it ("No API key found for ...") is kept as it is. Plain or colored line by line by chalk
+ * (D57); Paco's guidance is one line, so the codes inside Pi's go with it.
+ */
+export function rewritePiText(text: string): string {
   if (!text.includes("Use /login to log into a provider")) return text;
   const pi = piProviderLoginHelp();
   const piJson = JSON.stringify(pi).slice(1, -1);
@@ -122,6 +129,6 @@ function rewriteStream(stream: NodeJS.WriteStream, rewrite: (text: string) => st
  * replaced; everything around it passes through unchanged.
  */
 export function rewritePiOutput(): void {
-  rewriteStream(process.stderr, rewritePiText);
+  rewriteStream(process.stderr, rewritePiDiagnostics);
   rewriteStream(process.stdout, rewritePiText);
 }

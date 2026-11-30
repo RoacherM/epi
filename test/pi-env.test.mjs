@@ -192,14 +192,17 @@ test("isolatePiEnvironment: an unusable PACO_HOME leaves the agent dir unset; PA
 
 // Issue #18: the dispatch extension's own PI_DISPATCH_* settings are isolated like Pi's, its
 // process bookkeeping is not (src/pi-env.ts DISPATCH_ENV_RULES).
-test("isolatePiEnvironment: PI_DISPATCH_* settings come only from PACO_DISPATCH_*; bookkeeping passes through", () => {
-  const env = {
-    PI_DISPATCH_DEPTH: "1", PI_DISPATCH_INBOX: "shell", PI_DISPATCH_WORKER_EXTENSIONS: "/x.mjs",
-    PI_DISPATCH_COOKIE: "cookie", PI_DISPATCH_PGID_LEDGER: "/ledger", PACO_DISPATCH_INBOX: "paco", PACO_HOME: "relative",
-  };
-  isolatePiEnvironment(env);
-  assert.deepEqual(env, {
-    PI_DISPATCH_INBOX: "paco", PI_DISPATCH_COOKIE: "cookie", PI_DISPATCH_PGID_LEDGER: "/ledger",
+test("isolatePiEnvironment: PI_DISPATCH_* settings come only from Paco's names; a worker's depth and bookkeeping pass through", () => {
+  const leftovers = { PI_DISPATCH_DEPTH: "1", PI_DISPATCH_INBOX: "shell", PI_DISPATCH_WORKER_EXTENSIONS: "/x.mjs", PACO_DISPATCH_INBOX: "paco", PACO_HOME: "relative" };
+  const shell = { ...leftovers };
+  isolatePiEnvironment(shell);
+  assert.deepEqual(shell, { PI_DISPATCH_INBOX: "paco", PACO_DISPATCH_INBOX: "paco", PACO_HOME: "relative" });
+
+  // Inside a dispatch worker: the worker host's cookie comes with its depth marker.
+  const worker = { ...leftovers, PI_DISPATCH_COOKIE: "cookie", PI_DISPATCH_PGID_LEDGER: "/ledger" };
+  isolatePiEnvironment(worker);
+  assert.deepEqual(worker, {
+    PI_DISPATCH_DEPTH: "1", PI_DISPATCH_INBOX: "paco", PI_DISPATCH_COOKIE: "cookie", PI_DISPATCH_PGID_LEDGER: "/ledger",
     PACO_DISPATCH_INBOX: "paco", PACO_HOME: "relative",
   });
 });
@@ -221,12 +224,13 @@ function declaredTools(t, env) {
   return JSON.parse(readFileSync(capture, "utf8")).tools;
 }
 
-test("PI_DISPATCH_DEPTH and PI_DISPATCH_INBOX left in the shell do not change the model's tools; PACO_DISPATCH_* do", (t) => {
+test("PI_DISPATCH_DEPTH and PI_DISPATCH_INBOX left in the shell do not change the model's tools; a worker's depth and PACO_DISPATCH_INBOX do", (t) => {
   const clean = declaredTools(t, {});
   assert.ok(clean.includes("task"), clean.join(","));
   assert.equal(clean.includes("outbox"), false, clean.join(","));
   assert.deepEqual(declaredTools(t, { PI_DISPATCH_DEPTH: "1", PI_DISPATCH_INBOX: "shell-inbox" }), clean);
 
-  assert.equal(declaredTools(t, { PACO_DISPATCH_DEPTH: "1" }).includes("task"), false);
+  // A paco started inside a dispatch worker (any worker: the cookie comes from the worker host).
+  assert.equal(declaredTools(t, { PI_DISPATCH_DEPTH: "1", PI_DISPATCH_COOKIE: "worker-cookie" }).includes("task"), false);
   assert.ok(declaredTools(t, { PACO_DISPATCH_INBOX: "paco-inbox" }).includes("outbox"));
 });

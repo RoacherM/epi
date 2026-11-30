@@ -8,7 +8,6 @@ import type { AgentSession, InlineExtension, SettingsManager } from "@earendil-w
 
 import { readPreloadedSkills, resolveAssembly, scopeAssemblyForTask, type ResolvedAssembly, type TaskAssemblyScope } from "./assembly.js";
 import { resolveWorkerTools, type CreateWorkerSession, type WorkerCapsule } from "./extensions/dispatch/protocol.js";
-import { DISPATCH_DEPTH_ENV } from "./extensions/dispatch/types.js";
 import { buildInlineExtensions } from "./extensions/index.js";
 import { childProjectTrust } from "./project.js";
 import { notRunningWarnings, settleRegisteredProviders } from "./provider-startup.js";
@@ -85,11 +84,6 @@ function buildWorkerFactories(
 }
 
 export const createWorkerSession: CreateWorkerSession = async (capsule, extensions, sdk) => {
-  // Commands this worker runs inherit the worker host's depth marker under Paco's name too: paco's
-  // entry keeps only PACO_DISPATCH_DEPTH (src/pi-env.ts DISPATCH_ENV_RULES), and a paco started from
-  // a worker must still be unable to delegate (docs/dispatch-design.md §2.2).
-  const depth = process.env[DISPATCH_DEPTH_ENV];
-  if (depth !== undefined) process.env.PACO_DISPATCH_DEPTH = depth;
   const options = workerOptions(capsule);
   const assembly = workerAssembly(capsule, options);
   const preloaded = Array.isArray(options.skills) ? readPreloadedSkills(assembly) : [];
