@@ -1,6 +1,6 @@
 # 更新记录
 
-记录 Paco（0.2.10 及以前叫 Epi）各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.md#benchmarkfrontierharness-eval-v11)。
+记录 Paco（0.2.10 及以前叫 Epi）各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.zh-CN.md#benchmarkfrontierharness-eval-v11)。
 
 **未发布：改名 Paco，独立的系统提示词与配置目录（Issue #18，决策 NM4、NM5）**
 
@@ -33,7 +33,7 @@
 
 - **无头模式 `bash({ isDaemon: true })` 跨退出保活（`#16`）**：根会话在 `epi -p`、`--mode json` 与 `pi -p -e` 正常退出时自动将运行中的守护进程解绑保留（`detached: true`，关闭父侧 `stdin` 并 `unref` 子进程句柄，零事件循环挂起），后续同 `EPI_HOME` 启动的 `reconcile()` 不再将其误判为崩溃孤儿清扫；`--continue` 恢复原会话后仍可用 `task_status` 查看退出后日志或用 `task_cancel` 显式停止。交互式 TUI、RPC、Worker 子代理退出与信号中断仍全量终止进程树。
 - **守护进程日志文件描述符直连防 `SIGPIPE`**：`isDaemon: true` 在启动时将 `stdout`/`stderr` 直接绑定至 `<stateDir>/bg/<id>.log`（`O_APPEND`，按偏移读取尾部 `64 KiB`），宿主退出后常驻 HTTP/gRPC 服务持续输出访问日志不会触发 `SIGPIPE` 或 `EPIPE`。
-- **FrontierHarness Eval v1.1 四模型评测验证**：基于 `0.2.8`（Pi SDK `1.4.0`）在 4 个开源模型（DeepSeek-V4.1-Flash-1017 `69.4%`、GLM-5.3-Flash `67.7%`、GLM-5.3 `64.5%`、Muse-Spark-1.2 `54.8%`）上完成 `62 × 1 × 4 = 248` 题全量自测（`infra = 0`），四模型均分 **64.1%（159/248）**，全模型跑赢底层原生 Pi `1.4.0`（均分 57.6%，**+6.6pp**），详见 [README Benchmark 表格](README.md#benchmarkfrontierharness-eval-v11)。
+- **FrontierHarness Eval v1.1 四模型评测验证**：基于 `0.2.8`（Pi SDK `1.4.0`）在 4 个开源模型（DeepSeek-V4.1-Flash-1017 `69.4%`、GLM-5.3-Flash `67.7%`、GLM-5.3 `64.5%`、Muse-Spark-1.2 `54.8%`）上完成 `62 × 1 × 4 = 248` 题全量自测（`infra = 0`），四模型均分 **64.1%（159/248）**，全模型跑赢底层原生 Pi `1.4.0`（均分 57.6%，**+6.6pp**），详见 [README Benchmark 表格](README.zh-CN.md#benchmarkfrontierharness-eval-v11)。
 
 **0.2.7：内置可移植异步调度与多代理协同引擎 `dispatch`（受管异步 `bash`、具名同伴共享看板、闹钟/收件箱与双页签视图）**
 
