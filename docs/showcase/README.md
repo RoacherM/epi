@@ -4,6 +4,7 @@
 
 | 版本 | 内容 |
 |---|---|
+| [0.3.1](0.3.1/README.md) | 新 logo：蓝头金喙的像素鹦鹉，启动页和 README 都只放鹦鹉，去掉紫色横杠 + π 和 `paco` 字标（决策 BR1） |
 | [0.3.0](0.3.0/README.md) | 改名 Epi → Paco（命令、`~/.paco`、`paco.json`、`PACO_*`、`paco:*`），运行状态目录改为 `~/.paco/state`；系统提示词、子代理契约与 `codemode` 说明都由 Paco 自己提供，模型、会话文件和导出里不再出现 SDK 的身份；启动页换成 `paco` 字标；从 Epi 0.2.10 用 `epi update` 升级与手动迁移说明 |
 | [0.2.10](0.2.10/README.md) | 异步调度路由与 KV-Cache 稳定化（DP2：`bash` `mode` 三态契约、根会话静态看板零 `setActiveTools` 抖动、`task` `role: "worker" \| "peer"` 与子代理精简）、`FixedPointGuard` 死循环提醒与 TUI `task_wait` 300s 预算钳制、无头 `Monitor` 收尾排空防重，以及 Magpie 会话亲和头与前向兼容。无界面变化 |
 | [0.2.9](0.2.9/README.md) | 免 Node.js 一键安装与 Bun 预打包通用归档发行（`install.sh` 自动托管校验版 Bun、零 registry 原子切换与 `N-1` 保留、`paco update` 原地升级、Bun `fd 3` 子代理协议修复），Pi SDK 升级至 `1.6.1`。无界面变化 |

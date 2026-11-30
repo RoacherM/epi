@@ -2,6 +2,12 @@
 
 记录 Paco（0.2.10 及以前叫 Epi）各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.zh-CN.md#benchmarkfrontierharness-eval-v11)。
 
+**0.3.1：新 logo，蓝头金喙的像素鹦鹉（决策 BR1）**
+
+[→ 特性展示](docs/showcase/0.3.1/README.md)
+
+- **启动页和 README 换成像素鹦鹉**：蓝色的头、金色张开的喙，取代原来的紫色横杠加蓝色 π 和 `paco` 字标。颜色取自主题，深浅主题自动跟随；开场流光照旧。终端太窄画不下鹦鹉时（hero 列不足 14 列）显示文字 `paco`。
+
 **0.3.0：改名 Paco，独立的系统提示词与配置目录（Issue #18，决策 NM4、NM5）**
 
 [→ 特性展示](docs/showcase/0.3.0/README.md)
