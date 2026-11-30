@@ -421,7 +421,7 @@ Pi 1.4 新增的 `Session share destination` 不显示：Paco 的 `/share` 固�
 
 ### 4.8 欢迎页
 
-- 这是界面自己的组件，数据来自 Paco 现有的运行时身份：PACO_HOME、Manifest 状态、已加载资源。排版按 grok 欢迎页（grok 笔记 2.4 节）：宽度 ≥90 列时 logo 和信息左右两栏，外加圆角框；窄屏时上下排列。
+- 这是界面自己的组件（`src/startup-page.ts`），数据来自 Paco 现有的运行时身份：Manifest 状态、已加载资源，加上当前模型。排版不带边框（决策 BR2）：左边鹦鹉，右边 `paco <版本>`、标语和 `model`/`config`/`project`（只在有项目 `paco.json` 或 `--no-project` 时）/`loaded` 事实行；需要动手时下面各一行下一步（`/login` 或 `/model`、创建 `paco.json` 再 `/reload`、`/trust`）。宽度 ≥54 列时左右排，16–53 列鹦鹉在上、文字在下，更窄只显示文字。完整清单在 `/paco`。
 - M2 完成后，交互模式不再经过 `piMain`，非交互模式又会被 `context.mode !== "tui"` 挡掉，所以 `paco:runtime` 里调用 `setHeader` 的代码再也执行不到。M2 时直接删掉这段；`startup-page.ts` 里整理身份数据的部分留给欢迎页复用。
 - 第一条消息发出后，欢迎页从消息区移除。
 

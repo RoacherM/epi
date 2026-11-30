@@ -12,7 +12,7 @@ import { createPacoTheme } from "../dist/tui/theme.js";
 import { createFlashState, disposeFlash, flashBlend, isFlashing, startFlash } from "../dist/tui/tools/flash.js";
 import { verbGroupLine } from "../dist/tui/tools/group.js";
 
-const { blendFg, FrameTicker, pulseRule } = motion;
+const { blendFg, FrameTicker } = motion;
 const theme = createPacoTheme("dark");
 const day = createPacoTheme("light");
 const plain = (line) => line.replace(/\x1b\[[0-9;]*m/g, "");
@@ -30,14 +30,8 @@ test("blendFg: the ends are the theme tokens themselves, the middle is a mix", (
   assert.notEqual(blendFg(day, "accent", "thinkingHigh", 0.5, "x"), middle);
 });
 
-test("pulseRule keeps the rule's width and line glyphs at every width and time", () => {
-  for (const width of [1, 12, 40, 80, 108]) {
-    for (const t of [0, 0.4, 1.3, 9.9, 4321.1]) {
-      const rule = pulseRule(theme, width, t);
-      assert.equal(piTui.visibleWidth(rule), width);
-      assert.match(plain(rule), /^[─━]+$/);
-    }
-  }
+test("the welcome page's pulsing rules are gone with its section headings (decision BR2)", () => {
+  assert.equal(motion.pulseRule, undefined);
 });
 
 test("the pulsing rail is gone: the spine's carriage replaced it (docs/tui-ctrl-o-per-block-design.md §9.1)", () => {

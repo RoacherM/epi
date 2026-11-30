@@ -141,7 +141,7 @@ describe("image numbering", { concurrency: Math.min(8, Math.max(2, availablePara
     const { marks } = await run([
       ["waitReady"], ["key", "ctrl+v"], pasted,
       ["key", "enter"], settled, ["mark", "sent1"],
-      ["type", "/new"], ["key", "enter"], ["waitFor", "Welcome back"], ["mark", "afterNew"],
+      ["type", "/new"], ["key", "enter"], ["waitFor", "Compose your own coding agent"], ["mark", "afterNew"],
       ["key", "ctrl+v"], pasted, ["mark", "chip"],
       ["key", "enter"], settled, ["mark", "sent2"],
       ["key", "ctrl+d"],
@@ -159,7 +159,7 @@ describe("image numbering", { concurrency: Math.min(8, Math.max(2, availablePara
       ["waitReady"],
       ["key", "ctrl+v"], pasted, ["key", "enter"], settled,
       ["key", "ctrl+v"], pasted, ["key", "enter"], settled,
-      ["type", "/new"], ["key", "enter"], ["waitFor", "Welcome back"],
+      ["type", "/new"], ["key", "enter"], ["waitFor", "Compose your own coding agent"],
       ["type", "b "], ["key", "ctrl+v"], pasted, ["key", "enter"], settled, ["mark", "inB"],
       ["type", "/resume"], ["key", "enter"], resumeList,
       ["key", "down"], ["key", "enter"], ["waitFor", "Resumed session."], ["mark", "afterResume"],
@@ -218,7 +218,7 @@ describe("image numbering", { concurrency: Math.min(8, Math.max(2, availablePara
     const { marks } = await run([
       ["waitReady"],
       ["key", "ctrl+v"], pasted, ["key", "enter"], settled,
-      ["type", "/new"], ["key", "enter"], ["waitFor", "Welcome back"],
+      ["type", "/new"], ["key", "enter"], ["waitFor", "Compose your own coding agent"],
       ["key", "ctrl+v"], pasted, ["key", "enter"], settled,
       ["type", "/clone"], ["key", "enter"], ["waitFor", "Cloned to new session."], ["mark", "afterClone"],
       ["key", "ctrl+v"], pasted, ["mark", "chip"],

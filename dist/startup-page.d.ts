@@ -11,7 +11,7 @@ export interface PacoStartupPageOptions {
 export declare function welcomeMotionStrength(elapsedMs: number): number;
 /** The static welcome page: the same layout as every animated frame, with nothing lit. */
 export declare function renderPacoStartupPage(identity: PacoRuntimeIdentity, theme: PacoStartupTheme, terminalWidth: number, options?: PacoStartupPageOptions): string[];
-/** One animated frame at `t` seconds: the logo shimmers and the section rules pulse, scaled by
- * `strength` (see welcomeMotionStrength). */
+/** One animated frame at `t` seconds: the parrot shimmers, scaled by `strength` (see
+ * welcomeMotionStrength). */
 export declare function renderAnimatedPacoStartupPage(identity: PacoRuntimeIdentity, theme: PacoStartupTheme & MotionTheme, terminalWidth: number, options: PacoStartupPageOptions, t: number, strength?: number): string[];
 //# sourceMappingURL=startup-page.d.ts.map

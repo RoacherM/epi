@@ -138,7 +138,7 @@ async function startOnFakeTerminal(t, args) {
   const exited = new Promise((resolve) => child.on("exit", (code) => resolve(code)));
   try {
     const deadline = Date.now() + 15_000;
-    while (!stdout.includes("ASSEMBLY")) {
+    while (!stdout.includes("Compose your own coding agent")) {
       if (Date.now() > deadline) throw new Error(`never drew the startup page; stderr: ${stderr}`);
       await new Promise((resolve) => setTimeout(resolve, 20));
     }

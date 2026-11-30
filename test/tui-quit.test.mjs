@@ -103,7 +103,7 @@ test("after Ctrl+G, the TUI redraws in full and quitting leaves nothing on the s
     ["key", "ctrl+c"], editorCleared, ["key", "ctrl+d"],
   ], { EDITOR: `${process.execPath} ${fakeEditor}` });
   assert.equal(result.exit, 0);
-  assert.match(result.screens.afterEdit.join("\n"), /paco v[\s\S]*FROM-EXTERNAL-EDITOR/);
+  assert.match(result.screens.afterEdit.join("\n"), /paco \d[\s\S]*FROM-EXTERNAL-EDITOR/);
   assert.equal(result.afterExit.buffer, "normal");
   assert.deepEqual(result.afterExit.screen.filter((row) => row !== ""), []);
 });
@@ -115,7 +115,7 @@ test("while suspended with Ctrl+Z the shell's screen is clean; after it, the TUI
   ], {}, ["--import", fakeSuspend]);
   assert.equal(result.exit, 0);
   assert.deepEqual(result.screens.suspended.filter((row) => row !== ""), []);
-  assert.match(result.screens.resumed.join("\n"), /paco v[\s\S]*❯ draft/);
+  assert.match(result.screens.resumed.join("\n"), /paco \d[\s\S]*❯ draft/);
   assert.equal(result.afterExit.buffer, "normal");
   assert.deepEqual(result.afterExit.screen.filter((row) => row !== ""), []);
 });

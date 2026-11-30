@@ -355,7 +355,7 @@ Extension 自己负责其配置文件的 schema 和 global/project 合并语义�
 
 `/reload` 复用同一个 `resolveAssembly` 闭包，因此会重新扫描这三个目录；Pi 的 `AgentSession.reload()`（`core/agent-session.js`）在 `resources_discover` 之前先 emit 完 `session_start(reason:"reload")`，`paco:runtime` 的 `session_start` handler 在这一步刷新 `activeAssembly`，所以新增的 skill 在同一次 `/reload` 就可见，不用等下一次。
 
-Provenance 通过 `paco --dry-run`（`skills[].discovered`）、`/paco`（`declaredResources.skillRoots[].discovered`）、启动页（"resources" 行的 "(N discovered)"）和 `paco list`（"Discovered skill roots:" 段）暴露。
+Provenance 通过 `paco --dry-run`（`skills[].discovered`）、`/paco`（`declaredResources.skillRoots[].discovered`）和 `paco list`（"Discovered skill roots:" 段）暴露。
 
 ## 8. Project Trust
 

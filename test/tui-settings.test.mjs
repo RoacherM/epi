@@ -397,8 +397,9 @@ test("Show hardware cursor ignores Pi's PI_HARDWARE_CURSOR: unset in settings.js
 
 test("Fullscreen copy on select: on when unset (decision T3), off at once from /settings, off from settings.json", (t) => {
   const OSC52 = "\x1b]52;c;";
-  // Drag across the startup page's first line: press, move with the button held, release.
-  const drag = [["raw", "\x1b[<0;5;4M"], ["raw", "\x1b[<32;30;4M"], ["raw", "\x1b[<0;30;4m"], ["wait", 300]];
+  // Drag across the startup page's first line (the parrot's top and "paco <version>"): press, move
+  // with the button held, release.
+  const drag = [["raw", "\x1b[<0;5;5M"], ["raw", "\x1b[<32;30;5M"], ["raw", "\x1b[<0;30;5m"], ["wait", 300]];
   const count = (text) => text.split(OSC52).length - 1;
 
   const live = makeEnv(t);
@@ -417,8 +418,8 @@ test("Fullscreen copy on select: on when unset (decision T3), off at once from /
 test("Ctrl+X copies the active selection when copy-on-select is off, otherwise the last reply (Pi's handleCopyCommand)", (t) => {
   const OSC52 = /\x1b\]52;c;([A-Za-z0-9+/=]*)\x07/g;
   const copied = (text) => [...text.matchAll(OSC52)].map((match) => Buffer.from(match[1], "base64").toString("utf8"));
-  // Drag across 1-based row `row`, columns 5-30: the startup page's box top, or "❯ hi" after a reply.
-  const drag = (row = 4) => [["raw", `\x1b[<0;5;${row}M`], ["raw", `\x1b[<32;30;${row}M`], ["raw", `\x1b[<0;30;${row}m`], ["wait", 300]];
+  // Drag across 1-based row `row`, columns 5-30: the startup page's first line, or "❯ hi" after a reply.
+  const drag = (row = 5) => [["raw", `\x1b[<0;5;${row}M`], ["raw", `\x1b[<32;30;${row}M`], ["raw", `\x1b[<0;30;${row}m`], ["wait", 300]];
   const reply = [["type", "hi"], ["key", "enter"], ["waitFor", "ECHO:hi"], ["wait", 200]];
   const ctrlX = [["key", "ctrl+x"], ["waitFor", "Copied!"]];
   const clipboard = (env) => {
@@ -435,7 +436,7 @@ test("Ctrl+X copies the active selection when copy-on-select is off, otherwise t
   assert.deepEqual(copied(selected.marks.dragged), [], "copy-on-select off: releasing the mouse copies nothing");
   const [text, ...more] = copied(after(selected.marks, "dragged", "copied"));
   assert.deepEqual(more, []);
-  assert.equal(text, selected.screens.dragged[3].slice(4, 30).trimEnd());
+  assert.equal(text, selected.screens.dragged[4].slice(4, 30).trimEnd());
   assert.equal(existsSync(offClip.file), false, "the selection, not the last reply");
 
   // Off, no selection: the last reply, with Pi's key confirmation.
