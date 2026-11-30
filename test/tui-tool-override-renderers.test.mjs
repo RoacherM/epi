@@ -1,6 +1,6 @@
 // An extension that re-registers a built-in tool name (bash, read, ...) without renderers of its own --
 // `pi.registerTool({ ...createBashTool(cwd), execute })`, as the minilfs extension does -- is drawn
-// with Epi's built-in renderers; one that brings its own renderCall/renderResult keeps them
+// with Paco's built-in renderers; one that brings its own renderCall/renderResult keeps them
 // (src/tui/transcript.ts `tool()`, docs/tui-design.md "工具内容怎么渲染").
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -12,22 +12,22 @@ import test from "node:test";
 
 import { createBashTool, initTheme } from "@earendil-works/pi-coding-agent";
 
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 import { Transcript } from "../dist/tui/transcript.js";
 import { removeTempDir } from "./helpers/temp-dir.mjs";
 
 initTheme("dark");
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const strip = (text) => text.replace(/\x1b\[[0-9;]*m|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, "");
 const harness = fileURLToPath(new URL("./fixtures/tui-harness.mjs", import.meta.url));
 const fixture = fileURLToPath(new URL("./fixtures/faux-bash-override.mjs", import.meta.url));
 
 test("real app: a bash override spread from createBashTool draws the command and the bar; success takes no row", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "epi-tui-override-"));
+  const root = mkdtempSync(join(tmpdir(), "paco-tui-override-"));
   t.after(() => removeTempDir(root));
   const home = join(root, "home");
-  mkdirSync(join(home, ".epi"), { recursive: true });
-  writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions: [fixture] }));
+  mkdirSync(join(home, ".paco"), { recursive: true });
+  writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fixture] }));
   // Wait for the settled marker instead of sleeping: the marker turns (`+`/`×`) while the call runs
   // and shakes for LANDING_MS (4 frames x TICK_MS = 320ms, src/tui/glyphs.ts) after it lands, so a
   // fixed sleep shorter than that can capture the turning frame rather than the settled glyph --
@@ -37,7 +37,7 @@ test("real app: a bash override spread from createBashTool draws the command and
   const steps = [["waitReady"], ["type", "go"], ["key", "enter"], ["waitFor", { regex: "OVERRIDE-DONE[\\s\\S]*Worked for" }, { screen: true }], ["waitFor", { regex: "├─\\$ printf" }, { screen: true }], ["screen", "done"], ["detach"]];
   const result = spawnSync(process.execPath, [harness], {
     cwd: root,
-    env: { PATH: process.env.PATH, HOME: home, EPI_HOME: join(home, ".epi"), EPI_OFFLINE: "1", EPI_TUI_HARNESS: JSON.stringify({ steps }) },
+    env: { PATH: process.env.PATH, HOME: home, PACO_HOME: join(home, ".paco"), PACO_OFFLINE: "1", PACO_TUI_HARNESS: JSON.stringify({ steps }) },
     encoding: "utf8",
     timeout: 60_000,
   });
@@ -46,7 +46,7 @@ test("real app: a bash override spread from createBashTool draws the command and
   const shown = screen.join("\n");
   const callRow = screen.find((row) => row.includes("override ran"));
   assert.ok(callRow !== undefined, shown);
-  assert.match(callRow, /├─\$ printf '%s-%s\\n' override ran +[▏▎▍▌▋▊▉█·]{4}$/, "Epi's bash call row: `$`, the command, the bar");
+  assert.match(callRow, /├─\$ printf '%s-%s\\n' override ran +[▏▎▍▌▋▊▉█·]{4}$/, "Paco's bash call row: `$`, the command, the bar");
   assert.doesNotMatch(shown, /override-ran/, "a successful collapsed result takes no row");
   assert.doesNotMatch(shown, /◆ bash|Ctrl\+O to expand/, "not the generic fallback");
 });
@@ -71,7 +71,7 @@ function runBash(definition, args = { command: "make all", elevated: true, reaso
   return t.root.render(80).map((row) => strip(row).trimEnd()).filter((row) => row.trim() !== "");
 }
 
-test("an override with no renderers (extra parameters included) gets Epi's bash renderers", () => {
+test("an override with no renderers (extra parameters included) gets Paco's bash renderers", () => {
   const { renderCall: _c, renderResult: _r, ...bare } = { ...createBashTool("/w"), execute: async () => ({ content: [] }) };
   assert.deepEqual(runBash(bare), [` ├─$ make all${" ".repeat(80 - 13 - 4)}██▏·`]);
 });
@@ -87,7 +87,7 @@ test("an override with only its own renderResult keeps the definition's renderer
   const own = { ...createBashTool("/w"), renderResult: () => ({ render: () => ["OWN RESULT"], invalidate() {} }) };
   const rows = runBash(own);
   assert.ok(rows.some((row) => row.includes("OWN RESULT")), rows.join("\n"));
-  assert.ok(rows.some((row) => /◆ bash$|bash$/.test(row.trim())), `no Epi call row: ${rows.join("\n")}`);
+  assert.ok(rows.some((row) => /◆ bash$|bash$/.test(row.trim())), `no Paco call row: ${rows.join("\n")}`);
 });
 
 test("an extension tool whose name is not a built-in, or is an Object.prototype key, keeps the generic fallback", () => {

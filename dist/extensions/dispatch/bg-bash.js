@@ -703,7 +703,7 @@ function runningResult(runtime, job) {
     return { content: [{ type: "text", text }], details: { dispatch: runtime.report(job.id).details } };
 }
 /** Pi's bash tool, with the dispatch parameters and a background-capable execution backend.
- * Omit Pi's built-in renderers so both Pi (`withBuiltInRenderers`) and Epi (`builtInToolRenderers`)
+ * Omit Pi's built-in renderers so both Pi (`withBuiltInRenderers`) and Paco (`builtInToolRenderers`)
  * attach their own native bash presentation automatically. */
 export function createDispatchBashTool(runtime, sessionId, syncWindowMs = DEFAULT_SYNC_WINDOW_MS) {
     const { renderCall: _rc, renderResult: _rr, ...base } = createBashToolDefinition(process.cwd());

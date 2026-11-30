@@ -1,8 +1,8 @@
 // Stage 1B of docs/dispatch-design.md: the fd 3 worker. A real `pi-worker.js` child runs a faux
 // model (loaded as an extension in both processes), talks to the parent only over fd 3 (stdout
 // noise cannot corrupt it), keeps itself alive through its own async bash, takes steers, and is
-// gated by verifyCommand. Plus the PI_DISPATCH_DEPTH seal, `/reload` reuse and the Epi adapter.
-// Offline: temp HOME / agent dir / EPI_HOME, loopback-free faux provider.
+// gated by verifyCommand. Plus the PI_DISPATCH_DEPTH seal, `/reload` reuse and the Paco adapter.
+// Offline: temp HOME / agent dir / PACO_HOME, loopback-free faux provider.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -14,7 +14,7 @@ import { Value } from "typebox/value";
 import dispatchExtension from "../dist/extensions/dispatch/index.js";
 import { TaskParameters } from "../dist/extensions/dispatch/task-tool.js";
 import { DISPATCH_RUNTIME_SYMBOL } from "../dist/extensions/dispatch/types.js";
-import { createEpiDispatchHost } from "../dist/extensions/dispatch-epi-host.js";
+import { createPacoDispatchHost } from "../dist/extensions/dispatch-paco-host.js";
 import { createFakePi, waitFor } from "./helpers/dispatch-fake-pi.mjs";
 import { mountRuntime, tempDir } from "./helpers/dispatch-runtime.mjs";
 
@@ -26,7 +26,7 @@ function piPrint(t, prompt) {
   const home = tempDir(t, "dispatch-worker-pi-");
   mkdirSync(join(home, "agent"), { recursive: true });
   return spawnSync(join(repoRoot, "node_modules", ".bin", "pi"), [
-    "-p", "--no-session", "-ne", "-e", faux, "-e", join(repoRoot, "dist", "extensions", "dispatch", "index.js"), "--model", "epi-faux/tools", prompt,
+    "-p", "--no-session", "-ne", "-e", faux, "-e", join(repoRoot, "dist", "extensions", "dispatch", "index.js"), "--model", "paco-faux/tools", prompt,
   ], {
     cwd: home, encoding: "utf8", timeout: 45_000,
     env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: join(home, "agent"), PI_OFFLINE: "1" },
@@ -48,7 +48,7 @@ test("pi -p: a background worker drains its own async bash, then the root drains
 
 async function poolFixture(t, extensionPaths = [faux], host = {}) {
   const fixture = await mountRuntime(t, { host: { workerExtensionPaths: extensionPaths, ...host } });
-  const start = (task, extra = {}) => fixture.runtime.pool.start({ task, cwd: fixture.root, inheritedModel: "epi-faux/tools", ...extra });
+  const start = (task, extra = {}) => fixture.runtime.pool.start({ task, cwd: fixture.root, inheritedModel: "paco-faux/tools", ...extra });
   return { ...fixture, start };
 }
 
@@ -141,28 +141,28 @@ test("the default export keeps one runtime per agent dir across /reload", (t) =>
   assert.ok(reloaded.tools.has("task"));
 });
 
-test("Epi host adapter: Epi state dir and presets, EpiConfigError, and the Epi worker bootstrap end to end", async (t) => {
-  const home = tempDir(t, "dispatch-epi-host-");
-  const epiHome = join(home, ".epi");
-  mkdirSync(join(epiHome, "agents"), { recursive: true });
-  mkdirSync(join(epiHome, "pi"), { recursive: true });
-  writeFileSync(join(epiHome, "epi.json"), JSON.stringify({ version: 1, extensions: [faux] }));
-  writeFileSync(join(epiHome, "agents", "helper.md"), "---\nname: helper\ndescription: Helps\n---\nBe brief.");
-  const host = createEpiDispatchHost({ epiHome, projectAgentsDir: undefined, projectTrusted: false, projectRoot: undefined }, () => undefined);
-  assert.equal(host.stateDir, join(epiHome, "runtime", "dispatch"));
-  assert.equal(host.createConfigError("x").name, "EpiConfigError");
+test("Paco host adapter: Paco state dir and presets, PacoConfigError, and the Paco worker bootstrap end to end", async (t) => {
+  const home = tempDir(t, "dispatch-paco-host-");
+  const pacoHome = join(home, ".paco");
+  mkdirSync(join(pacoHome, "agents"), { recursive: true });
+  mkdirSync(join(pacoHome, "state"), { recursive: true });
+  writeFileSync(join(pacoHome, "paco.json"), JSON.stringify({ version: 1, extensions: [faux] }));
+  writeFileSync(join(pacoHome, "agents", "helper.md"), "---\nname: helper\ndescription: Helps\n---\nBe brief.");
+  const host = createPacoDispatchHost({ pacoHome, projectAgentsDir: undefined, projectTrusted: false, projectRoot: undefined }, () => undefined);
+  assert.equal(host.stateDir, join(pacoHome, "runtime", "dispatch"));
+  assert.equal(host.createConfigError("x").name, "PacoConfigError");
   const savedHome = process.env.HOME;
-  const savedEpiHome = process.env.EPI_HOME;
+  const savedPacoHome = process.env.PACO_HOME;
   process.env.HOME = home;
-  process.env.EPI_HOME = epiHome;
+  process.env.PACO_HOME = pacoHome;
   t.after(() => {
     process.env.HOME = savedHome;
-    if (savedEpiHome === undefined) delete process.env.EPI_HOME;
-    else process.env.EPI_HOME = savedEpiHome;
+    if (savedPacoHome === undefined) delete process.env.PACO_HOME;
+    else process.env.PACO_HOME = savedPacoHome;
   });
   const { runtime } = await mountRuntime(t, { stateDir: home, host: { ...host, agentsDirs: host.agentsDirs } });
   assert.deepEqual(runtime.agents().map((agent) => agent.name), ["helper"]);
-  const job = runtime.pool.start({ task: "child-simple via epi", cwd: home, agent: "helper", inheritedModel: "epi-faux/tools" });
+  const job = runtime.pool.start({ task: "child-simple via paco", cwd: home, agent: "helper", inheritedModel: "paco-faux/tools" });
   const done = await runtime.pool.wait(job.id);
   assert.equal(done.status, "completed", done.error);
   assert.match(done.result, /CHILD-ANSWER-42/);

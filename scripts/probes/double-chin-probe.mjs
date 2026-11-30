@@ -9,8 +9,8 @@
 //   node scripts/probes/double-chin-probe.mjs --capture <file> [--cols 120] [--rows 40]
 //       回放真实终端抓到的 PI_TUI_WRITE_LOG（原始 ANSI 字节），逐帧做同样的分类。
 //       这是在你自己的机器上抓「双下巴」现场的办法：
-//         PI_TUI_WRITE_LOG=/tmp/epi-capture epi      # 复现问题后退出
-//         node scripts/probes/double-chin-probe.mjs --capture /tmp/epi-capture/tui-*.log
+//         PI_TUI_WRITE_LOG=/tmp/paco-capture paco      # 复现问题后退出
+//         node scripts/probes/double-chin-probe.mjs --capture /tmp/paco-capture/tui-*.log
 //
 // 为什么值得单独一个探针：`doRender()` 只在行内容变化时重画该行，所以「本该清掉却没清」
 // 的行不会出现在后续输出里，只能在**屏幕快照**上看见。用户报的正是屏幕快照。
@@ -189,19 +189,19 @@ const SCENARIOS = [
 ];
 
 function runScenario(scenario) {
-  const root = mkdtempSync(join(tmpdir(), "epi-chin-"));
+  const root = mkdtempSync(join(tmpdir(), "paco-chin-"));
   const home = join(root, "home");
-  mkdirSync(join(home, ".epi"), { recursive: true });
+  mkdirSync(join(home, ".paco"), { recursive: true });
   const extensions = scenario.extensions ?? [FAUX_QUEUE];
-  writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions }));
+  writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions }));
   const result = spawnSync(process.execPath, [HARNESS], {
     cwd: root,
     env: {
       PATH: process.env.PATH,
       HOME: home,
-      EPI_HOME: join(home, ".epi"),
-      EPI_OFFLINE: "1",
-      EPI_TUI_HARNESS: JSON.stringify({
+      PACO_HOME: join(home, ".paco"),
+      PACO_OFFLINE: "1",
+      PACO_TUI_HARNESS: JSON.stringify({
         steps: scenario.steps,
         args: ["--no-project"],
         columns: scenario.cols,
@@ -267,7 +267,7 @@ if (capturePath !== undefined) {
   if (frameCount === 0) {
     // 没有 synchronized-output 标记 = 不是一个 pi-tui alt-screen 抓包（空文件、抓错了进程、
     // 或者用 PI_TUI_WRITE_LOG 指向了目录但目录里还没文件）。不当作“通过”。
-    console.log("\n结论：抓包里没有可供分析的帧；确认文件来自 Epi 的 alt-screen 运行。");
+    console.log("\n结论：抓包里没有可供分析的帧；确认文件来自 Paco 的 alt-screen 运行。");
     process.exit(2);
   }
   if (findings.length === 0) {

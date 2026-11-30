@@ -4,7 +4,7 @@
 
 起因：用户在 230 列终端里看一轮 5 条 bash 的会话，判断「特别的乱，除了没有颜色区分以外，这种大段的片段感觉有问题」。前一轮色彩提案（[notes/research-tui-visual-style.md](notes/research-tui-visual-style.md)）和三个排版提案（A 限宽 / B 归组 / C 摘要）都被否掉——理由是**它们都在优化"展开之后"的形态**。
 
-## 1. 真正的病因：Epi 只有两态
+## 1. 真正的病因：Paco 只有两态
 
 `Ctrl+O` 是全局开关（`app.ts:391-393` → `transcript.setToolsExpanded`），一按下去**整条对话**所有工具调用同时展开（`transcript.ts:403,463`）。所以：
 
@@ -44,7 +44,7 @@
 | **2b 只展开光标/鼠标选中的块** | 需要块级选中状态，键盘要加导航 | 最接近 grok，但改动最大（新增选中态 + 焦点 + 鼠标契约） |
 | **2c 保留全展开，另加逐块** | Ctrl+O 仍是全开；新增 Enter/点击逐块 | 最保守，不改现有行为；但"乱"的输入路径没关掉，只是多了一条出路 |
 
-Epi 已经有逐块查看能力：点击/Enter 打开 inspector（`block.ts:60` 的 `InspectTarget`）。2b 本质上是把这个能力提到 Ctrl+O。
+Paco 已经有逐块查看能力：点击/Enter 打开 inspector（`block.ts:60` 的 `InspectTarget`）。2b 本质上是把这个能力提到 Ctrl+O。
 
 **已选 2a**（用户确认 2026-10-29）：改动最小（只动 expand 的目标集合，不动选中/焦点），语义和 grok 一致，一步就把"一屏灰墙"关掉。
 

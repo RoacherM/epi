@@ -14,14 +14,15 @@ import {
 import { findNearestProjectManifest } from "../project.js";
 import { FixedPointGuard, rawResultKey, REPEAT_NOTE } from "../repeat-guard.js";
 import {
-  createEpiRuntimeIdentity,
-  createEpiRuntimeReport,
+  createPacoRuntimeIdentity,
+  createPacoRuntimeReport,
   normalizeLoadedSkills,
-  renderEpiRuntimePrompt,
-  type EpiPromptAudience,
-  type EpiRuntimeIdentity,
+  renderPacoRuntimePrompt,
+  type PacoPromptAudience,
+  type PacoRuntimeIdentity,
 } from "../runtime-identity.js";
-import { renderAnimatedEpiStartupPage, renderEpiStartupPage, welcomeMotionStrength } from "../startup-page.js";
+import { renderPacoBasePrompt } from "../system-prompt.js";
+import { renderAnimatedPacoStartupPage, renderPacoStartupPage, welcomeMotionStrength } from "../startup-page.js";
 import { FrameTicker, motionTime } from "../tui/motion.js";
 import { crossProjectRefusal, type ProjectIdentity } from "../tui/project-guard.js";
 import { readUpdateCache, refreshUpdateCache, updateNotice } from "../update.js";
@@ -31,7 +32,7 @@ import { initialLedgerOffset, inspectNewBackgroundPgids } from "./dispatch/reape
 const HEADER_FRAME_MS = 42;
 
 export interface UpdateCheckOptions {
-  epiHome: string;
+  pacoHome: string;
   currentVersion: string;
   disabled: boolean;
 }
@@ -57,10 +58,10 @@ function reloadableAssembly(initial: ResolvedAssembly, next: ResolvedAssembly): 
   };
 }
 
-/** `--verbose` in Epi's TUI (docs/cli-design.md §2): the startup details Pi's own verbose startup
- * shows (dist/modes/interactive/interactive-mode.js), reduced to what Epi tracks -- loaded
+/** `--verbose` in Paco's TUI (docs/cli-design.md §2): the startup details Pi's own verbose startup
+ * shows (dist/modes/interactive/interactive-mode.js), reduced to what Paco tracks -- loaded
  * resources, model, session -- shown as transcript notices via `context.ui.notify`, the same path
- * `/epi`'s manifest-reload notice uses. Non-interactive runs (`-p`, `--mode json/rpc`) never build
+ * `/paco`'s manifest-reload notice uses. Non-interactive runs (`-p`, `--mode json/rpc`) never build
  * this extension against a "tui" context, so nothing extra prints there; `--verbose` reaches Pi's
  * own piMain unchanged for that path. */
 function notifyVerboseStartup(assembly: ResolvedAssembly, context: ExtensionContext): void {
@@ -81,7 +82,7 @@ function notifyVerboseStartup(assembly: ResolvedAssembly, context: ExtensionCont
 
 function installStartupHeader(
   context: ExtensionContext,
-  getIdentity: () => EpiRuntimeIdentity,
+  getIdentity: () => PacoRuntimeIdentity,
   onNewTicker: (ticker: FrameTicker) => void,
 ): void {
   context.ui.setHeader((tui, theme) => {
@@ -101,10 +102,10 @@ function installStartupHeader(
           : { modelName: model.name, modelProvider: model.provider, modelId: model.id };
         if (strength === 0) {
           ticker.stop();
-          return renderEpiStartupPage(getIdentity(), theme, width, pageOptions);
+          return renderPacoStartupPage(getIdentity(), theme, width, pageOptions);
         }
         ticker.rendered();
-        return renderAnimatedEpiStartupPage(getIdentity(), theme, width, pageOptions, motionTime(now), strength);
+        return renderAnimatedPacoStartupPage(getIdentity(), theme, width, pageOptions, motionTime(now), strength);
       },
       invalidate() {},
     };
@@ -216,7 +217,7 @@ function installRepeatGuard(pi: ExtensionAPI): () => void {
 function installBashExecutionGuard(pi: ExtensionAPI): () => void {
   const calls = new Map<string, { contract: BashContract; defaulted: boolean; managedAlternative: string }>();
   const activeCallIds = new Set<string>();
-  const ledgerPath = process.env.PI_DISPATCH_PGID_LEDGER ?? process.env.EPI_PGID_LEDGER;
+  const ledgerPath = process.env.PI_DISPATCH_PGID_LEDGER ?? process.env.PACO_PGID_LEDGER;
   const warnedPgids = new Set<number>();
   let ledgerOffset = initialLedgerOffset(ledgerPath);
 
@@ -283,24 +284,26 @@ function installBashExecutionGuard(pi: ExtensionAPI): () => void {
 }
 
 function createSystemPromptExtension(
-  getState: () => { assembly: ResolvedAssembly; identity: EpiRuntimeIdentity },
+  getState: () => { assembly: ResolvedAssembly; identity: PacoRuntimeIdentity },
   role: "root" | "subagent",
 ): InlineExtension {
-  // Returning `systemPrompt` makes Pi force the prompt text (core/extensions/runner.js
-  // emitBeforeAgentStart), so `sections` edits by any later before_agent_start handler -- Pi's MCP
+  // Returning `systemPrompt` makes the SDK force the prompt text (core/extensions/runner.js
+  // emitBeforeAgentStart), so `sections` edits by any later before_agent_start handler -- the MCP
   // `mcp_servers` list among them -- never reach the model. Hence a separate extension placed last.
+  // The base is Paco's own prompt rebuilt from `systemPromptOptions` (src/system-prompt.ts), never
+  // the SDK's default text.
   return {
-    name: "epi:system-prompt",
+    name: "paco:system-prompt",
     factory(pi) {
       pi.on("before_agent_start", (event, ctx) => {
         const { assembly, identity } = getState();
         const loadedSkills = normalizeLoadedSkills(event.systemPromptOptions.skills);
-        const audience: EpiPromptAudience = role === "subagent"
+        const audience: PacoPromptAudience = role === "subagent"
           ? "subagent"
           : ctx?.mode === "print" || ctx?.mode === "json" ? "headless-root" : "interactive-root";
-        const promptParts = [event.systemPrompt];
+        const promptParts = [renderPacoBasePrompt(event.systemPromptOptions)];
         if (assembly.rulesText.length > 0) promptParts.push(assembly.rulesText);
-        promptParts.push(renderEpiRuntimePrompt(identity, loadedSkills, audience));
+        promptParts.push(renderPacoRuntimePrompt(identity, loadedSkills, audience));
         return { systemPrompt: promptParts.join("\n\n") };
       });
     },
@@ -313,66 +316,65 @@ function showStartupUpdateNotice(
   isSessionActive: () => boolean,
 ): void {
   if (updateCheck === undefined || updateCheck.disabled) return;
-  const { epiHome, currentVersion } = updateCheck;
+  const { pacoHome, currentVersion } = updateCheck;
   const show = (notice: string | undefined) => {
     if (notice !== undefined && isSessionActive()) {
-      context.ui.setStatus("epi-update", context.ui.theme.fg("warning", notice));
+      context.ui.setStatus("paco-update", context.ui.theme.fg("warning", notice));
     }
   };
-  show(updateNotice(readUpdateCache(epiHome), currentVersion));
-  void refreshUpdateCache({ epiHome }).then((cache) => show(updateNotice(cache, currentVersion)));
+  show(updateNotice(readUpdateCache(pacoHome), currentVersion));
+  void refreshUpdateCache({ pacoHome }).then((cache) => show(updateNotice(cache, currentVersion)));
 }
 
 function reloadAssemblyState(
-  initialIdentity: EpiRuntimeIdentity,
+  initialIdentity: PacoRuntimeIdentity,
   initialAssembly: ResolvedAssembly,
   resolveAssembly: () => ResolvedAssembly,
   context: ExtensionContext,
   showSuccess: boolean,
-): { assembly: ResolvedAssembly; identity: EpiRuntimeIdentity } | undefined {
+): { assembly: ResolvedAssembly; identity: PacoRuntimeIdentity } | undefined {
   try {
     const resolved = resolveAssembly();
     const extensionsChanged = extensionSelectionChanged(initialAssembly, resolved);
     const assembly = reloadableAssembly(initialAssembly, resolved);
-    const identity = createEpiRuntimeIdentity({
-      epiVersion: initialIdentity.runtime.version,
-      piVersion: initialIdentity.runtime.engineVersion,
-      epiHome: initialIdentity.paths.epiHome,
+    const identity = createPacoRuntimeIdentity({
+      pacoVersion: initialIdentity.runtime.version,
+      pacoHome: initialIdentity.paths.pacoHome,
       assembly,
     });
     if (showSuccess) {
-      const summary = `Epi reloaded ${assembly.rules.length} rule files and ${assembly.skills.length} skill roots.`;
+      const summary = `Paco reloaded ${assembly.rules.length} rule files and ${assembly.skills.length} skill roots.`;
       context.ui.notify(
-        extensionsChanged ? `${summary} Extension changes require restarting Epi.` : summary,
+        extensionsChanged ? `${summary} Extension changes require restarting Paco.` : summary,
         extensionsChanged ? "warning" : "info",
       );
     }
     return { assembly, identity };
   } catch (error) {
-    context.ui.notify(`Epi Manifest reload failed: ${errorMessage(error)}`, "error");
+    context.ui.notify(`Paco Manifest reload failed: ${errorMessage(error)}`, "error");
     return undefined;
   }
 }
 
-export interface EpiRuntimeExtensions {
-  /** Identity, Skill roots, `/epi`, startup page; first in the inline list. */
+export interface PacoRuntimeExtensions {
+  /** Identity, Skill roots, `/paco`, startup page; first in the inline list. */
   runtime: InlineExtension;
   /** Appends Rules and the runtime contract in before_agent_start; must be last in the inline list. */
   systemPrompt: InlineExtension;
 }
 
-export interface EpiRuntimeExtensionOptions {
+export interface PacoRuntimeExtensionOptions {
   updateCheck?: UpdateCheckOptions | undefined;
   verbose?: boolean | undefined;
   role?: "root" | "subagent" | undefined;
 }
 
-export function createEpiRuntimeExtensions(
-  initialIdentity: EpiRuntimeIdentity,
+export function createPacoRuntimeExtensions(
+  initialIdentity: PacoRuntimeIdentity,
   initialAssembly: ResolvedAssembly,
   resolveAssembly: () => ResolvedAssembly = () => initialAssembly,
-  options: EpiRuntimeExtensionOptions = {},
-): EpiRuntimeExtensions {
+  options: PacoRuntimeExtensionOptions = {},
+): PacoRuntimeExtensions {
   const { updateCheck, verbose = false, role = "root" } = options;
   // The last valid assembly: replaced only by a successful Manifest refresh, read by the runtime
   // and system-prompt extensions. It lives outside the factories on purpose: Pi re-runs them on
@@ -386,7 +388,7 @@ export function createEpiRuntimeExtensions(
   let launchProject: ProjectIdentity | undefined;
 
   const runtime: InlineExtension = {
-    name: "epi:runtime",
+    name: "paco:runtime",
     factory(pi) {
       let sessionActive = false;
       let headerTicker: FrameTicker | undefined;
@@ -437,12 +439,12 @@ export function createEpiRuntimeExtensions(
 
       pi.on("resources_discover", () => ({ skillPaths: activeAssembly.skills.map((skill) => skill.value) }));
 
-      pi.registerCommand("epi", {
-        description: "Show the authoritative Epi runtime and resource inventory",
+      pi.registerCommand("paco", {
+        description: "Show the authoritative Paco runtime and resource inventory",
         handler: async (_args, context) => {
           const loadedSkills = normalizeLoadedSkills(context.getSystemPromptOptions().skills);
-          const report = createEpiRuntimeReport(activeIdentity, loadedSkills);
-          pi.sendMessage({ customType: "epi-runtime", content: JSON.stringify(report, null, 2), display: true, details: report });
+          const report = createPacoRuntimeReport(activeIdentity, loadedSkills);
+          pi.sendMessage({ customType: "paco-runtime", content: JSON.stringify(report, null, 2), display: true, details: report });
         },
       });
     },

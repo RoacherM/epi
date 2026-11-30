@@ -4,9 +4,9 @@ set -eu
 # Placeholders below are filled in by scripts/release.mjs when it renders this file as a release
 # asset -- the repo copy is a template, never a real version/hash. Running the repo copy unrendered
 # fails the SHA-256 format check further down with a clear message.
-EPI_VERSION="__EPI_VERSION__"
-DEFAULT_DOWNLOAD_URL="https://github.com/RoacherM/epi/releases/download/v${EPI_VERSION}/epi-${EPI_VERSION}-bundle.tar.gz"
-DEFAULT_PACKAGE_SHA256="__EPI_PACKAGE_SHA256__"
+PACO_VERSION="__PACO_VERSION__"
+DEFAULT_DOWNLOAD_URL="https://github.com/RoacherM/epi/releases/download/v${PACO_VERSION}/paco-${PACO_VERSION}-bundle.tar.gz"
+DEFAULT_PACKAGE_SHA256="__PACO_PACKAGE_SHA256__"
 
 # Pinned Bun runtime downloaded privately into <install-dir>/runtime/bun only when no usable Bun
 # (>= MIN_BUN_VERSION) is already installed on the machine. Checksums come from oven-sh/bun's
@@ -16,7 +16,7 @@ MIN_BUN_VERSION="1.2.0"
 DEFAULT_BUN_BASE_URL="https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}"
 
 die() {
-  printf 'epi installer: %s\n' "$*" >&2
+  printf 'paco installer: %s\n' "$*" >&2
   exit 1
 }
 
@@ -25,13 +25,13 @@ show_usage() {
 Usage: install.sh [options]
 
 Options:
-  -d, --dir <path>    Directory to install the `epi` launcher (default: ~/.local/bin)
+  -d, --dir <path>    Directory to install the `paco` launcher (default: ~/.local/bin)
   -h, --help          Show this help message
 
 Environment:
-  EPI_BIN_DIR         Same as --dir
-  EPI_INSTALL_DIR     Base directory for Epi releases and private Bun runtime (default: ~/.epi)
-  EPI_BUN             Explicit path to a `bun` executable (skips detection/download)
+  PACO_BIN_DIR         Same as --dir
+  PACO_INSTALL_DIR     Base directory for Paco releases and private Bun runtime (default: ~/.paco)
+  PACO_BUN             Explicit path to a `bun` executable (skips detection/download)
 EOF
 }
 
@@ -179,12 +179,12 @@ ensure_bun() {
   tmp_dir=$2
   private_bun="$install_dir/runtime/bun/bin/bun"
 
-  explicit_bun=${EPI_BUN:-${EPI_LAUNCHER_BUN:-}}
-  if [ -n "${EPI_BUN:-}" ]; then
-    [ -x "$EPI_BUN" ] || die "EPI_BUN is not executable: $EPI_BUN"
-    bun_meets_version "$EPI_BUN" "$MIN_BUN_VERSION" || \
-      die "EPI_BUN must be Bun >=$MIN_BUN_VERSION (got $($EPI_BUN --version 2>/dev/null || printf unknown))"
-    printf '%s\n' "$EPI_BUN"
+  explicit_bun=${PACO_BUN:-${PACO_LAUNCHER_BUN:-}}
+  if [ -n "${PACO_BUN:-}" ]; then
+    [ -x "$PACO_BUN" ] || die "PACO_BUN is not executable: $PACO_BUN"
+    bun_meets_version "$PACO_BUN" "$MIN_BUN_VERSION" || \
+      die "PACO_BUN must be Bun >=$MIN_BUN_VERSION (got $($PACO_BUN --version 2>/dev/null || printf unknown))"
+    printf '%s\n' "$PACO_BUN"
     return 0
   fi
 
@@ -213,9 +213,9 @@ ensure_bun() {
 
   target=$(detect_bun_target)
   bun_asset="bun-${target}.zip"
-  bun_base_url=${EPI_BUN_BASE_URL:-$DEFAULT_BUN_BASE_URL}
+  bun_base_url=${PACO_BUN_BASE_URL:-$DEFAULT_BUN_BASE_URL}
   bun_url="${bun_base_url%/}/${bun_asset}"
-  bun_expected_sha256=${EPI_BUN_SHA256:-$(bun_sha256_for_target "$target")}
+  bun_expected_sha256=${PACO_BUN_SHA256:-$(bun_sha256_for_target "$target")}
 
   case "$bun_expected_sha256" in
     *[!0-9a-f]* | '') die "invalid Bun SHA-256: $bun_expected_sha256" ;;
@@ -264,16 +264,16 @@ done
 require_command curl
 require_command tar
 
-download_url=${EPI_DOWNLOAD_URL:-$DEFAULT_DOWNLOAD_URL}
-expected_sha256=${EPI_PACKAGE_SHA256:-$DEFAULT_PACKAGE_SHA256}
+download_url=${PACO_DOWNLOAD_URL:-$DEFAULT_DOWNLOAD_URL}
+expected_sha256=${PACO_PACKAGE_SHA256:-$DEFAULT_PACKAGE_SHA256}
 
 case "$expected_sha256" in
   *[!0-9a-f]* | '') die "invalid package SHA-256: $expected_sha256" ;;
 esac
 [ "${#expected_sha256}" -eq 64 ] || die "invalid package SHA-256 length"
 
-bin_dir=${custom_dir:-${EPI_BIN_DIR:-${EPI_LAUNCHER_BIN_DIR:-$HOME/.local/bin}}}
-install_dir=${EPI_INSTALL_DIR:-${EPI_LAUNCHER_INSTALL_DIR:-${EPI_HOME:-$HOME/.epi}}}
+bin_dir=${custom_dir:-${PACO_BIN_DIR:-${PACO_LAUNCHER_BIN_DIR:-$HOME/.local/bin}}}
+install_dir=${PACO_INSTALL_DIR:-${PACO_LAUNCHER_INSTALL_DIR:-${PACO_HOME:-$HOME/.paco}}}
 
 case "$bin_dir" in
   /*) ;;
@@ -281,12 +281,12 @@ case "$bin_dir" in
 esac
 case "$install_dir" in
   /*) ;;
-  *) die "EPI_INSTALL_DIR must be an absolute path: $install_dir" ;;
+  *) die "PACO_INSTALL_DIR must be an absolute path: $install_dir" ;;
 esac
 
 umask 077
 tmp_root=${TMPDIR:-/tmp}
-tmp_dir=$(mktemp -d "${tmp_root%/}/epi-install.XXXXXX") || die "could not create a temporary directory"
+tmp_dir=$(mktemp -d "${tmp_root%/}/paco-install.XXXXXX") || die "could not create a temporary directory"
 stage_dir=""
 old_release_backup=""
 cleanup() {
@@ -303,23 +303,23 @@ trap cleanup 0 HUP INT TERM
 bun_bin=$(ensure_bun "$install_dir" "$tmp_dir")
 "$bun_bin" --version >/dev/null 2>&1 || die "Bun runtime at $bun_bin failed to execute"
 
-archive="$tmp_dir/epi-${EPI_VERSION}-bundle.tar.gz"
-printf 'Downloading Epi %s...\n' "$EPI_VERSION"
+archive="$tmp_dir/paco-${PACO_VERSION}-bundle.tar.gz"
+printf 'Downloading Paco %s...\n' "$PACO_VERSION"
 curl --proto '=https,file' --tlsv1.2 --fail --location --silent --show-error \
   "$download_url" --output "$archive"
 verify_sha256 "$archive" "$expected_sha256" "package"
 
-printf 'Installing Epi %s...\n' "$EPI_VERSION"
+printf 'Installing Paco %s...\n' "$PACO_VERSION"
 releases_dir="$install_dir/releases"
 mkdir -p "$releases_dir"
-stage_dir="$releases_dir/.tmp-${EPI_VERSION}-$$"
+stage_dir="$releases_dir/.tmp-${PACO_VERSION}-$$"
 rm -rf "$stage_dir"
 mkdir -p "$stage_dir"
 tar -xzf "$archive" --strip-components=1 -C "$stage_dir"
 [ -f "$stage_dir/dist/cli.js" ] || die "archive is missing dist/cli.js"
 
 # Record the previously active release so we keep N-1 on disk during upgrades (concurrently open
-# `epi` TUI sessions keep their files intact until closed).
+# `paco` TUI sessions keep their files intact until closed).
 prev_version=""
 if [ -L "$install_dir/current" ]; then
   prev_target=$(readlink "$install_dir/current" 2>/dev/null || true)
@@ -328,15 +328,15 @@ if [ -L "$install_dir/current" ]; then
   esac
 fi
 
-target_release="$releases_dir/${EPI_VERSION}"
+target_release="$releases_dir/${PACO_VERSION}"
 if [ -e "$target_release" ]; then
-  old_release_backup="$releases_dir/.old-${EPI_VERSION}-$$"
+  old_release_backup="$releases_dir/.old-${PACO_VERSION}-$$"
   rm -rf "$old_release_backup"
   mv "$target_release" "$old_release_backup"
 fi
 mv "$stage_dir" "$target_release"
 stage_dir=""
-ln -sfn "releases/${EPI_VERSION}" "$install_dir/current"
+ln -sfn "releases/${PACO_VERSION}" "$install_dir/current"
 if [ -n "$old_release_backup" ]; then
   rm -rf "$old_release_backup"
   old_release_backup=""
@@ -345,15 +345,15 @@ fi
 for entry in "$releases_dir"/*; do
   [ -e "$entry" ] || continue
   base=$(basename "$entry")
-  if [ "$base" != "$EPI_VERSION" ] && [ "$base" != "$prev_version" ]; then
+  if [ "$base" != "$PACO_VERSION" ] && [ "$base" != "$prev_version" ]; then
     rm -rf "$entry"
   fi
 done
 
 mkdir -p "$bin_dir"
 clean_bin_dir=${bin_dir%/}
-epi_bin="${clean_bin_dir}/epi"
-launcher_tmp="${clean_bin_dir}/.epi.tmp.$$"
+paco_bin="${clean_bin_dir}/paco"
+launcher_tmp="${clean_bin_dir}/.paco.tmp.$$"
 quoted_bin_dir=$(sh_quote "$clean_bin_dir")
 quoted_install_dir=$(sh_quote "$install_dir")
 quoted_bun_bin=$(sh_quote "$bun_bin")
@@ -363,8 +363,8 @@ set -eu
 BIN_DIR=${quoted_bin_dir}
 INSTALL_DIR=${quoted_install_dir}
 DETECTED_BUN=${quoted_bun_bin}
-if [ -n "\${EPI_BUN:-}" ] && [ -x "\$EPI_BUN" ]; then
-  BUN_BIN="\$EPI_BUN"
+if [ -n "\${PACO_BUN:-}" ] && [ -x "\$PACO_BUN" ]; then
+  BUN_BIN="\$PACO_BUN"
 elif [ -x "\$INSTALL_DIR/runtime/bun/bin/bun" ]; then
   BUN_BIN="\$INSTALL_DIR/runtime/bun/bin/bun"
 elif command -v bun >/dev/null 2>&1; then
@@ -374,32 +374,42 @@ elif [ -x "\$DETECTED_BUN" ]; then
 elif [ -x "\$HOME/.bun/bin/bun" ]; then
   BUN_BIN="\$HOME/.bun/bin/bun"
 else
-  printf 'epi: Bun runtime not found. Re-run the Epi installer to restore it.\n' >&2
+  printf 'paco: Bun runtime not found. Re-run the Paco installer to restore it.\n' >&2
   exit 1
 fi
-export EPI_LAUNCHER_BIN_DIR="\$BIN_DIR"
-export EPI_LAUNCHER_INSTALL_DIR="\$INSTALL_DIR"
-export EPI_LAUNCHER_BUN="\$BUN_BIN"
+export PACO_LAUNCHER_BIN_DIR="\$BIN_DIR"
+export PACO_LAUNCHER_INSTALL_DIR="\$INSTALL_DIR"
+export PACO_LAUNCHER_BUN="\$BUN_BIN"
 exec "\$BUN_BIN" "\$INSTALL_DIR/current/dist/cli.js" "\$@"
 EOF
 chmod 755 "$launcher_tmp"
-mv -f "$launcher_tmp" "$epi_bin"
+mv -f "$launcher_tmp" "$paco_bin"
 
-[ -x "$epi_bin" ] || die "installation finished but $epi_bin is not executable"
+[ -x "$paco_bin" ] || die "installation finished but $paco_bin is not executable"
 
-printf 'Installed Epi at %s (runtime: %s)\n' "$epi_bin" "$bun_bin"
-"$epi_bin" --version
+printf 'Installed Paco at %s (runtime: %s)\n' "$paco_bin" "$bun_bin"
+"$paco_bin" --version
 
 case ":${PATH:-}:" in
   *":${clean_bin_dir}:"*) ;;
   *)
-    printf '\nAdd %s to your PATH to run epi directly:\n' "${clean_bin_dir}"
+    printf '\nAdd %s to your PATH to run paco directly:\n' "${clean_bin_dir}"
     printf "  export PATH=\"%s:\$PATH\"\n" "${clean_bin_dir}"
     ;;
 esac
 
-resolved_epi=$(command -v epi 2>/dev/null || true)
-if [ -n "$resolved_epi" ] && [ "$resolved_epi" != "$epi_bin" ]; then
-  printf '\nNote: another epi was found earlier in PATH at %s.\n' "$resolved_epi"
-  printf 'If it is from an older npm install, remove it with "npm uninstall -g epi" or place %s earlier in PATH.\n' "${clean_bin_dir}"
+resolved_paco=$(command -v paco 2>/dev/null || true)
+if [ -n "$resolved_paco" ] && [ "$resolved_paco" != "$paco_bin" ]; then
+  printf '\nNote: another paco was found earlier in PATH at %s.\n' "$resolved_paco"
+  printf 'If it is from an older npm install, remove it with "npm uninstall -g paco" or place %s earlier in PATH.\n' "${clean_bin_dir}"
+fi
+
+# Paco was called Epi up to 0.2.10 and kept its data in ~/.epi. Paco never reads it; say how to
+# carry it over instead of moving a user's logins and sessions behind their back.
+if [ -d "$HOME/.epi" ] && [ ! -e "$install_dir/state" ]; then
+  printf '\nFound Epi data at %s. Paco does not read it. To keep logins, sessions and your Manifest:\n' "$HOME/.epi"
+  printf '  mv ~/.epi/pi %s/state\n' "$install_dir"
+  printf '  mv ~/.epi/epi.json %s/paco.json   # then rename "epi:*" built-ins to "paco:*"\n' "$install_dir"
+  printf 'Move ~/.epi/{skills,agents,mcp.json,hooks.json} too if you have them, and rename each project'"'"'s .epi/epi.json to .paco/paco.json.\n'
+  printf 'The old epi command keeps working until you delete ~/.epi and its launcher.\n'
 fi

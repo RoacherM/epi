@@ -4,19 +4,19 @@
 依据：
 - 用户真实使用痛点与长期演进方向（2026-10-20）：
   1. **当下痛点**：消息流里的工具块（`read`、`bash`、`grep`、`find`、`ls`、`write`）哪怕在展开态（`Ctrl+O` 或点击分组展开）下仍然做了二次硬截断（例如 `read-only.ts:171-180` 只显示前 5 行 + `… N more lines` + 后 3 行），导致无法在 TUI 内看到完整内容。需要支持点击弹出**悬浮窗口（Floating Overlay）**查看全文。
-  2. **长期终局方向**：「不是像 VSCode 内置一个 Copilot，而是 **Agent（Copilot）内置了编辑器的核心能力**」。我们不把外部 Vim 进程塞进终端，而是设计一套**操作习惯对齐 Vim、组件可复用的内置编辑器与审查底座（`BufferView`）**，最终在 Epi TUI 内部闭环完成代码阅读、大块输出检查、Code Review 批注与轻量代码编辑。
+  2. **长期终局方向**：「不是像 VSCode 内置一个 Copilot，而是 **Agent（Copilot）内置了编辑器的核心能力**」。我们不把外部 Vim 进程塞进终端，而是设计一套**操作习惯对齐 Vim、组件可复用的内置编辑器与审查底座（`BufferView`）**，最终在 Paco TUI 内部闭环完成代码阅读、大块输出检查、Code Review 批注与轻量代码编辑。
 - 既有设计关联：[tui-design.md](tui-design.md)、[preview-design.md](preview-design.md)、[review-design.md](review-design.md)。
 
 ---
 
 ## 1. 核心理念：Agent-First 内生编辑器 vs. IDE 插件
 
-| 维度 | 传统 IDE + Copilot（Editor-First） | Epi TUI 内生编辑器（Agent-First） |
+| 维度 | 传统 IDE + Copilot（Editor-First） | Paco TUI 内生编辑器（Agent-First） |
 |---|---|---|
 | **主视图中心** | 文件树 + 多 Tab 代码编辑器，Agent 挤在侧边栏 | **会话与执行流（Transcript）是中心**，编辑器/查看器按需从上下文块直接唤起 |
 | **唤起路径** | 手动去文件树找文件打开 | 在 Agent 刚读完的 `read` 块、报错的 `bash` 块、刚改完的 `edit` Diff 上**一键/单击原地浮出** |
 | **选区与联动** | 复制粘贴到聊天框 | 在悬浮窗用 Vim `VISUAL` 模式（`v`/`V`）选中行 → 一键带行号锚点塞回输入框，或记为本地 Review 批注 |
-| **手动修改** | 在另一个窗口改文件 | 用户在悬浮窗按 `i` 微调代码并 `:w` 保存，不离开 Epi。当前不与 Agent 通信（§7）：Agent 下次 `read` 时自然读到新内容 |
+| **手动修改** | 在另一个窗口改文件 | 用户在悬浮窗按 `i` 微调代码并 `:w` 保存，不离开 Paco。当前不与 Agent 通信（§7）：Agent 下次 `read` 时自然读到新内容 |
 
 ---
 
@@ -52,7 +52,7 @@
 ```text
 ╭─ read src/trust-prompt.ts:1-100 (129 lines · TypeScript) ────────────── [× Esc] ─╮
 │   1 │ // First-run "trust this project?" prompt (DEVELOPMENT.md 8.2).            ┃
-│   2 │ // project .epi/epi.json is found and nothing has decided its trust yet,   ┃
+│   2 │ // project .paco/paco.json is found and nothing has decided its trust yet,   ┃
 │  10 │ export interface ShouldAskProjectTrustOptions {                            │
 │  11 │   interactive: boolean;                                                    │
 │ ... │ ...                                                                        │

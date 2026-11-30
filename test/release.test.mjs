@@ -10,11 +10,11 @@ import { computeSha256, packBundle, renderInstallScript, runRelease, tagExists }
 const installTemplate = readFileSync(new URL("../install.sh", import.meta.url), "utf8");
 
 function makeCwd(version) {
-  const cwd = mkdtempSync(join(tmpdir(), "epi-release-test-"));
-  writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "epi", version }));
-  writeFileSync(join(cwd, "npm-shrinkwrap.json"), JSON.stringify({ name: "epi", version, lockfileVersion: 3, packages: {} }));
+  const cwd = mkdtempSync(join(tmpdir(), "paco-release-test-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "paco", version }));
+  writeFileSync(join(cwd, "npm-shrinkwrap.json"), JSON.stringify({ name: "paco", version, lockfileVersion: 3, packages: {} }));
   mkdirSync(join(cwd, "dist"), { recursive: true });
-  writeFileSync(join(cwd, "dist", "cli.js"), "#!/usr/bin/env node\nconsole.log('epi');\n");
+  writeFileSync(join(cwd, "dist", "cli.js"), "#!/usr/bin/env node\nconsole.log('paco');\n");
   return cwd;
 }
 
@@ -35,15 +35,15 @@ function fakeExec(script) {
 
 test("renderInstallScript fills in both placeholders", () => {
   const rendered = renderInstallScript(installTemplate, { version: "1.2.3", sha256: "a".repeat(64) });
-  assert.match(rendered, /EPI_VERSION="1\.2\.3"/);
+  assert.match(rendered, /PACO_VERSION="1\.2\.3"/);
   assert.match(rendered, new RegExp(`DEFAULT_PACKAGE_SHA256="${"a".repeat(64)}"`));
-  assert.doesNotMatch(rendered, /__EPI_VERSION__|__EPI_PACKAGE_SHA256__/);
+  assert.doesNotMatch(rendered, /__PACO_VERSION__|__PACO_PACKAGE_SHA256__/);
 });
 
 test("renderInstallScript throws if a placeholder is missing", () => {
   assert.throws(
     () => renderInstallScript("no placeholders here", { version: "1.2.3", sha256: "a".repeat(64) }),
-    /__EPI_VERSION__/,
+    /__PACO_VERSION__/,
   );
 });
 
@@ -51,7 +51,7 @@ test("renderInstallScript rejects an invalid version (e.g. a 'v' prefix or a pre
   for (const version of ["v1.2.3", "1.2", "1.2.3-beta.1", "not-a-version"]) {
     assert.throws(
       () => renderInstallScript(installTemplate, { version, sha256: "a".repeat(64) }),
-      /invalid Epi version/,
+      /invalid Paco version/,
     );
   }
 });
@@ -76,10 +76,10 @@ test("tagExists reflects git ls-remote's output", () => {
 });
 
 test("packBundle refuses to pack when dist/cli.js is missing", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "epi-release-missing-dist-"));
-  const out = mkdtempSync(join(tmpdir(), "epi-release-out-"));
+  const cwd = mkdtempSync(join(tmpdir(), "paco-release-missing-dist-"));
+  const out = mkdtempSync(join(tmpdir(), "paco-release-out-"));
   try {
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "epi", version: "1.0.0" }));
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "paco", version: "1.0.0" }));
     writeFileSync(join(cwd, "npm-shrinkwrap.json"), "{}");
     assert.throws(
       () => packBundle({ cwd, version: "1.0.0", outputDir: out, exec: () => { throw new Error("should not exec"); } }),
@@ -93,9 +93,9 @@ test("packBundle refuses to pack when dist/cli.js is missing", () => {
 
 test("packBundle surfaces bun/tar failures and cleans up staging directory", () => {
   const cwd = makeCwd("1.0.0");
-  const out = mkdtempSync(join(tmpdir(), "epi-release-out-"));
-  const stageA = mkdtempSync(join(tmpdir(), "epi-stage-a-"));
-  const stageB = mkdtempSync(join(tmpdir(), "epi-stage-b-"));
+  const out = mkdtempSync(join(tmpdir(), "paco-release-out-"));
+  const stageA = mkdtempSync(join(tmpdir(), "paco-stage-a-"));
+  const stageB = mkdtempSync(join(tmpdir(), "paco-stage-b-"));
   try {
     assert.throws(
       () =>
@@ -149,10 +149,10 @@ test("runRelease skips when the tag already exists, without bundling or calling 
 
 test("runRelease builds a Bun bundle, hashes it, renders install.sh, and publishes only bundle + install.sh", () => {
   const cwd = makeCwd("2.5.0");
-  const releaseOut = mkdtempSync(join(tmpdir(), "epi-release-out-"));
+  const releaseOut = mkdtempSync(join(tmpdir(), "paco-release-out-"));
   let stageDirSeen;
   try {
-    const bundleContent = Buffer.from("fixture epi bundle\n");
+    const bundleContent = Buffer.from("fixture paco bundle\n");
     const expectedSha256 = createHash("sha256").update(bundleContent).digest("hex");
 
     const { exec, calls } = fakeExec({
@@ -169,12 +169,12 @@ test("runRelease builds a Bun bundle, hashes it, renders install.sh, and publish
       },
       tar: (args, options) => {
         assert.equal(args[0], "-czf");
-        assert.match(args[1], /epi-2\.5\.0-bundle\.tar\.gz$/);
+        assert.match(args[1], /paco-2\.5\.0-bundle\.tar\.gz$/);
         assert.equal(args[2], "-C");
         stageDirSeen = args[3];
-        assert.equal(args[4], "epi");
+        assert.equal(args[4], "paco");
         assert.equal(options.env?.COPYFILE_DISABLE, "1");
-        assert.equal(existsSync(join(stageDirSeen, "epi", "bun.lock")), false, "bun.lock must not be shipped");
+        assert.equal(existsSync(join(stageDirSeen, "paco", "bun.lock")), false, "bun.lock must not be shipped");
         writeFileSync(args[1], bundleContent);
         return { status: 0, stdout: "", stderr: "" };
       },
@@ -182,15 +182,15 @@ test("runRelease builds a Bun bundle, hashes it, renders install.sh, and publish
         assert.equal(args[0], "release");
         assert.equal(args[1], "create");
         assert.equal(args[2], "v2.5.0");
-        assert.match(args[3], /epi-2\.5\.0-bundle\.tar\.gz$/);
+        assert.match(args[3], /paco-2\.5\.0-bundle\.tar\.gz$/);
         assert.match(args[4], /install\.sh$/);
         assert.equal(args[5], "--generate-notes");
         assert.equal(args[6], "--target");
         assert.equal(args[7], "deadbeef");
         assert.equal(args.length, 8, "only bundle and install.sh should be uploaded");
         const rendered = readFileSync(args[4], "utf8");
-        assert.match(rendered, /EPI_VERSION="2\.5\.0"/);
-        assert.match(rendered, /epi-\$\{EPI_VERSION\}-bundle\.tar\.gz/);
+        assert.match(rendered, /PACO_VERSION="2\.5\.0"/);
+        assert.match(rendered, /paco-\$\{PACO_VERSION\}-bundle\.tar\.gz/);
         assert.match(rendered, new RegExp(`DEFAULT_PACKAGE_SHA256="${expectedSha256}"`));
         return { status: 0, stdout: "https://github.com/RoacherM/epi/releases/tag/v2.5.0\n", stderr: "" };
       },
@@ -206,7 +206,7 @@ test("runRelease builds a Bun bundle, hashes it, renders install.sh, and publish
     assert.equal(result.skipped, false);
     assert.equal(result.version, "2.5.0");
     assert.equal(result.tag, "v2.5.0");
-    assert.equal(result.bundleName, "epi-2.5.0-bundle.tar.gz");
+    assert.equal(result.bundleName, "paco-2.5.0-bundle.tar.gz");
     assert.equal(result.sha256, expectedSha256);
     assert.deepEqual(calls.map((call) => call.command), ["git", "bun", "tar", "gh"]);
     assert.equal(existsSync(stageDirSeen), false, "staging directory must be cleaned up after packing");
@@ -217,7 +217,7 @@ test("runRelease builds a Bun bundle, hashes it, renders install.sh, and publish
 });
 
 test("computeSha256 matches node:crypto on a real file", () => {
-  const dir = mkdtempSync(join(tmpdir(), "epi-sha-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "paco-sha-test-"));
   try {
     const filePath = join(dir, "file.bin");
     const content = Buffer.from("hello world\n");

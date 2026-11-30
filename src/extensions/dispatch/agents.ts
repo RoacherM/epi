@@ -1,5 +1,5 @@
 // `agents/*.md` preset loader (ported from src/task-agents.ts). Frontmatter keys outside the
-// documented set fail loudly; errors are built through the host's error factory so Epi reports
+// documented set fail loudly; errors are built through the host's error factory so Paco reports
 // them as its own config errors.
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ export const MAX_TASK_TIMEOUT_SECONDS = Math.floor((2 ** 31 - 1) / 1_000);
 
 export type AgentSource = "global" | "project";
 
-/** Host-interpreted scope switches (Epi: Rules, skills, MCP, hooks, web, Manifest extensions). */
+/** Host-interpreted scope switches (Paco: Rules, skills, MCP, hooks, web, Manifest extensions). */
 export interface AgentScope {
   rules?: boolean | undefined;
   skills?: boolean | string[] | undefined;
@@ -104,7 +104,7 @@ class FieldParser {
   }
 }
 
-/** `isolation: worktree|none` is the legacy epi:task spelling of `workspace: branch|inherit`. */
+/** `isolation: worktree|none` is the legacy paco:task spelling of `workspace: branch|inherit`. */
 function parseWorkspace(fm: Record<string, unknown>, p: FieldParser): WorkspaceMode | undefined {
   const workspace = p.oneOf(fm.workspace, "workspace", ["inherit", "branch", "share"] as const);
   const isolation = p.oneOf(fm.isolation, "isolation", ["none", "worktree"] as const);

@@ -21,7 +21,7 @@ if [[ ${1:-} == --release ]]; then release=1; shift; fi
 ref=${1:-HEAD}
 sha=$(git rev-parse --verify "$ref^{commit}")
 short=${sha:0:7}
-dir=$(mktemp -d "${TMPDIR:-/tmp}/epi-local-ci.XXXXXX")
+dir=$(mktemp -d "${TMPDIR:-/tmp}/paco-local-ci.XXXXXX")
 log="$dir.log"
 cleanup() { git worktree remove --force "$dir" >/dev/null 2>&1 || rm -rf "$dir"; }
 trap cleanup EXIT

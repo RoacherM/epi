@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { loadSkills } from "@earendil-works/pi-coding-agent";
 
-import { EpiConfigError } from "./errors.js";
+import { PacoConfigError } from "./errors.js";
 import {
   BUILT_IN_EXTENSION_NAMES,
   resolveManifest,
@@ -21,9 +21,9 @@ import { discoverSkillRoots } from "./skill-discovery.js";
 export interface ResolveAssemblyOptions {
   agentDir: string;
   globalManifestPath: string;
-  /** Epi's own home (parent of `pi/` and `epi.json`); `<epiHome>/skills` is one of the three fixed
+  /** Paco's own home (parent of `pi/` and `paco.json`); `<pacoHome>/skills` is one of the three fixed
    * auto-discovery roots (docs/decisions.md S1). */
-  epiHome: string;
+  pacoHome: string;
   cwd: string;
   noProject: boolean;
   projectTrustOverride: boolean | undefined;
@@ -87,10 +87,10 @@ function loadRulesText(rules: readonly ResolvedResource[]): string {
       return readFileSync(rule.value, "utf8");
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      throw new EpiConfigError(`failed to read rule ${rule.value}: ${detail}`);
+      throw new PacoConfigError(`failed to read rule ${rule.value}: ${detail}`);
     }
   });
-  return `# Epi Rules\n\n${contents.join("\n\n")}`;
+  return `# Paco Rules\n\n${contents.join("\n\n")}`;
 }
 
 /** What a subagent asked for of the parent's resources (docs/subagents-design.md §3). Each field
@@ -98,35 +98,35 @@ function loadRulesText(rules: readonly ResolvedResource[]): string {
  * for everything the child does not need, so a plain `task({ task })` starts with no skills, no
  * MCP connections and no extra prompt text. */
 export interface TaskAssemblyScope {
-  /** `true`: the parent's `# Epi Rules` text. Default off: a subagent gets its own instructions. */
+  /** `true`: the parent's `# Paco Rules` text. Default off: a subagent gets its own instructions. */
   rules?: boolean | undefined;
   /** `true`: every parent skill root (Discover mode). A name array preloads those SKILL.md files
    * instead, so the child needs no first `read` turn. Default off. */
   skills?: boolean | string[] | undefined;
-  /** `true`: `epi:mcp` (with codemode/tool-search). A name array keeps only those servers.
+  /** `true`: `paco:mcp` (with codemode/tool-search). A name array keeps only those servers.
    * Default off: no connection is opened for a child that never calls one. */
   mcp?: boolean | string[] | undefined;
-  /** `false` drops `epi:hooks` from the child. Default on: one hooks.json guards every tool call. */
+  /** `false` drops `paco:hooks` from the child. Default on: one hooks.json guards every tool call. */
   hooks?: boolean | undefined;
-  /** `true` includes `epi:web`. Default off: a subagent does not load unneeded web search/fetch tools. */
+  /** `true` includes `paco:web`. Default off: a subagent does not load unneeded web search/fetch tools. */
   web?: boolean | undefined;
   /** `false` drops every Manifest extension; a name array keeps the named ones. Default on. */
   extensions?: boolean | string[] | undefined;
 }
 
 /** Built-in extensions allowed in a child session and their defaults when omitted in preset scope.
- * `epi:task` is excluded: subagents may not spawn subagents (docs/development.md §12.3). */
+ * `paco:task` is excluded: subagents may not spawn subagents (docs/development.md §12.3). */
 const CHILD_BUILTINS: Record<string, { scopeKey: "mcp" | "hooks" | "web"; defaultOn: boolean }> = {
-  "epi:mcp": { scopeKey: "mcp", defaultOn: false },
-  "epi:hooks": { scopeKey: "hooks", defaultOn: true },
-  "epi:web": { scopeKey: "web", defaultOn: false },
+  "paco:mcp": { scopeKey: "mcp", defaultOn: false },
+  "paco:hooks": { scopeKey: "hooks", defaultOn: true },
+  "paco:web": { scopeKey: "web", defaultOn: false },
 };
 
 /**
  * The skills reachable from the parent's roots, by the name the model sees. A root is either a
  * *directory of skills* or a single `SKILL.md` file (both are legal Manifest entries), so a name is
  * resolved with Pi's own loader -- its discovery rules, its frontmatter parsing -- instead of a
- * guess from the directory name; the same reuse rule `epi:mcp` follows for `mcp.json`.
+ * guess from the directory name; the same reuse rule `paco:mcp` follows for `mcp.json`.
  */
 function availableSkills(
   assembly: Pick<ResolvedAssembly, "skills" | "agentDir">,
@@ -181,7 +181,7 @@ export function scopeAssemblyForTask(
       : pickExtensions(base.externalExtensions, keepExtensions);
   const inlineExtensions = base.inlineExtensions.filter((extension) => {
     const policy = Object.hasOwn(CHILD_BUILTINS, extension.name) ? CHILD_BUILTINS[extension.name] : undefined;
-    if (policy === undefined) return extension.name !== "epi:task";
+    if (policy === undefined) return extension.name !== "paco:task";
     return (scope[policy.scopeKey] ?? policy.defaultOn) !== false;
   });
 
@@ -205,7 +205,7 @@ function pickByName<T>(
     const match = available.find((value) => nameOf(value) === name || nameOf(value).endsWith(`/${name}`));
     if (match === undefined) {
       const names = available.map(nameOf).join(", ") || "none";
-      throw new EpiConfigError(`unknown ${kind} ${JSON.stringify(name)} for this task; available: ${names}`);
+      throw new PacoConfigError(`unknown ${kind} ${JSON.stringify(name)} for this task; available: ${names}`);
     }
     return match;
   });
@@ -262,11 +262,11 @@ function pickExtensions(
     const [match, ...rest] = matches;
     if (match === undefined) {
       const names = available.map((resource) => resource.value).join(", ") || "none";
-      throw new EpiConfigError(`unknown extension ${JSON.stringify(name)} for this task; available: ${names}`);
+      throw new PacoConfigError(`unknown extension ${JSON.stringify(name)} for this task; available: ${names}`);
     }
     if (rest.length > 0) {
       const names = matches.map((resource) => resource.value).join(", ");
-      throw new EpiConfigError(`ambiguous extension ${JSON.stringify(name)} for this task; matches: ${names}`);
+      throw new PacoConfigError(`ambiguous extension ${JSON.stringify(name)} for this task; matches: ${names}`);
     }
     return match;
   });
@@ -285,7 +285,7 @@ export function readPreloadedSkills(
       return { name: skill.name ?? skill.value, text: readFileSync(skill.value, "utf8") };
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      throw new EpiConfigError(`failed to preload skill ${skill.value}: ${detail}`);
+      throw new PacoConfigError(`failed to preload skill ${skill.value}: ${detail}`);
     }
   });
 }
@@ -311,7 +311,7 @@ export function resolveAssembly(
   );
   const discoveredSkills = discoverSkillRoots({
     environment: options.environment,
-    epiHome: options.epiHome,
+    pacoHome: options.pacoHome,
     agentDir: options.agentDir,
     trustedProjectRoot: project.discovery === "loaded" ? project.state?.root : undefined,
   });

@@ -1,26 +1,26 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/epi-logo-light.svg">
-    <img src="docs/assets/epi-logo-dark.svg" alt="epi" width="330">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/paco-logo-light.svg">
+    <img src="docs/assets/paco-logo-dark.svg" alt="paco" width="380">
   </picture>
 </p>
 
-# Epi
+# Paco
 
-> Compose Pi your way.
+> Compose your own coding agent.
 
-epi- 是希腊语前缀"在……之上"，Epi 是建在 Pi 之上的那一层。
+Paco 是可定制的终端编程助手。自有 grok 风格 TUI，组合 Skills、MCP、Hooks 与隔离子任务；界面、配置、信任和能力装配都由 Paco 自己管理。
 
-Epi 是基于 Pi SDK 的可定制终端编程助手。自有 grok 风格 TUI，组合 Skills、MCP、Hooks 与隔离子任务；Pi 提供模型、Agent Loop 与 Session，Epi 管理界面、配置、信任和能力装配。
+> 从 Epi 升级：Paco 在 0.2.10 及以前叫 Epi。命令、配置目录、Manifest 和环境变量都已改名（`epi` → `paco`、`~/.epi` → `~/.paco`、`epi.json` → `paco.json`、`EPI_*` → `PACO_*`），旧数据不会自动迁移，做法见 [安装与升级](docs/guide/install.md#从-epi-迁移)。
 
-![Epi 终端界面：对话、思考、工具调用与 Markdown](docs/assets/epi-ui.png)
+![Paco 终端界面：对话、思考、工具调用与 Markdown](docs/assets/paco-ui.png)
 
 *真实 TUI，离线演示数据。思考、文件修改与命令执行集中呈现。*
 
 <details>
 <summary>查看启动页</summary>
 
-![Epi 启动页](docs/assets/epi-welcome.png)
+![Paco 启动页](docs/assets/paco-welcome.png)
 
 [截图生成方式](docs/assets/README.md)
 
@@ -29,19 +29,18 @@ Epi 是基于 Pi SDK 的可定制终端编程助手。自有 grok 风格 TUI，�
 ## 要点
 
 - **自有界面**：按 grok-build 设计的全屏终端界面，对话、思考、工具调用和文件修改集中呈现。
-- **建在 Pi 上**：模型、Agent Loop、Session 用锁定版本的 Pi SDK，功能和 Pi 对齐。
-- **配置只属于 Epi**：独立的 `~/.epi`，不读 Pi 或其他工具的配置，不认 `PI_*` 环境变量；项目配置要先信任。
+- **配置只属于 Paco**：独立的 `~/.paco`，不读其他工具的配置和环境变量；项目配置要先信任。
 - **显式装配**：Rules、Skills、Extensions 由 Manifest 声明；内建 Task（子任务）、MCP、Hooks 默认开启，可以关掉。
 - **不用离开终端去审查**：`/preview` 看 agent 改了什么，`/review` 连续审查多个文件并写批注，`/trace` 看这次到底执行了什么、花了多久。
 
 ## Benchmark（FrontierHarness Eval v1.1）
 
-在 [FrontierHarness Eval v1.1](https://frontierharness.org)（62 题：TB2.1 45 题 + TB4 17 题）上，对 `epi 0.2.8`（锁定 Pi SDK `1.4.0`、默认内建扩展全开）在 4 个主流开源模型上各跑了全量 62 题单次评测（`62 × 1 × 4 = 248` 次有效计分，`infra = 0`）。**四模型均分 64.1%（159/248）**，在全部 4 个模型上均超过底层原生 Pi `1.4.0`（均分 57.6%，提升 **+6.6pp**）。
+在 [FrontierHarness Eval v1.1](https://frontierharness.org)（62 题：TB2.1 45 题 + TB4 17 题）上，对 `paco 0.2.8`（当时名为 Epi，默认内建扩展全开）在 4 个主流开源模型上各跑了全量 62 题单次评测（`62 × 1 × 4 = 248` 次有效计分，`infra = 0`）。**四模型均分 64.1%（159/248）**，在全部 4 个模型上均超过 Pi `1.4.0`（均分 57.6%，提升 **+6.6pp**）。
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/benchmark-frontier-light.png">
-    <img src="docs/assets/benchmark-frontier-dark.png" alt="FrontierHarness Eval v1.1 四模型综合帕累托前沿图（通过率 vs 单题均成本）：Epi 0.2.8 位于 64.1% · $0.515" width="100%">
+    <img src="docs/assets/benchmark-frontier-dark.png" alt="FrontierHarness Eval v1.1 四模型综合帕累托前沿图（通过率 vs 单题均成本）：Paco 0.2.8 位于 64.1% · $0.515" width="100%">
   </picture>
 </p>
 
@@ -49,7 +48,7 @@ Epi 是基于 Pi SDK 的可定制终端编程助手。自有 grok 风格 TUI，�
 
 | Harness | 来源 / 样本 | 四模型均分 | DS-V4.1-Flash | GLM-5.3-Flash | GLM-5.3 | Muse-Spark | 均成本 / 题 | 每通过成本 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| **Epi 0.2.8** | 自测 `62×1×4` (248) | **64.1%** | **69.4%** | **67.7%** | **64.5%** | **54.8%** | **$0.515** | **$0.804** |
+| **Paco 0.2.8** | 自测 `62×1×4` (248) | **64.1%** | **69.4%** | **67.7%** | **64.5%** | **54.8%** | **$0.515** | **$0.804** |
 | Hermes Agent | 官方 `62×4×4` (992) | 62.7% | 64.5% | 63.7% | 59.7% | 62.9% | $0.571 | $0.911 |
 | Dim `v0.1.0-alpha.25` | 自测 `62×4×4` (992) | 62.0% | 68.5%* | — | — | — | ~$0.48 | ~$0.77 |
 | ZCode | 官方 `62×4×4` (992) | 61.6% | 69.0% | 60.9% | 58.9% | 57.7% | $0.550 | $0.893 |
@@ -59,9 +58,9 @@ Epi 是基于 Pi SDK 的可定制终端编程助手。自有 grok 风格 TUI，�
 | Grok Build | 官方 `62×4×4` (992) | 60.0% | 68.1% | 55.6% | 56.5% | 59.7% | $0.607 | $1.011 |
 | OpenCode 2.2.7 | 官方 `62×4×4` (992) | 59.7% | 67.7% | 55.6% | 52.0% | 63.3% | $0.452 | $0.757 |
 | Claude Code | 官方 `62×4×4` (992) | 58.6% | 69.0% | 57.3% | 54.8% | 53.2% | $0.829 | $1.416 |
-| **Pi 1.4.0**（底层 SDK） | 官方 `62×4×4` (992) | 57.6% | 63.7% | 58.1% | 56.5% | 52.0% | $0.456 | $0.792 |
+| Pi 1.4.0 | 官方 `62×4×4` (992) | 57.6% | 63.7% | 58.1% | 56.5% | 52.0% | $0.456 | $0.792 |
 
-### Epi 分模型明细
+### Paco 分模型明细
 
 | 模型 | 通过率（62×1） | 较 Pi 1.4.0 | TB2.1（45 题） | TB4（17 题） | 缓存命中 | 工具调用 | Baseten 等效 / 题 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -74,8 +73,8 @@ Epi 是基于 Pi SDK 的可定制终端编程助手。自有 grok 风格 TUI，�
 <details>
 <summary>评测口径与可复现说明</summary>
 
-- **采样与误差**：Epi 为本机单次采样（`62×1×4 = 248`，四模型汇总二项标准误约 `±3.0pp`）；官方榜单基线取自 FrontierHarness 2026-11-26 实时数据（22 个 harness，`62×4×4 = 992`）；Dim `v0.1.0-alpha.25` 为其 2026-11-25 公开的独立自测结果（`62×4×4 = 992`，`*` 其 DeepSeek-V4.1-Flash-1017 68.5% 来自 2026-11-18 公开数据，其余三模型未单独披露）。
-- **环境与参数**：Epi 运行于本机 OrbStack Docker 容器 + 本地 Magpie 网关（DeepSeek-V4.1-Flash-1017、GLM-5.3-Flash、GLM-5.3 使用 `--thinking max`，Muse-Spark-1.2 使用 `--thinking xhigh`）；官方榜单运行于 Runta + Baseten。评测期间出现的 4 次容器/npm 瞬态安装报错已单独补跑清零（`infra = 0`），13 次模型超时全部按失败计分未重跑。
+- **采样与误差**：Paco 为本机单次采样（`62×1×4 = 248`，四模型汇总二项标准误约 `±3.0pp`）；官方榜单基线取自 FrontierHarness 2026-11-26 实时数据（22 个 harness，`62×4×4 = 992`）；Dim `v0.1.0-alpha.25` 为其 2026-11-25 公开的独立自测结果（`62×4×4 = 992`，`*` 其 DeepSeek-V4.1-Flash-1017 68.5% 来自 2026-11-18 公开数据，其余三模型未单独披露）。
+- **环境与参数**：Paco 运行于本机 OrbStack Docker 容器 + 本地 Magpie 网关（DeepSeek-V4.1-Flash-1017、GLM-5.3-Flash、GLM-5.3 使用 `--thinking max`，Muse-Spark-1.2 使用 `--thinking xhigh`）；官方榜单运行于 Runta + Baseten。评测期间出现的 4 次容器/npm 瞬态安装报错已单独补跑清零（`infra = 0`），13 次模型超时全部按失败计分未重跑。
 - **成本口径**：上表「均成本 / 题」与「每通过成本」均按与官方一致的 Baseten 公开单价折算以便横向比较；4 模型累计输入 `961.5M` tokens（缓存命中 `97.0%`）、输出 `14.50M` tokens，本地 Magpie 实际计费 `$152.35`。
 
 </details>
@@ -84,10 +83,10 @@ Epi 是基于 Pi SDK 的可定制终端编程助手。自有 grok 风格 TUI，�
 
 ```bash
 curl -fsSL https://github.com/RoacherM/epi/releases/latest/download/install.sh | bash
-epi
+paco
 ```
 
-无需预装 Node.js 或 npm（支持 macOS 与 Linux；复用本机已有的 Bun，没有时自动下载校验过的私有 Bun 到 `~/.epi/runtime/bun`）。启动后用 `/login` 登录模型服务。
+无需预装 Node.js 或 npm（支持 macOS 与 Linux；复用本机已有的 Bun，没有时自动下载校验过的私有 Bun 到 `~/.paco/runtime/bun`）。启动后用 `/login` 登录模型服务。
 
 ## 文档
 

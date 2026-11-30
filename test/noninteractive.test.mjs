@@ -1,6 +1,6 @@
 // print/json/rpc run on the SDK (src/noninteractive.ts, decision N1) instead of Pi's main(). These
 // are the behaviours that path owns itself; what a prompt prints is covered by the other suites.
-// Every run spawns the real dist/cli.js with a temp HOME/EPI_HOME, offline.
+// Every run spawns the real dist/cli.js with a temp HOME/PACO_HOME, offline.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -14,16 +14,16 @@ const fauxEcho = fileURLToPath(new URL("./fixtures/faux-echo.mjs", import.meta.u
 const fauxFail = fileURLToPath(new URL("./fixtures/faux-fail.mjs", import.meta.url));
 const fauxOverflow = fileURLToPath(new URL("./fixtures/faux-overflow-outcome.mjs", import.meta.url));
 const noisy = fileURLToPath(new URL("./fixtures/noisy-stdout-extension.mjs", import.meta.url));
-const MODEL = ["--no-project", "--model", "epi-faux/echo"];
+const MODEL = ["--no-project", "--model", "paco-faux/echo"];
 
 function fixture(t, extensions = [fauxEcho]) {
-  const root = mkdtempSync(join(tmpdir(), "epi-noninteractive-"));
+  const root = mkdtempSync(join(tmpdir(), "paco-noninteractive-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, "home");
   const project = join(root, "project");
-  mkdirSync(join(home, ".epi"), { recursive: true });
+  mkdirSync(join(home, ".paco"), { recursive: true });
   mkdirSync(project, { recursive: true });
-  writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions }));
+  writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions }));
   return { root, home, project };
 }
 
@@ -32,7 +32,7 @@ function run(f, args, input = "") {
     cwd: f.project,
     input,
     encoding: "utf8",
-    env: { PATH: process.env.PATH, HOME: f.home, EPI_HOME: join(f.home, ".epi"), EPI_OFFLINE: "1" },
+    env: { PATH: process.env.PATH, HOME: f.home, PACO_HOME: join(f.home, ".paco"), PACO_OFFLINE: "1" },
     timeout: 30_000,
   });
   return { ...result, context: `status=${result.status}\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}` };
@@ -42,7 +42,7 @@ const sessionFiles = (dir) =>
   existsSync(dir) ? readdirSync(dir, { recursive: true }).filter((file) => String(file).endsWith(".jsonl")) : [];
 
 // Dogfood D62: Pi's main() built its startup SettingsManager as if the project were trusted, so a
-// project's .pi/settings.json could move Epi's sessions. .pi/ is Pi's config, never Epi's.
+// project's .pi/settings.json could move Paco's sessions. .pi/ is Pi's config, never Paco's.
 test("-p ignores the project's .pi/settings.json: its sessionDir does not move the session (D62)", (t) => {
   const f = fixture(t);
   const redirected = join(f.root, "redirected");
@@ -52,7 +52,7 @@ test("-p ignores the project's .pi/settings.json: its sessionDir does not move t
   assert.equal(result.status, 0, result.context);
   assert.equal(result.stdout, "ECHO:hi\n", result.context);
   assert.deepEqual(sessionFiles(redirected), [], "the session was written where the project's .pi/settings.json pointed");
-  assert.equal(sessionFiles(join(f.home, ".epi", "pi", "sessions")).length, 1, result.context);
+  assert.equal(sessionFiles(join(f.home, ".paco", "state", "sessions")).length, 1, result.context);
 });
 
 test("piped stdin, @file text and the first message become one prompt; later messages follow", (t) => {
@@ -91,11 +91,11 @@ test("argument and session errors are `Error: ...` on stderr with exit 1 and not
 
 test("a run with no model at all stops before the prompt, in print and json", (t) => {
   const f = fixture(t);
-  writeFileSync(join(f.home, ".epi", "epi.json"), JSON.stringify({ version: 1 }));
+  writeFileSync(join(f.home, ".paco", "paco.json"), JSON.stringify({ version: 1 }));
   for (const mode of [["-p", "hi"], ["--mode", "json", "hi"]]) {
     const result = run(f, ["--no-project", ...mode]);
     assert.equal(result.status, 1, result.context);
-    assert.match(result.stderr, /Log in to a provider with \/login inside epi/, result.context);
+    assert.match(result.stderr, /Log in to a provider with \/login inside paco/, result.context);
     assert.doesNotMatch(result.stdout + result.stderr, /pi-coding-agent|Use \/login to log into a provider/, result.context);
   }
 });
@@ -128,8 +128,8 @@ test("an extension's own stdout writes go to stderr, in print and in json", (t) 
 // main.js prints every startup diagnostic in these modes, warnings of a run that goes on included.
 test("a startup warning is printed on stderr and the run goes on", (t) => {
   const f = fixture(t);
-  mkdirSync(join(f.home, ".epi", "pi"), { recursive: true });
-  writeFileSync(join(f.home, ".epi", "pi", "settings.json"), "{ not json");
+  mkdirSync(join(f.home, ".paco", "state"), { recursive: true });
+  writeFileSync(join(f.home, ".paco", "state", "settings.json"), "{ not json");
   const result = run(f, [...MODEL, "--models", "no-such-model-*", "--no-session", "-p", "hi"]);
   assert.equal(result.status, 0, result.context);
   assert.equal(result.stdout, "ECHO:hi\n", result.context);
@@ -137,7 +137,7 @@ test("a startup warning is printed on stderr and the run goes on", (t) => {
   assert.match(result.stderr, /^Warning: No models match pattern "no-such-model-\*"$/m, result.context);
 });
 
-// Dogfood D84: Pi's json mode exits 0 after a failed request; Epi exits 1 (docs/cli-design.md), with
+// Dogfood D84: Pi's json mode exits 0 after a failed request; Paco exits 1 (docs/cli-design.md), with
 // the same JSON lines and nothing on stderr. Only the final request counts, including after recovery.
 test("--mode json exits 1 when the final request failed, with the JSON lines unchanged and stderr empty", (t) => {
   const f = fixture(t, [fauxFail]);
@@ -197,9 +197,9 @@ test("D85: an omitted overflow is still a failed request in text and JSON", (t) 
 
 test("D85: recovery failure stays failed, but a successful retry and optional compaction stay successful", (t) => {
   const f = fixture(t, [fauxOverflow]);
-  mkdirSync(join(f.home, ".epi", "pi"), { recursive: true });
+  mkdirSync(join(f.home, ".paco", "state"), { recursive: true });
   for (const [scenario, status] of [["cancel", 1], ["summary-fail", 1], ["retry-fail", 1], ["recover", 0], ["threshold-fail", 0]]) {
-    writeFileSync(join(f.home, ".epi", "pi", "settings.json"), JSON.stringify({
+    writeFileSync(join(f.home, ".paco", "state", "settings.json"), JSON.stringify({
       compaction: { keepRecentTokens: 1, ...(scenario === "threshold-fail" ? { reserveTokens: 128_000 } : {}) },
     }));
     const prompt = `${scenario} ${"history ".repeat(100)}`;
@@ -243,7 +243,7 @@ test("D86: active cancellation keeps text/JSON nonzero without labelling the mes
   const abort = fileURLToPath(new URL("./fixtures/abort-on-message-extension.mjs", import.meta.url));
   const f = fixture(t, [slow, abort]);
   for (const mode of ["text", "json"]) {
-    const result = run(f, ["--no-project", "--no-session", "--model", "epi-faux/slow", "--mode", mode, "hi"]);
+    const result = run(f, ["--no-project", "--no-session", "--model", "paco-faux/slow", "--mode", mode, "hi"]);
     assert.equal(result.status, 1, result.context);
     if (mode === "text") {
       assert.equal(result.stderr, "Request was aborted\n", result.context);
@@ -262,7 +262,7 @@ for (const operation of ["new_session", "switch_session", "fork"]) {
     const f = fixture(t, [fauxEcho, failedProvider]);
     const seed = run(f, [...MODEL, "-p", "seed"]);
     assert.equal(seed.status, 0, seed.context);
-    const sessionsDir = join(f.home, ".epi", "pi", "sessions");
+    const sessionsDir = join(f.home, ".paco", "state", "sessions");
     const sessionPath = join(sessionsDir, sessionFiles(sessionsDir)[0]);
     const entries = readFileSync(sessionPath, "utf8").trim().split("\n").map(line => JSON.parse(line));
     const entryId = entries.find(entry => entry.message?.role === "user").id;
@@ -279,7 +279,7 @@ for (const operation of ["new_session", "switch_session", "fork"]) {
     const records = result.stdout.trim().split("\n").map(line => JSON.parse(line));
     const state = id => records.find(record => record.id === id).data.model;
     assert.equal(state("before").provider, "selected");
-    assert.equal(state("after").provider, "epi-faux");
+    assert.equal(state("after").provider, "paco-faux");
     assert.equal(state("recovered").provider, "selected");
     assert.equal(records.find(record => record.id === "new").success, true);
     const notices = records.filter(record => record.type === "extension_ui_request" && record.method === "notify");
@@ -294,7 +294,7 @@ function rpc(f, args, commands) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [cli, ...args, "--mode", "rpc"], {
       cwd: f.project,
-      env: { PATH: process.env.PATH, HOME: f.home, EPI_HOME: join(f.home, ".epi"), EPI_OFFLINE: "1" },
+      env: { PATH: process.env.PATH, HOME: f.home, PACO_HOME: join(f.home, ".paco"), PACO_OFFLINE: "1" },
     });
     const killTimer = setTimeout(() => child.kill("SIGKILL"), 30_000);
     let stdout = "";
@@ -331,7 +331,7 @@ test("rpc answers commands, runs a prompt, replaces the session, and exits 0 whe
   const lines = result.stdout.trimEnd().split("\n").map((line) => JSON.parse(line));
   const state = lines.find((line) => line.id === "1");
   assert.equal(state.success, true, result.context);
-  assert.equal(state.data.model.provider, "epi-faux");
+  assert.equal(state.data.model.provider, "paco-faux");
   assert.equal(lines.find((line) => line.id === "3").success, true, result.context);
   assert.match(result.stdout, /ECHO:hi/);
   assert.match(result.stdout, /ECHO:again/);

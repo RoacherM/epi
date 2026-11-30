@@ -1,8 +1,8 @@
-// `epi mcp add|remove|list|login|logout` (docs/mcp-design.md §6): usage aligned to Pi's own
-// `pi mcp` (extensions/mcp/cli.js), but Epi parses its own arguments and reads/writes its own
+// `paco mcp add|remove|list|login|logout` (docs/mcp-design.md §6): usage aligned to Pi's own
+// `pi mcp` (extensions/mcp/cli.js), but Paco parses its own arguments and reads/writes its own
 // files -- Pi's `runMcpCommand` can't be reused directly: its project config path is hardcoded to
 // `join(cwd, CONFIG_DIR_NAME, "mcp.json")` (`.pi/mcp.json`, cli.js:127) and its trust check uses
-// Pi's own `ProjectTrustStore` (cli.js:133), never Epi's Manifest-based trust. What Epi does reuse:
+// Pi's own `ProjectTrustStore` (cli.js:133), never Paco's Manifest-based trust. What Paco does reuse:
 // config.js's add/remove/load/getMcpToolExposure and runtime.js's connection/OAuth pieces (both
 // registered in docs/pi-internals.md, extending the same "mcp-native-config-loader" row and a new
 // "mcp-native-runtime" row) -- so the file format, validation, and connection behavior stay
@@ -13,11 +13,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { McpExposure, McpServerConfig, McpServerEntry } from "@earendil-works/pi-coding-agent";
 
-import { EpiArgumentError } from "../errors.js";
+import { PacoArgumentError } from "../errors.js";
 import { assertProjectTrustedFor, isHelpRequested } from "./manifest-cli.js";
 import { emptyStateMessage, loadNativeMcpConfig } from "../extensions/mcp.js";
 import { manifestDisables } from "../manifest.js";
-import { resolveEpiPaths } from "../paths.js";
+import { pacoStateDir, resolvePacoPaths } from "../paths.js";
 import { findNearestProjectManifest, readProjectTrustDecision } from "../project.js";
 
 const piDist = dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")));
@@ -42,14 +42,14 @@ const { validateMcpServerConfig } = (await import(
 )) as McpValidateModule;
 
 const HELP = `Usage:
-  epi mcp add <server> [options] (--url <url> | -- <command> [args...])
-  epi mcp remove <server> [-l]
-  epi mcp list [--json] [--approve|--no-approve]
-  epi mcp login <server> [--timeout <seconds>] [--approve|--no-approve]
-  epi mcp logout <server> [--approve|--no-approve]
+  paco mcp add <server> [options] (--url <url> | -- <command> [args...])
+  paco mcp remove <server> [-l]
+  paco mcp list [--json] [--approve|--no-approve]
+  paco mcp login <server> [--timeout <seconds>] [--approve|--no-approve]
+  paco mcp logout <server> [--approve|--no-approve]
 
 Configure and check MCP servers, and sign in to OAuth servers, without starting a session.
-Reads ~/.epi/mcp.json and, in a trusted project, .epi/mcp.json.
+Reads ~/.paco/mcp.json and, in a trusted project, .paco/mcp.json.
 
 Commands:
   add <server>            Add or replace a server in mcp.json
@@ -59,12 +59,12 @@ Commands:
   logout <server>         Delete the stored OAuth credentials
 
 Options for add and remove:
-  -l, --local             Use .epi/mcp.json in the current project instead of the global file
+  -l, --local             Use .paco/mcp.json in the current project instead of the global file
 
 Trust (every command):
   -a, --approve           Trust the project Manifest for this run, even if the project isn't
-                          otherwise trusted: add/remove -l may write the project's .epi/mcp.json,
-                          list/login/logout read it. Does not persist -- /trust in epi does
+                          otherwise trusted: add/remove -l may write the project's .paco/mcp.json,
+                          list/login/logout read it. Does not persist -- /trust in paco does
   -na, --no-approve       Treat the project as untrusted for this run, even if it is trusted
 
 Options for add:
@@ -88,7 +88,7 @@ Other options:
   --json                  Print the list as JSON
   --timeout <seconds>     How long login waits for the browser (default: 300)
 `;
-const HELP_HINT = 'Use "epi mcp --help" for usage.';
+const HELP_HINT = 'Use "paco mcp --help" for usage.';
 const DEFAULT_LOGIN_TIMEOUT_SECONDS = 300;
 const MAX_LOGIN_TIMEOUT_SECONDS = 2_147_483;
 
@@ -113,10 +113,10 @@ const OPTION_ALIASES = new Map([["-l", "--local"], ["-a", "--approve"], ["-na", 
 const APPROVE_OPTIONS: Record<string, OptionKind> = { approve: "flag", "no-approve": "flag" };
 
 /** `--approve`/`--no-approve` as a this-run-only override of the saved trust decision (decisions
- * U4, same as `epi install -l`): true, false, or undefined for "use the saved decision". */
+ * U4, same as `paco install -l`): true, false, or undefined for "use the saved decision". */
 function approveOverrideOf(values: ParsedOptions["values"]): boolean | undefined {
   if (values.has("approve") && values.has("no-approve")) {
-    throw new EpiArgumentError(`--approve and --no-approve can't be used together.\n${HELP_HINT}`);
+    throw new PacoArgumentError(`--approve and --no-approve can't be used together.\n${HELP_HINT}`);
   }
   return values.has("approve") ? true : values.has("no-approve") ? false : undefined;
 }
@@ -147,7 +147,7 @@ function parseOptions(
     const name = arg.slice(2);
     const kind = known[name];
     if (kind === undefined) {
-      throw new EpiArgumentError(`Unknown option ${arg}.\n${HELP_HINT}`);
+      throw new PacoArgumentError(`Unknown option ${arg}.\n${HELP_HINT}`);
     }
     if (kind === "flag") {
       values.set(name, true);
@@ -155,7 +155,7 @@ function parseOptions(
     }
     const value = args[index + 1];
     if (value === undefined) {
-      throw new EpiArgumentError(`${arg} needs a value.`);
+      throw new PacoArgumentError(`${arg} needs a value.`);
     }
     index += 1;
     if (kind === "list") {
@@ -172,7 +172,7 @@ function parsePairs(option: string, pairs: string[] | undefined): Record<string,
   for (const pair of pairs ?? []) {
     const separator = pair.indexOf("=");
     if (separator <= 0) {
-      throw new EpiArgumentError(`--${option} expects KEY=VALUE, got "${pair}".`);
+      throw new PacoArgumentError(`--${option} expects KEY=VALUE, got "${pair}".`);
     }
     record[pair.slice(0, separator)] = pair.slice(separator + 1);
   }
@@ -180,30 +180,30 @@ function parsePairs(option: string, pairs: string[] | undefined): Record<string,
 }
 
 interface McpCliContext {
-  epiHome: string;
+  pacoHome: string;
   cwd: string;
 }
 
 function globalConfigPath(ctx: McpCliContext): string {
-  return join(ctx.epiHome, "mcp.json");
+  return join(ctx.pacoHome, "mcp.json");
 }
 
 function localConfigPath(ctx: McpCliContext): string {
-  return join(ctx.cwd, ".epi", "mcp.json");
+  return join(ctx.cwd, ".paco", "mcp.json");
 }
 
-/** `-l` changes the `.epi/mcp.json` right here (like `epi install -l`), which only counts in a trusted
+/** `-l` changes the `.paco/mcp.json` right here (like `paco install -l`), which only counts in a trusted
  * project. Where there is no project Manifest and nothing overrides the trust check, the refusal
  * says there's no project rather than that it isn't trusted (dogfood D47). */
 function assertLocalAllowed(ctx: McpCliContext, approveOverride: boolean | undefined): void {
   if (
     approveOverride === undefined &&
-    !existsSync(join(ctx.cwd, ".epi", "epi.json")) &&
-    readProjectTrustDecision(resolveEpiPaths(process.env).agentDir, ctx.cwd) !== true
+    !existsSync(join(ctx.cwd, ".paco", "paco.json")) &&
+    readProjectTrustDecision(resolvePacoPaths(process.env).agentDir, ctx.cwd) !== true
   ) {
-    throw new EpiArgumentError(
-      `${ctx.cwd} has no .epi/epi.json, so it is not an Epi project -- -l has nothing to change here. ` +
-        `Create the project with \`epi config -l --approve\`, or leave out -l to use ${globalConfigPath(ctx)}.`,
+    throw new PacoArgumentError(
+      `${ctx.cwd} has no .paco/paco.json, so it is not a Paco project -- -l has nothing to change here. ` +
+        `Create the project with \`paco config -l --approve\`, or leave out -l to use ${globalConfigPath(ctx)}.`,
     );
   }
   assertProjectTrustedFor(ctx.cwd, approveOverride);
@@ -211,24 +211,24 @@ function assertLocalAllowed(ctx: McpCliContext, approveOverride: boolean | undef
 
 /** The merged view a real session would see: global always, project only when trusted -- built the
  * same way src/extensions/mcp.ts does, but walking up to the nearest project Manifest (like
- * `epi list`) rather than "only exactly cwd" (like `add -l`/`remove -l`, which always write "here",
- * matching `epi install -l`). `approveOverride` replaces the saved decision for this run only, like
- * `epi --approve`/`--no-approve` (src/project.ts's resolveProjectManifest); nothing is persisted. */
+ * `paco list`) rather than "only exactly cwd" (like `add -l`/`remove -l`, which always write "here",
+ * matching `paco install -l`). `approveOverride` replaces the saved decision for this run only, like
+ * `paco --approve`/`--no-approve` (src/project.ts's resolveProjectManifest); nothing is persisted. */
 function resolveListConfig(ctx: McpCliContext, approveOverride: boolean | undefined, command: string) {
-  const paths = resolveEpiPaths(process.env);
+  const paths = resolvePacoPaths(process.env);
   const candidate = findNearestProjectManifest(ctx.cwd, paths.globalManifest);
   const trusted =
     candidate !== undefined && (approveOverride ?? readProjectTrustDecision(paths.agentDir, ctx.cwd) === true);
-  const ignoredPath = candidate === undefined ? undefined : join(candidate.root, ".epi", "mcp.json");
+  const ignoredPath = candidate === undefined ? undefined : join(candidate.root, ".paco", "mcp.json");
   const untrustedNote =
     candidate === undefined || trusted
       ? undefined
       : approveOverride === false
         ? `${ignoredPath} is ignored because of --no-approve.`
-        : `${ignoredPath} is ignored because the project is not trusted. Add --approve to read it this once (epi mcp ${command} --approve), or trust the project with /trust in epi.`;
+        : `${ignoredPath} is ignored because the project is not trusted. Add --approve to read it this once (paco mcp ${command} --approve), or trust the project with /trust in paco.`;
   const loaded = loadNativeMcpConfig(
     {
-      epiHome: ctx.epiHome,
+      pacoHome: ctx.pacoHome,
       resolveAssembly: () =>
         trusted && candidate !== undefined
           ? { projectManifest: { loaded: true, root: candidate.root, path: candidate.manifestPath, trusted: true } }
@@ -239,15 +239,15 @@ function resolveListConfig(ctx: McpCliContext, approveOverride: boolean | undefi
   return { loaded, untrustedNote, trustedProjectManifest: trusted ? candidate?.manifestPath : undefined };
 }
 
-/** Why `epi mcp list` connects to nothing: `"disable": ["epi:mcp"]` in a Manifest a session started
+/** Why `paco mcp list` connects to nothing: `"disable": ["paco:mcp"]` in a Manifest a session started
  * here reads (global, and the project's when trusted) turns MCP off, and mcp.json is not read. */
 function mcpOffNote(trustedProjectManifest: string | undefined): string | undefined {
-  const manifests = [resolveEpiPaths(process.env).globalManifest, ...(trustedProjectManifest === undefined ? [] : [trustedProjectManifest])];
-  const disabledIn = manifests.filter((manifestPath) => manifestDisables(manifestPath, "epi:mcp"));
+  const manifests = [resolvePacoPaths(process.env).globalManifest, ...(trustedProjectManifest === undefined ? [] : [trustedProjectManifest])];
+  const disabledIn = manifests.filter((manifestPath) => manifestDisables(manifestPath, "paco:mcp"));
   return disabledIn.length === 0
     ? undefined
-    : `epi:mcp is turned off by "disable" in ${disabledIn.join(" and ")}, so sessions do not load MCP servers. ` +
-        'Remove "epi:mcp" from "disable" to use them.';
+    : `paco:mcp is turned off by "disable" in ${disabledIn.join(" and ")}, so sessions do not load MCP servers. ` +
+        'Remove "paco:mcp" from "disable" to use them.';
 }
 
 const ADD_OPTIONS: Record<string, OptionKind> = {
@@ -318,11 +318,11 @@ function buildServerConfig(parsed: ParsedOptions): { name: string; config: McpSe
   const [name, ...command] = positional;
   const url = stringOption(values, "url");
   if (!name || (url === undefined) === (command.length === 0)) {
-    throw new EpiArgumentError(`Usage: epi mcp add <server> [options] (--url <url> | -- <command> [args...])\n${HELP_HINT}`);
+    throw new PacoArgumentError(`Usage: paco mcp add <server> [options] (--url <url> | -- <command> [args...])\n${HELP_HINT}`);
   }
   const misplaced = (url === undefined ? HTTP_ONLY_OPTIONS : STDIO_ONLY_OPTIONS).find((option) => values.has(option) || lists.has(option));
   if (misplaced) {
-    throw new EpiArgumentError(`--${misplaced} only applies to ${url === undefined ? "HTTP servers (--url)" : "stdio servers"}.`);
+    throw new PacoArgumentError(`--${misplaced} only applies to ${url === undefined ? "HTTP servers (--url)" : "stdio servers"}.`);
   }
   const config = url === undefined ? stdioServerConfig(command, parsed) : httpServerConfig(url, parsed);
   const exposure = stringOption(values, "exposure");
@@ -331,7 +331,7 @@ function buildServerConfig(parsed: ParsedOptions): { name: string; config: McpSe
   if (description !== undefined) config.description = description;
   const validated = validateMcpServerConfig(name, config);
   if (typeof validated === "string") {
-    throw new EpiArgumentError(validated);
+    throw new PacoArgumentError(validated);
   }
   return { name, config: validated };
 }
@@ -341,21 +341,21 @@ function printAddFollowUp(ctx: McpCliContext, path: string, local: boolean, name
   let approveHint = "";
   if (local) {
     // assertProjectTrustedFor only gates *this write* (an --approve override is this-run-only,
-    // never persisted) -- without one of these two hints, a plain future `epi` or `epi mcp list`
+    // never persisted) -- without one of these two hints, a plain future `paco` or `paco mcp list`
     // would silently ignore the file just written, which is exactly the "failure must be visible"
     // violation Pi's own cli.js:294-296 hint (a different case: it always creates the project
     // Manifest first, so only the trust half applies there) also exists to prevent.
-    if (!existsSync(join(ctx.cwd, ".epi", "epi.json"))) {
-      console.log(`${ctx.cwd} has no .epi/epi.json yet, so it is not an Epi project -- ${path} is ignored until you run \`epi install -l\` (or \`epi config -l\`) here.`);
-    } else if (readProjectTrustDecision(resolveEpiPaths(process.env).agentDir, ctx.cwd) !== true) {
-      console.log(`The project is not trusted, so ${path} is ignored until you start epi in the project and trust it (epi --approve or /trust).`);
+    if (!existsSync(join(ctx.cwd, ".paco", "paco.json"))) {
+      console.log(`${ctx.cwd} has no .paco/paco.json yet, so it is not a Paco project -- ${path} is ignored until you run \`paco install -l\` (or \`paco config -l\`) here.`);
+    } else if (readProjectTrustDecision(resolvePacoPaths(process.env).agentDir, ctx.cwd) !== true) {
+      console.log(`The project is not trusted, so ${path} is ignored until you start paco in the project and trust it (paco --approve or /trust).`);
       // list and login read the file only with the same this-run override (dogfood D47).
       approveHint = " --approve";
     }
   }
   const mayNeedSignIn =
     "url" in config && !Object.keys(config.headers ?? {}).some((header) => header.toLowerCase() === "authorization");
-  console.log(`Check it with: epi mcp list${approveHint}${mayNeedSignIn ? `. If it requires sign-in: epi mcp login ${name}${approveHint}` : ""}`);
+  console.log(`Check it with: paco mcp list${approveHint}${mayNeedSignIn ? `. If it requires sign-in: paco mcp login ${name}${approveHint}` : ""}`);
 }
 
 function addCommand(args: readonly string[], ctx: McpCliContext): number {
@@ -371,7 +371,7 @@ function addCommand(args: readonly string[], ctx: McpCliContext): number {
   try {
     replaced = addMcpServerConfig(path, name, config);
   } catch (addError) {
-    throw new EpiArgumentError(`Could not update ${path}: ${errorMessage(addError)}`);
+    throw new PacoArgumentError(`Could not update ${path}: ${errorMessage(addError)}`);
   }
   console.log(`${replaced ? "Replaced" : "Added"} ${local ? "project" : "global"} MCP server "${name}" in ${path}.`);
   printAddFollowUp(ctx, path, local, name, config);
@@ -382,7 +382,7 @@ function removeCommand(args: readonly string[], ctx: McpCliContext): number {
   const parsed = parseOptions(args, { local: "flag", ...APPROVE_OPTIONS });
   const [name, ...extra] = parsed.positional;
   if (!name || extra.length > 0) {
-    throw new EpiArgumentError(`Usage: epi mcp remove <server> [-l]\n${HELP_HINT}`);
+    throw new PacoArgumentError(`Usage: paco mcp remove <server> [-l]\n${HELP_HINT}`);
   }
   const approveOverride = approveOverrideOf(parsed.values);
   const local = parsed.values.has("local");
@@ -394,7 +394,7 @@ function removeCommand(args: readonly string[], ctx: McpCliContext): number {
   try {
     removed = removeMcpServerConfig(path, name);
   } catch (removeError) {
-    throw new EpiArgumentError(`Could not update ${path}: ${errorMessage(removeError)}`);
+    throw new PacoArgumentError(`Could not update ${path}: ${errorMessage(removeError)}`);
   }
   if (removed) {
     console.log(`Removed ${local ? "project" : "global"} MCP server "${name}" from ${path}.`);
@@ -402,9 +402,9 @@ function removeCommand(args: readonly string[], ctx: McpCliContext): number {
   }
   const scope = local ? "project" : "global";
   // Mirrors cli.js's remove: not found in the requested scope doesn't mean not configured at all --
-  // check the other scope (within what Epi already trusts enough to read; unlike Pi's own CLI, this
+  // check the other scope (within what Paco already trusts enough to read; unlike Pi's own CLI, this
   // never reads an untrusted project's mcp.json just for a nicer error) and name where it actually
-  // lives, with Epi's own paths and flag (`-l`, not Pi's `--local`).
+  // lives, with Paco's own paths and flag (`-l`, not Pi's `--local`).
   const other = resolveListConfig(ctx, approveOverride, "remove").loaded.servers.find((server) => server.name === name && (server.scope ?? "global") !== scope);
   const otherHint = other === undefined ? "" : ` It is defined in ${other.source}${other.scope === "project" ? "; use -l" : "; omit -l"}.`;
   console.error(`No ${scope} MCP server named "${name}" in ${path}.${otherHint}`);
@@ -477,7 +477,7 @@ interface McpServerReport {
 
 const STATE_LABELS: Readonly<Record<string, string>> = { "needs-auth": "needs sign-in", "not-loaded": "not loaded" };
 
-/** `epi mcp list`'s text form of each server, Pi's layout (extensions/mcp/cli.js). */
+/** `paco mcp list`'s text form of each server, Pi's layout (extensions/mcp/cli.js). */
 function printReports(reports: readonly McpServerReport[]): void {
   for (const report of reports) {
     const state =
@@ -486,7 +486,7 @@ function printReports(reports: readonly McpServerReport[]): void {
         : (STATE_LABELS[report.state] ?? report.state);
     console.log(`${report.name}: ${state} (${report.exposure}, ${report.scope})`);
     console.log(`  ${report.transport}`);
-    if (report.state === "needs-auth") console.log(`  sign in with: epi mcp login ${report.name}`);
+    if (report.state === "needs-auth") console.log(`  sign in with: paco mcp login ${report.name}`);
     if (report.tools.length > 0) {
       const tools = report.tools.map((tool) => {
         const exposure = report.toolExposure?.[tool];
@@ -504,7 +504,7 @@ function printReports(reports: readonly McpServerReport[]): void {
 async function listCommand(args: readonly string[], ctx: McpCliContext): Promise<number> {
   const parsed = parseOptions(args, { json: "flag", ...APPROVE_OPTIONS });
   if (parsed.positional.length > 0) {
-    throw new EpiArgumentError(`Usage: epi mcp list [--json] [--approve|--no-approve]\n${HELP_HINT}`);
+    throw new PacoArgumentError(`Usage: paco mcp list [--json] [--approve|--no-approve]\n${HELP_HINT}`);
   }
   const json = parsed.values.has("json");
   const { loaded, untrustedNote, trustedProjectManifest } = resolveListConfig(ctx, approveOverrideOf(parsed.values), "list");
@@ -531,7 +531,7 @@ async function listCommand(args: readonly string[], ctx: McpCliContext): Promise
         cwd: ctx.cwd,
         createTransport: runtime.createDefaultTransport,
         credentials,
-        log: new runtime.McpServerLog(join(ctx.epiHome, "pi", "mcp.log")),
+        log: new runtime.McpServerLog(join(pacoStateDir(ctx.pacoHome), "mcp.log")),
         onTools: () => {},
       });
       try {
@@ -564,7 +564,7 @@ async function listCommand(args: readonly string[], ctx: McpCliContext): Promise
     return failed ? 1 : 0;
   }
   if (reports.length === 0 && loaded.errors.length === 0) {
-    console.log(emptyStateMessage(ctx.epiHome, ctx.cwd));
+    console.log(emptyStateMessage(ctx.pacoHome, ctx.cwd));
   }
   printReports(reports);
   for (const configError of loaded.errors) console.error(`config error: ${configError}`);
@@ -591,7 +591,7 @@ async function loginOrLogoutCommand(command: "login" | "logout", args: readonly 
   const parsed = parseOptions(args, command === "login" ? { timeout: "value", ...APPROVE_OPTIONS } : APPROVE_OPTIONS);
   const [name, ...extra] = parsed.positional;
   if (!name || extra.length > 0) {
-    throw new EpiArgumentError(`Usage: epi mcp ${command} <server> [--approve|--no-approve]\n${HELP_HINT}`);
+    throw new PacoArgumentError(`Usage: paco mcp ${command} <server> [--approve|--no-approve]\n${HELP_HINT}`);
   }
   const { loaded, untrustedNote } = resolveListConfig(ctx, approveOverrideOf(parsed.values), command);
   const entry = loaded.servers.find((server) => server.name === name);
@@ -608,7 +608,7 @@ async function loginOrLogoutCommand(command: "login" | "logout", args: readonly 
     cwd: ctx.cwd,
     createTransport: runtime.createDefaultTransport,
     credentials,
-    log: new runtime.McpServerLog(join(ctx.epiHome, "pi", "mcp.log")),
+    log: new runtime.McpServerLog(join(pacoStateDir(ctx.pacoHome), "mcp.log")),
     onTools: () => {},
   });
   const url = connection.oauthUrl;
@@ -649,7 +649,7 @@ async function loginOrLogoutCommand(command: "login" | "logout", args: readonly 
           showAuthorizationUrl: (authorizationUrl: URL) => {
             console.log(`Sign in to MCP server "${name}" in your browser:\n${authorizationUrl.href}`);
           },
-          // Non-interactive-friendly default: epi mcp login is meant to be run by an agent through
+          // Non-interactive-friendly default: paco mcp login is meant to be run by an agent through
           // bash (module comment), so it never blocks on stdin -- it waits out the timeout instead.
           promptForRedirectUrl: (signal: AbortSignal) => waitOutSignIn(signal, timeoutSeconds * 1000),
         },
@@ -682,7 +682,7 @@ export async function runMcpCommand(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const [command, ...rest] = argv;
-  const ctx: McpCliContext = { epiHome: resolveEpiPaths(process.env).epiHome, cwd: process.cwd() };
+  const ctx: McpCliContext = { pacoHome: resolvePacoPaths(process.env).pacoHome, cwd: process.cwd() };
   switch (command) {
     case "add":
       return addCommand(rest, ctx);
@@ -695,6 +695,6 @@ export async function runMcpCommand(argv: readonly string[]): Promise<number> {
     case "logout":
       return loginOrLogoutCommand("logout", rest, ctx);
     default:
-      throw new EpiArgumentError(`Unknown mcp command "${command}".\n${HELP_HINT}`);
+      throw new PacoArgumentError(`Unknown mcp command "${command}".\n${HELP_HINT}`);
   }
 }

@@ -9,11 +9,11 @@ import { initTheme } from "@earendil-works/pi-coding-agent";
 
 import { piTui } from "../dist/tui/pi-tui.js";
 import { paintSpine } from "../dist/tui/spine.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 import { Transcript } from "../dist/tui/transcript.js";
 
 initTheme("dark");
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const BUILTIN = ["read", "grep", "find", "ls", "bash", "edit", "write"];
 const strip = (text) => text.replace(/\x1b\[[0-9;]*m|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, "");
 

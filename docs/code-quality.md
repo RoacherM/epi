@@ -15,7 +15,7 @@
 | 复杂度上限（新代码） | 单函数认知复杂度 ≤ 15、≤ 80 行、嵌套 ≤ 4 层、参数 ≤ 5 个；超出时拆分函数或在报告说明理由 |
 | 多入口不重复装配 | `-p`/json、TUI、`rpc`、`worker`、`--list-models` 的启动刷新、跨项目检查、扩展加载诊断和错误提示共用同一个 helper，避免各入口各写一套出现行为分叉 |
 | 渲染/状态不变量用属性测试守住 | TUI 渲染（如 tip 外零整屏重绘、图片占位、折叠/展开）和复杂编辑器状态用「随机/枚举交互序列 + 只推进时钟」断言不变量，不靠每个版本手写单点探针 |
-| 测试与测试卫生 | 测真实出错点，修复前失败、修复后通过；用临时 `HOME`/`EPI_HOME`、禁网、不碰真实剪贴板和 `~/.epi`；**临时目录清理带 `maxRetries`**（防子进程仍在写文件报 `ENOTEMPTY`）；**单个测试文件超过 25 秒要在 `report.md` 说明原因** |
+| 测试与测试卫生 | 测真实出错点，修复前失败、修复后通过；用临时 `HOME`/`PACO_HOME`、禁网、不碰真实剪贴板和 `~/.paco`；**临时目录清理带 `maxRetries`**（防子进程仍在写文件报 `ENOTEMPTY`）；**单个测试文件超过 25 秒要在 `report.md` 说明原因** |
 
 ## 2. 合并与送审前的机器预检
 
@@ -28,7 +28,7 @@
 | 构建与 `dist/` 同步 | `npm run build` 成功且 `git diff --exit-code -- dist` 无差异 |
 | 未使用变量与参数 | `tsc --noEmit --noUnusedLocals --noUnusedParameters` 零报错 |
 | 模型可见快照 | `model-snapshot.mjs --diff` 无非预期变化（有变化需在报告说明） |
-| 改动文件复杂度 | 改动 `src/**/*.ts` 过 ESLint + `sonarjs`（规则级别为 `error`，符合第 1 节上限；依赖装在 `EPI_ESLINT_DIR`，默认 `~/.cache/epi-eslint`，每次自动同步 `scripts/dev/eslint.config.mjs`） |
+| 改动文件复杂度 | 改动 `src/**/*.ts` 过 ESLint + `sonarjs`（规则级别为 `error`，符合第 1 节上限；依赖装在 `PACO_ESLINT_DIR`，默认 `~/.cache/paco-eslint`，每次自动同步 `scripts/dev/eslint.config.mjs`） |
 | 禁网全量测试与耗时告警 | 副本禁网沙箱跑全套测试全过，写入 `precheck.sha`（`--fix` 另写 `fix.sha`）与 `=== precheck passed ===`；总耗时 > 240s 打 `WARNING` |
 | 修复前失败与实测 | 新增回归测试在 `before/` 下失败、在 `repo/` 下通过；重构命令前后输出一致；TUI 改动在 Herdr 实测通过 |
 

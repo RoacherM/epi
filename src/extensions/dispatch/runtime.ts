@@ -263,7 +263,7 @@ export class DispatchRuntime {
     if (ctx?.mode === "tui" && typeof ctx.ui?.notify === "function") {
       try { ctx.ui.notify(message, "error"); return; } catch { /* fall back to stderr */ }
     }
-    process.stderr.write(`epi: ${message}\n`);
+    process.stderr.write(`paco: ${message}\n`);
   }
 
   private async allowBackgroundTaskStart(event: Extract<TaskLifecycleEvent, { type: "task_start" }>): Promise<boolean> {

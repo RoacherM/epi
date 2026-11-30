@@ -6,7 +6,7 @@ export function trackRequestOutcome() {
     const reset = () => { lastAssistant = undefined; };
     return {
         extension: {
-            name: "epi:request-outcome",
+            name: "paco:request-outcome",
             factory(pi) {
                 pi.on("session_start", reset);
                 pi.on("before_agent_start", reset);

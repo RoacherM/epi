@@ -20,21 +20,21 @@ const adapter = join(root, "scripts", "benchmark-adapter.mjs");
 const fakeHarness = join(root, "test", "fixtures", "fake-benchmark-harness.mjs");
 
 function createFixture() {
-  const fixtureRoot = mkdtempSync(join(tmpdir(), "epi-benchmark-"));
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "paco-benchmark-"));
   const bundle = join(fixtureRoot, "bundle");
-  mkdirSync(join(bundle, "pi", "sessions"), { recursive: true });
+  mkdirSync(join(bundle, "state", "sessions"), { recursive: true });
   mkdirSync(join(bundle, "runtime"), { recursive: true });
-  writeFileSync(join(bundle, "epi.json"), '{"version":1}\n', "utf8");
-  writeFileSync(join(bundle, "pi", "settings.json"), "{}\n", "utf8");
-  writeFileSync(join(bundle, "pi", "auth.json"), '{"secret":"must-not-copy"}\n', "utf8");
-  writeFileSync(join(bundle, "pi", "trust.json"), '{"trusted":true}\n', "utf8");
-  writeFileSync(join(bundle, "pi", "sessions", "old.jsonl"), "stale\n", "utf8");
+  writeFileSync(join(bundle, "paco.json"), '{"version":1}\n', "utf8");
+  writeFileSync(join(bundle, "state", "settings.json"), "{}\n", "utf8");
+  writeFileSync(join(bundle, "state", "auth.json"), '{"secret":"must-not-copy"}\n', "utf8");
+  writeFileSync(join(bundle, "state", "trust.json"), '{"trusted":true}\n', "utf8");
+  writeFileSync(join(bundle, "state", "sessions", "old.jsonl"), "stale\n", "utf8");
   writeFileSync(join(bundle, "runtime", "stale"), "stale\n", "utf8");
   writeFileSync(join(bundle, ".env"), "SECRET=must-not-copy\n", "utf8");
   return { fixtureRoot, bundle };
 }
 
-function runAdapter(fixture, name, prompt, extra = [], variant = "epi-core-empty", env = {}) {
+function runAdapter(fixture, name, prompt, extra = [], variant = "paco-core-empty", env = {}) {
   const outputDir = join(fixture.fixtureRoot, name);
   const result = spawnSync(
     process.execPath,
@@ -94,8 +94,8 @@ test("benchmark adapter emits reproducible isolated trial artifacts without glob
     assert.equal(baseline.result.status, 0, baseline.result.stderr);
     assert.equal(baseline.metadata.harness, "pi");
     assert.equal(baseline.metadata.versions.pi, PI_VERSION);
-    assert.equal(existsSync(join(baseline.outputDir, "epi-home", "epi.json")), false);
-    assert.equal(existsSync(join(baseline.outputDir, "epi-home", "pi", "settings.json")), true);
+    assert.equal(existsSync(join(baseline.outputDir, "paco-home", "paco.json")), false);
+    assert.equal(existsSync(join(baseline.outputDir, "paco-home", "state", "settings.json")), true);
     assert.equal(first.metadata.result.success, true);
     assert.equal(first.metadata.result.failureCategory, null);
     assert.equal(first.metadata.assemblyDeterministic, true);
@@ -115,11 +115,11 @@ test("benchmark adapter emits reproducible isolated trial artifacts without glob
       // from capsules (which must always be gone).
       subagentSessionFiles: [],
     });
-    assert.equal(existsSync(join(first.outputDir, "epi-home", "pi", "auth.json")), false);
-    assert.equal(existsSync(join(first.outputDir, "epi-home", "pi", "trust.json")), false);
-    assert.equal(existsSync(join(first.outputDir, "epi-home", "pi", "sessions", "old.jsonl")), false);
-    assert.equal(existsSync(join(first.outputDir, "epi-home", "runtime", "stale")), false);
-    assert.equal(existsSync(join(first.outputDir, "epi-home", ".env")), false);
+    assert.equal(existsSync(join(first.outputDir, "paco-home", "state", "auth.json")), false);
+    assert.equal(existsSync(join(first.outputDir, "paco-home", "state", "trust.json")), false);
+    assert.equal(existsSync(join(first.outputDir, "paco-home", "state", "sessions", "old.jsonl")), false);
+    assert.equal(existsSync(join(first.outputDir, "paco-home", "runtime", "stale")), false);
+    assert.equal(existsSync(join(first.outputDir, "paco-home", ".env")), false);
     const events = readFileSync(join(first.outputDir, "events.jsonl"), "utf8")
       .trim()
       .split("\n")
@@ -143,7 +143,7 @@ test("benchmark adapter maps Harness, model, infra, and grader failures", () => 
     assert.equal(model.metadata.result.failureCategory, "model");
     assert.deepEqual(model.metadata.result.modelErrors, ["fixture model failure"]);
 
-    // Epi exits 1 after a failed request in json mode; that is still the model's failure.
+    // Paco exits 1 after a failed request in json mode; that is still the model's failure.
     const modelExit1 = runAdapter(fixture, "model-failure-exit-1", "MODEL_ERROR_EXIT_1");
     assert.equal(modelExit1.result.status, 4, modelExit1.result.stderr);
     assert.equal(modelExit1.metadata.result.failureCategory, "model");
@@ -219,19 +219,19 @@ test("D86: a settled cancellation is neither success nor harness failure, for bo
   }
 });
 
-test("D86: real Epi and Pi cancellation streams receive the same benchmark classification", () => {
+test("D86: real Paco and Pi cancellation streams receive the same benchmark classification", () => {
   const fixture = createFixture();
   try {
     const slow = join(root, "test/fixtures/faux-slow.mjs");
     const abort = join(root, "test/fixtures/abort-on-message-extension.mjs");
-    writeFileSync(join(fixture.bundle, "epi.json"), JSON.stringify({
-      version: 1, extensions: [slow, abort], disable: ["epi:task", "epi:mcp", "epi:hooks"],
+    writeFileSync(join(fixture.bundle, "paco.json"), JSON.stringify({
+      version: 1, extensions: [slow, abort], disable: ["paco:task", "paco:mcp", "paco:hooks"],
     }));
     const piWrapper = join(fixture.fixtureRoot, "pi-with-fixtures.mjs");
     writeFileSync(piWrapper, `process.argv.splice(2, 0, "-e", ${JSON.stringify(slow)}, "-e", ${JSON.stringify(abort)});\n` +
       `await import(${JSON.stringify(join(root, "node_modules/@earendil-works/pi-coding-agent/dist/cli.js"))});\n`);
-    for (const [variant, entry, exitCode] of [["epi-core-empty", join(root, "dist/cli.js"), 1], ["pi-baseline", piWrapper, 0]]) {
-      const trial = runAdapter({ ...fixture, entry, model: "epi-faux/slow" }, variant, "hi", [], variant, { EPI_OFFLINE: "1" });
+    for (const [variant, entry, exitCode] of [["paco-core-empty", join(root, "dist/cli.js"), 1], ["pi-baseline", piWrapper, 0]]) {
+      const trial = runAdapter({ ...fixture, entry, model: "paco-faux/slow" }, variant, "hi", [], variant, { PACO_OFFLINE: "1" });
       assert.equal(trial.result.status, 6, trial.result.stderr);
       assert.equal(trial.metadata.result.failureCategory, "cancelled");
       assert.equal(trial.metadata.result.exitCode, exitCode);
@@ -252,7 +252,7 @@ test("benchmark adapter ignores the operator's PI_PACKAGE_DIR", () => {
     const fakePackage = join(fixture.fixtureRoot, "pi-package");
     mkdirSync(fakePackage);
     writeFileSync(join(fakePackage, "package.json"), JSON.stringify({ name: "@earendil-works/pi-coding-agent", version: "999.0.0" }));
-    const trial = runAdapter(fixture, "trial", "BENCHMARK_OK", [], "epi-core-empty", { PI_PACKAGE_DIR: fakePackage });
+    const trial = runAdapter(fixture, "trial", "BENCHMARK_OK", [], "paco-core-empty", { PI_PACKAGE_DIR: fakePackage });
     assert.equal(trial.result.status, 0, trial.result.stderr);
     assert.equal(trial.metadata.versions.pi, PI_VERSION);
   } finally {

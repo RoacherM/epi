@@ -1,6 +1,6 @@
 // The portable dispatch extension's shared contracts. Everything under `src/extensions/dispatch/`
 // imports only Node built-ins, the public Pi SDK, pi-tui, typebox and its own siblings
-// (docs/dispatch-design.md §2.1); a host such as Epi plugs its own wiring in through
+// (docs/dispatch-design.md §2.1); a host such as Paco plugs its own wiring in through
 // `DispatchHostAdapter`.
 import type { ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 
@@ -95,12 +95,12 @@ export interface DispatchExtraItem {
 }
 
 export interface DispatchUiAdapter {
-  /** Host renderers for dispatch tools (Epi passes its transcript components); Pi's defaults
+  /** Host renderers for dispatch tools (Paco passes its transcript components); Pi's defaults
    * apply to any tool not listed. */
   toolRenderers?: Partial<Record<string, Pick<ToolDefinition, "renderCall" | "renderResult">>>;
   /** Host-supplied custom message renderer for `dispatch:notify`. */
   notifyRenderer?: Parameters<import("@earendil-works/pi-coding-agent").ExtensionAPI["registerMessageRenderer"]>[1];
-  /** Extra host-managed items (e.g. Epi's `monitor` streams) shown in `/tasks` and counted in the footer. */
+  /** Extra host-managed items (e.g. Paco's `monitor` streams) shown in `/tasks` and counted in the footer. */
   extraItems?: () => readonly DispatchExtraItem[];
   onExtraChange?: (listener: () => void) => () => void;
   /** Optional hint appended when `task_cancel` / `task_status` fails to resolve an ID owned by another host tool. */
@@ -134,7 +134,7 @@ export interface DispatchHostAdapter {
   /** Grace window between SIGTERM and SIGKILL when stopping a worker (ms). */
   killGraceMs?: number;
   /** A module URL exporting `createWorkerSession(capsule, slice, sdk)`; replaces the portable
-   * worker's default Pi session assembly (Epi plugs its Manifest/Magpie pipeline in here). */
+   * worker's default Pi session assembly (Paco plugs its Manifest/Magpie pipeline in here). */
   workerBootstrapModule?: string;
   /** Default bootstrap only: extension files every worker session loads (e.g. a model provider).
    * Without a host, `PI_DISPATCH_WORKER_EXTENSIONS` (path-delimited) supplies them. */

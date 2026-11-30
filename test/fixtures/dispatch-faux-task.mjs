@@ -76,7 +76,7 @@ const scenarios = {
     const sys = JSON.stringify(context.systemPrompt ?? context.messages ?? "");
     return say(`TOOLS=${names} SYS_CUSTOM=${sys.includes("CUSTOM-SYS-MARKER")} LEAKED_SKILL=${sys.includes("LEAKED-AMBIENT-SKILL")}`);
   },
-  // Child: tries to run a bash command gated by .epi/hooks.json, then reports tool result.
+  // Child: tries to run a bash command gated by .paco/hooks.json, then reports tool result.
   "child-hook-check": (msgs) => results(msgs).length === 0
     ? call("bash", { command: "echo FORBIDDEN_CMD" })
     : say(`HOOK-RESULT=${results(msgs).join(" | ")}`),

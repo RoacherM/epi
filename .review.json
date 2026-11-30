@@ -14,7 +14,7 @@
   },
   "highRisk": [
     "src/noninteractive.ts",
-    "src/dispatch-epi-worker.ts",
+    "src/dispatch-paco-worker.ts",
     "src/extensions/dispatch/**",
     "src/extensions/dispatch-*",
     "src/monitor-stream.ts",

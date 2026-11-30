@@ -8,7 +8,7 @@ import { initTheme } from "@earendil-works/pi-coding-agent";
 import { formatDuration, UserMessageBlock } from "../dist/tui/chrome.js";
 import { MeasuredMarkdown } from "../dist/tui/markdown-layout.js";
 import { piTui } from "../dist/tui/pi-tui.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 import { toolBlock } from "../dist/tui/tools/block.js";
 import { CallLine, durationBar, fitCallRow } from "../dist/tui/tools/common.js";
 import { verbGroupLine } from "../dist/tui/tools/group.js";
@@ -16,7 +16,7 @@ import { bashRenderers, editRenderers } from "../dist/tui/tools/mutating.js";
 import { readRenderers } from "../dist/tui/tools/read-only.js";
 
 initTheme("dark");
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const strip = (text) => text.replace(/\x1b\[[0-9;]*m|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, "");
 const bar = (ms) => strip(durationBar(theme, ms));
 const WIDTHS = [40, 80, 120, 230, 300];

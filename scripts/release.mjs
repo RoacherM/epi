@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Cuts a GitHub release for the version currently in package.json: builds a self-contained
-// universal bundle (`epi-<version>-bundle.tar.gz`) using Bun (`bun install --production
+// universal bundle (`paco-<version>-bundle.tar.gz`) using Bun (`bun install --production
 // --ignore-scripts --frozen-lockfile --no-save`), hashes it, renders install.sh with that
 // version+hash, and uploads both as release assets. The SHA-256 is computed here and only here --
 // nothing in the repo ever carries a hand-edited hash (see docs/pi-upgrade-design.md §5).
@@ -23,19 +23,19 @@ export function computeSha256(filePath) {
 
 /** Replaces the two placeholder tokens install.sh ships with. Throws if a token is missing, so a
  * typo in the template (or in a future edit to it) fails loudly instead of shipping a broken asset.
- * Also validates `version`/`sha256` themselves (pre-merge review must-fix #8): Epi's own version is
+ * Also validates `version`/`sha256` themselves (pre-merge review must-fix #8): Paco's own version is
  * always a plain release version (no "v" prefix, no prerelease), and a malformed hash here would
  * mean the sha256 computation above is broken, not a value worth shipping either way. */
 export function renderInstallScript(template, { version, sha256 }) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) {
-    throw new Error(`refusing to render install.sh with an invalid Epi version: ${JSON.stringify(version)}`);
+    throw new Error(`refusing to render install.sh with an invalid Paco version: ${JSON.stringify(version)}`);
   }
   if (!/^[0-9a-f]{64}$/.test(sha256)) {
     throw new Error(`refusing to render install.sh with an invalid sha256: ${JSON.stringify(sha256)}`);
   }
   for (const [token, value] of [
-    ["__EPI_VERSION__", version],
-    ["__EPI_PACKAGE_SHA256__", sha256],
+    ["__PACO_VERSION__", version],
+    ["__PACO_PACKAGE_SHA256__", sha256],
   ]) {
     if (!template.includes(token)) {
       throw new Error(`install.sh template is missing the ${token} placeholder`);
@@ -60,16 +60,16 @@ export function tagExists({ cwd, tag, exec = defaultExec }) {
   return result.stdout.trim().length > 0;
 }
 
-/** Assembles a self-contained universal bundle (`epi-<version>-bundle.tar.gz`) in a clean staging
+/** Assembles a self-contained universal bundle (`paco-<version>-bundle.tar.gz`) in a clean staging
  * directory: copies `package.json`, `npm-shrinkwrap.json`, and `dist/`, installs production
  * dependencies via Bun (migrating `npm-shrinkwrap.json` with `--frozen-lockfile --ignore-scripts`),
- * and archives the `epi/` directory with `COPYFILE_DISABLE=1` so macOS xattrs never leak in. */
+ * and archives the `paco/` directory with `COPYFILE_DISABLE=1` so macOS xattrs never leak in. */
 export function packBundle({
   cwd,
   version,
   outputDir,
   exec = defaultExec,
-  stageTempDir = () => mkdtempSync(join(tmpdir(), "epi-bundle-stage-")),
+  stageTempDir = () => mkdtempSync(join(tmpdir(), "paco-bundle-stage-")),
 }) {
   const distDir = join(cwd, "dist");
   const shrinkwrapPath = join(cwd, "npm-shrinkwrap.json");
@@ -80,10 +80,10 @@ export function packBundle({
     throw new Error(`cannot pack bundle: ${shrinkwrapPath} not found`);
   }
 
-  const bundleName = `epi-${version}-bundle.tar.gz`;
+  const bundleName = `paco-${version}-bundle.tar.gz`;
   const bundlePath = join(outputDir, bundleName);
   const stageDir = stageTempDir();
-  const bundleRoot = join(stageDir, "epi");
+  const bundleRoot = join(stageDir, "paco");
   try {
     mkdirSync(bundleRoot, { recursive: true });
     cpSync(join(cwd, "package.json"), join(bundleRoot, "package.json"));
@@ -102,7 +102,7 @@ export function packBundle({
     // Keep npm-shrinkwrap.json as the sole lockfile inside the shipped bundle.
     rmSync(join(bundleRoot, "bun.lock"), { force: true });
 
-    const archive = exec("tar", ["-czf", bundlePath, "-C", stageDir, "epi"], {
+    const archive = exec("tar", ["-czf", bundlePath, "-C", stageDir, "paco"], {
       cwd,
       env: { ...process.env, COPYFILE_DISABLE: "1" },
     });
@@ -139,8 +139,8 @@ export function runRelease({
   exec = defaultExec,
   targetSha = process.env.GITHUB_SHA,
   writeFile = writeFileSync,
-  tempDir = () => mkdtempSync(join(tmpdir(), "epi-release-")),
-  stageTempDir = () => mkdtempSync(join(tmpdir(), "epi-bundle-stage-")),
+  tempDir = () => mkdtempSync(join(tmpdir(), "paco-release-")),
+  stageTempDir = () => mkdtempSync(join(tmpdir(), "paco-bundle-stage-")),
   log = () => {},
 }) {
   const version = readPackageVersion(cwd);

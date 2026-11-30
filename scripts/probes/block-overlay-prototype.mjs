@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Standalone prototype & offline probe: Floating Content Inspector Overlay (`BlockInspectorOverlay`)
-// for viewing full, untruncated tool outputs (`read`, `bash`, `grep`, `write`) and long blocks in Epi TUI.
+// for viewing full, untruncated tool outputs (`read`, `bash`, `grep`, `write`) and long blocks in Paco TUI.
 //
 // Separate from `ascii-tui-prototype.mjs` (pure UX/architecture prototype on real `TuiAltScreen`).
 //
@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import { getLanguageFromPath, highlightCode } from "@earendil-works/pi-coding-agent";
 
-import { createEpiTheme } from "../../dist/tui/theme.js";
+import { createPacoTheme } from "../../dist/tui/theme.js";
 import { piTui } from "../../dist/tui/pi-tui.js";
 
 const { visibleWidth, truncateToWidth, wrapTextWithAnsi, sliceByColumn, matchesKey } = piTui;
@@ -329,7 +329,7 @@ function createAppLayout(theme, items, openInspector) {
 }
 
 function runInteractiveSession() {
-  const theme = createEpiTheme("dark");
+  const theme = createPacoTheme("dark");
   const terminal = new piTui.ProcessTerminal();
   const tui = new piTui.TuiAltScreen(terminal, false, undefined, { mouse: true });
   const items = buildSampleItems(theme);
@@ -397,7 +397,7 @@ function runInteractiveSession() {
 // -----------------------------------------------------------------------------
 
 async function runAutomatedProbe() {
-  const theme = createEpiTheme("dark");
+  const theme = createPacoTheme("dark");
   const items = buildSampleItems(theme);
 
   let renderCount = 0;

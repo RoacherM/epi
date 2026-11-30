@@ -6,18 +6,18 @@ import { fileURLToPath } from "node:url";
  * run from the repo (`dist/`, package root one level up) or an installed package (same layout,
  * `package.json` is always included regardless of the "files" field) -- a release only bumps
  * `package.json` (+ lock), nothing here. Fails loudly (not a stale fallback) if it can't be read. */
-function readEpiVersion(): string {
+function readPacoVersion(): string {
   const packageJsonPath = join(dirname(dirname(fileURLToPath(import.meta.url))), "package.json");
   let parsed: { version?: unknown };
   try {
     parsed = JSON.parse(readFileSync(packageJsonPath, "utf8")) as { version?: unknown };
   } catch (error) {
-    throw new Error(`EPI_VERSION: could not read or parse ${packageJsonPath}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`PACO_VERSION: could not read or parse ${packageJsonPath}: ${error instanceof Error ? error.message : String(error)}`);
   }
   if (typeof parsed.version !== "string" || parsed.version.length === 0) {
-    throw new Error(`EPI_VERSION: ${packageJsonPath} has no non-empty "version" field`);
+    throw new Error(`PACO_VERSION: ${packageJsonPath} has no non-empty "version" field`);
   }
   return parsed.version;
 }
 
-export const EPI_VERSION = readEpiVersion();
+export const PACO_VERSION = readPacoVersion();

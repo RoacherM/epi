@@ -8,7 +8,7 @@ export declare const GLYPHS: {
     readonly group: "◈";
     readonly event: "·";
 };
-/** Epi's animation tick (chrome.ts MOTION_TICK_MS). */
+/** Paco's animation tick (chrome.ts MOTION_TICK_MS). */
 export declare const TICK_MS = 80;
 /** How long the landing shake takes: one tick a frame. */
 export declare const LANDING_MS: number;

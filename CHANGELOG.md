@@ -1,6 +1,13 @@
 # 更新记录
 
-记录 Epi 各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.md#benchmarkfrontierharness-eval-v11)。
+记录 Paco（0.2.10 及以前叫 Epi）各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.md#benchmarkfrontierharness-eval-v11)。
+
+**未发布：改名 Paco，独立的系统提示词与配置目录（Issue #18，决策 NM4、NM5）**
+
+- **全链路改名 Epi → Paco**：命令 `paco`、`~/.paco`、项目 `.paco/`、`paco.json`、`PACO_*` 环境变量、`paco:*` 内置扩展、`/paco`、Hook 频道 `paco/hooks/task/v1`。旧的 `~/.epi` 不读也不自动搬，安装时会打印手动迁移步骤，见 [从 Epi 迁移](docs/guide/install.md#从-epi-迁移)。
+- **运行状态目录改为 `~/.paco/state`**（原 `<home>/pi`）；Skill 自动发现只拒绝指向状态目录的根，不再对 `~/.pi`、`.pi/` 做任何特殊处理。
+- **系统提示词由 Paco 自己生成**：不再沿用 SDK 默认 prompt（`running inside pi`、`PI_*` 提示、指向 SDK 文档的 `<docs>`），主会话与子代理的 Runtime Contract 只说 Paco，清单去掉 `engine` 等字段，`paths.agentDir` 改名 `paths.stateDir`。
+- **面向用户的输出不再提 Pi**：`paco --version` 只打一行 `paco <版本>`；`--dry-run` 去掉 `piVersion`、`sdkEntry`，`piResourceArgs` 改名 `resourceArgs`；`--help` 环境变量逐个说明；启动页换成 paco 字标。
 
 **0.2.10：异步调度路由与 KV-Cache 稳定化（DP2）、定点死循环提醒与 Magpie 会话亲和**
 

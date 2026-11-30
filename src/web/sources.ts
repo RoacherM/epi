@@ -1,5 +1,5 @@
 // The search sources (docs/web-search-design.md §4.1, §4.5): DeepSeek and Exa over their HTTP APIs,
-// and any MCP search tool through a caller-supplied `callTool`. Each turns Epi's request into its own
+// and any MCP search tool through a caller-supplied `callTool`. Each turns Paco's request into its own
 // wording -- DeepSeek puts filters in the query string, Exa in request fields -- and returns hits in
 // its own rank order. A failure throws a SourceError whose message the result shows as is.
 import type { BuiltInSource, SourceConfig } from "./config.js";
@@ -42,11 +42,11 @@ export interface WebSource {
 
 // DeepSeek: "The search query must contain 1 to 128 Unicode characters".
 const DEEPSEEK_QUERY_MAX = 128;
-// Test seam: EPI_TEST_WEB_<SOURCE>_URL points a source at a local fake API (tests never go online).
+// Test seam: PACO_TEST_WEB_<SOURCE>_URL points a source at a local fake API (tests never go online).
 const BASE_URLS: Record<BuiltInSource, string> = { deepseek: "https://api.deepseek.com", exa: "https://api.exa.ai" };
 
 function baseUrl(source: BuiltInSource): string {
-  return process.env[`EPI_TEST_WEB_${source.toUpperCase()}_URL`] ?? BASE_URLS[source];
+  return process.env[`PACO_TEST_WEB_${source.toUpperCase()}_URL`] ?? BASE_URLS[source];
 }
 
 /** A short reason from an error body: DeepSeek's `error.message` (OpenAI's format), Exa's `error`. */
@@ -217,7 +217,7 @@ class McpSource implements WebSource {
     if (this.callTool === undefined) throw new SourceError("MCP sources are only reachable from a tool call");
     const args: Record<string, unknown> = { query: request.query, count: request.count };
     if (request.range.after !== undefined) args.after = request.range.after;
-    // The tool gets the last day included, like `after`: an MCP author shouldn't need Epi's convention.
+    // The tool gets the last day included, like `after`: an MCP author shouldn't need Paco's convention.
     if (request.range.before !== undefined) args.before = addDays(request.range.before, -1);
     if (request.sites.length > 0) args.sites = request.sites;
     const result = await this.callTool(this.tool, args, signal);

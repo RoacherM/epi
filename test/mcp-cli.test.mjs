@@ -1,5 +1,5 @@
-// `epi mcp add|remove|list|login|logout` (docs/mcp-design.md §6), end to end: every command spawns
-// the real dist/cli.js against a temp HOME/EPI_HOME, exactly like a real invocation, and the "list"
+// `paco mcp add|remove|list|login|logout` (docs/mcp-design.md §6), end to end: every command spawns
+// the real dist/cli.js against a temp HOME/PACO_HOME, exactly like a real invocation, and the "list"
 // tests connect to a real (local, offline) stdio fixture server -- no network, ever.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -15,13 +15,13 @@ const cliPath = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const fixtureServerPath = fileURLToPath(new URL("./fixtures/mcp-server.mjs", import.meta.url));
 
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), "epi-mcp-cli-"));
+  const root = mkdtempSync(join(tmpdir(), "paco-mcp-cli-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(home, { recursive: true });
   mkdirSync(project, { recursive: true });
-  return { root, home, project, env: { PATH: process.env.PATH, HOME: home, EPI_HOME: join(home, ".epi") } };
+  return { root, home, project, env: { PATH: process.env.PATH, HOME: home, PACO_HOME: join(home, ".paco") } };
 }
 
 function run(f, args) {
@@ -34,35 +34,35 @@ function run(f, args) {
 }
 
 function globalMcpPath(f) {
-  return join(f.home, ".epi", "mcp.json");
+  return join(f.home, ".paco", "mcp.json");
 }
 
 function projectMcpPath(f) {
-  return join(f.project, ".epi", "mcp.json");
+  return join(f.project, ".paco", "mcp.json");
 }
 
-test("epi mcp --help and epi mcp (no args) both print usage and exit 0", (t) => {
+test("paco mcp --help and paco mcp (no args) both print usage and exit 0", (t) => {
   const f = fixture(t);
   for (const args of [["--help"], []]) {
     const result = run(f, args);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /Usage:\n\s+epi mcp add/);
-    assert.match(result.stdout, /epi mcp login <server>/);
+    assert.match(result.stdout, /Usage:\n\s+paco mcp add/);
+    assert.match(result.stdout, /paco mcp login <server>/);
   }
 });
 
-test("epi mcp is a subcommand only in first position, never reaching Pi's own `pi mcp`", (t) => {
+test("paco mcp is a subcommand only in first position, never reaching Pi's own `pi mcp`", (t) => {
   const f = fixture(t);
   const result = spawnSync(process.execPath, [cliPath, "-p", "mcp"], {
     cwd: f.project,
-    env: { ...f.env, EPI_OFFLINE: "1" },
+    env: { ...f.env, PACO_OFFLINE: "1" },
     encoding: "utf8",
     timeout: 30_000,
   });
-  assert.doesNotMatch(result.stdout, /Usage:\n\s+epi mcp add/, "\"-p mcp\" was routed to the mcp subcommand instead of sent to the model");
+  assert.doesNotMatch(result.stdout, /Usage:\n\s+paco mcp add/, "\"-p mcp\" was routed to the mcp subcommand instead of sent to the model");
 });
 
-test("epi mcp add writes a stdio server to the global mcp.json, loadable by a real session", (t) => {
+test("paco mcp add writes a stdio server to the global mcp.json, loadable by a real session", (t) => {
   const f = fixture(t);
   const added = run(f, ["add", "fixture", "--", "node", fixtureServerPath]);
   assert.equal(added.status, 0, added.stderr);
@@ -71,7 +71,7 @@ test("epi mcp add writes a stdio server to the global mcp.json, loadable by a re
   assert.deepEqual(config.mcpServers.fixture, { command: "node", args: [fixtureServerPath] });
 });
 
-test("epi mcp add --url and --exposure are recorded verbatim", (t) => {
+test("paco mcp add --url and --exposure are recorded verbatim", (t) => {
   const f = fixture(t);
   const added = run(f, ["add", "remote", "--url", "https://example.test/mcp", "--exposure", "direct"]);
   assert.equal(added.status, 0, added.stderr);
@@ -80,7 +80,7 @@ test("epi mcp add --url and --exposure are recorded verbatim", (t) => {
 });
 
 // Options `pi mcp add` gained in Pi 0.99.2 (description) and 1.0 (OAuth client name).
-test("epi mcp add --description and --oauth-client-name are recorded like Pi's pi mcp add does", (t) => {
+test("paco mcp add --description and --oauth-client-name are recorded like Pi's pi mcp add does", (t) => {
   const f = fixture(t);
   const added = run(f, ["add", "remote", "--url", "https://example.test/mcp", "--description", "Issue tracker", "--oauth-client-name", "Known Client"]);
   assert.equal(added.status, 0, added.stderr);
@@ -95,7 +95,7 @@ test("epi mcp add --description and --oauth-client-name are recorded like Pi's p
   assert.match(stdio.stderr, /--oauth-client-name only applies to HTTP servers/);
 });
 
-test("epi mcp add --header, --bearer-token-env-var and the OAuth client options are recorded like Pi's pi mcp add does", (t) => {
+test("paco mcp add --header, --bearer-token-env-var and the OAuth client options are recorded like Pi's pi mcp add does", (t) => {
   const f = fixture(t);
   const added = run(f, [
     "add", "remote", "--url", "https://example.test/mcp",
@@ -113,26 +113,26 @@ test("epi mcp add --header, --bearer-token-env-var and the OAuth client options 
     oauth: { clientId: "client-1", clientSecret: "${REMOTE_SECRET}", callbackPort: 8765 },
   });
   // An Authorization header means no OAuth, so no sign-in hint.
-  assert.equal(added.stdout, `Added global MCP server "remote" in ${globalMcpPath(f)}.\nCheck it with: epi mcp list\n`);
+  assert.equal(added.stdout, `Added global MCP server "remote" in ${globalMcpPath(f)}.\nCheck it with: paco mcp list\n`);
 
   const lowercase = run(f, ["add", "lower", "--url", "https://example.test/mcp", "--header", "authorization=Basic x"]);
   assert.equal(lowercase.status, 0, lowercase.stderr);
-  assert.match(lowercase.stdout, /^Check it with: epi mcp list$/m);
+  assert.match(lowercase.stdout, /^Check it with: paco mcp list$/m);
   const other = run(f, ["add", "other", "--url", "https://example.test/mcp", "--header", "X-Team=a", "--oauth-client-id", "c"]);
   assert.equal(other.status, 0, other.stderr);
-  assert.match(other.stdout, /^Check it with: epi mcp list\. If it requires sign-in: epi mcp login other$/m);
+  assert.match(other.stdout, /^Check it with: paco mcp list\. If it requires sign-in: paco mcp login other$/m);
   const replaced = run(f, ["add", "other", "--url", "https://example.test/other"]);
   assert.equal(replaced.status, 0, replaced.stderr);
   assert.match(replaced.stdout, /^Replaced global MCP server "other" in /);
   assert.deepEqual(JSON.parse(readFileSync(globalMcpPath(f), "utf8")).mcpServers.other, { url: "https://example.test/other" });
 });
 
-test("epi mcp add --env and --cwd are recorded for a stdio server like Pi's pi mcp add does", (t) => {
+test("paco mcp add --env and --cwd are recorded for a stdio server like Pi's pi mcp add does", (t) => {
   const f = fixture(t);
   const added = run(f, ["add", "fixture", "--env", "A=1", "--env", "B=x=y", "--env", "C=", "--cwd", "/srv/tools", "--", "node", fixtureServerPath, "--cwd", "x"]);
   assert.equal(added.status, 0, added.stderr);
   assert.equal(added.stderr, "");
-  assert.equal(added.stdout, `Added global MCP server "fixture" in ${globalMcpPath(f)}.\nCheck it with: epi mcp list\n`);
+  assert.equal(added.stdout, `Added global MCP server "fixture" in ${globalMcpPath(f)}.\nCheck it with: paco mcp list\n`);
   const config = JSON.parse(readFileSync(globalMcpPath(f), "utf8"));
   assert.deepEqual(config.mcpServers.fixture, {
     command: "node",
@@ -143,7 +143,7 @@ test("epi mcp add --env and --cwd are recorded for a stdio server like Pi's pi m
   });
 });
 
-test("epi mcp add refuses bad --header/--env pairs, a bad --oauth-callback-port and transport-specific options on the wrong transport, writing nothing", (t) => {
+test("paco mcp add refuses bad --header/--env pairs, a bad --oauth-callback-port and transport-specific options on the wrong transport, writing nothing", (t) => {
   const f = fixture(t);
   const url = ["--url", "https://example.test/mcp"];
   const stdio = ["--", "node", fixtureServerPath];
@@ -176,7 +176,7 @@ test("epi mcp add refuses bad --header/--env pairs, a bad --oauth-callback-port 
   assert.equal(existsSync(globalMcpPath(f)), false);
 });
 
-test("epi mcp add rejects an invalid exposure before writing anything", (t) => {
+test("paco mcp add rejects an invalid exposure before writing anything", (t) => {
   const f = fixture(t);
   const result = run(f, ["add", "fixture", "--exposure", "bogus", "--", "node", fixtureServerPath]);
   assert.notEqual(result.status, 0);
@@ -187,13 +187,13 @@ test("epi mcp add rejects an invalid exposure before writing anything", (t) => {
 // Each input trips two of add's checks, so the error names the one that runs first: the
 // --approve/--no-approve conflict, then usage, then options on the wrong transport, then the
 // server config itself, and only then the -l trust gate (addCommand/buildServerConfig).
-test("epi mcp add reports the first of two failing checks, in a fixed order", (t) => {
+test("paco mcp add reports the first of two failing checks, in a fixed order", (t) => {
   const f = fixture(t);
-  mkdirSync(join(f.project, ".epi"), { recursive: true });
-  writeFileSync(join(f.project, ".epi", "epi.json"), JSON.stringify({ version: 1 }));
+  mkdirSync(join(f.project, ".paco"), { recursive: true });
+  writeFileSync(join(f.project, ".paco", "paco.json"), JSON.stringify({ version: 1 }));
   const cases = [
     [["--approve", "--no-approve"], "--approve and --no-approve can't be used together.", /Usage:/],
-    [["--header", "A=1"], "Usage: epi mcp add <server>", /only applies to/],
+    [["--header", "A=1"], "Usage: paco mcp add <server>", /only applies to/],
     [["-l", "--exposure", "bogus", "--", "node", fixtureServerPath], "exposure must be one of", /not trusted/],
   ];
   for (const [args, message, other] of cases) {
@@ -207,29 +207,29 @@ test("epi mcp add reports the first of two failing checks, in a fixed order", (t
   assert.equal(existsSync(projectMcpPath(f)), false);
 });
 
-test("epi mcp add -l refuses an untrusted project without --approve, like epi install -l", (t) => {
+test("paco mcp add -l refuses an untrusted project without --approve, like paco install -l", (t) => {
   const f = fixture(t);
-  mkdirSync(join(f.project, ".epi"), { recursive: true });
-  writeFileSync(join(f.project, ".epi", "epi.json"), JSON.stringify({ version: 1 }));
+  mkdirSync(join(f.project, ".paco"), { recursive: true });
+  writeFileSync(join(f.project, ".paco", "paco.json"), JSON.stringify({ version: 1 }));
   const result = run(f, ["add", "fixture", "-l", "--", "node", fixtureServerPath]);
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /not trusted -- not read \(epi --approve or \/trust\)/);
+  assert.match(result.stderr, /not trusted -- not read \(paco --approve or \/trust\)/);
   assert.equal(existsSync(projectMcpPath(f)), false);
 });
 
 // Dogfood D47 (B1 review F3): there is no project to trust, so "not trusted" was the wrong reason.
-test("epi mcp add/remove -l outside a project say there is no project, not that it isn't trusted", (t) => {
+test("paco mcp add/remove -l outside a project say there is no project, not that it isn't trusted", (t) => {
   const f = fixture(t);
   for (const args of [["add", "fixture", "-l", "--", "node", fixtureServerPath], ["remove", "fixture", "-l"]]) {
     const result = run(f, args);
     assert.equal(result.status, 2, result.stderr);
-    assert.match(result.stderr, /has no \.epi[\\/]epi\.json, so it is not an Epi project -- -l has nothing to change here/);
+    assert.match(result.stderr, /has no \.paco[\\/]paco\.json, so it is not a Paco project -- -l has nothing to change here/);
     assert.doesNotMatch(result.stderr, /not trusted/);
   }
   assert.equal(existsSync(projectMcpPath(f)), false);
 });
 
-test("epi mcp add -l --approve writes the project's own mcp.json instead of the global one", (t) => {
+test("paco mcp add -l --approve writes the project's own mcp.json instead of the global one", (t) => {
   const f = fixture(t);
   const result = run(f, ["add", "fixture", "-l", "--approve", "--", "node", fixtureServerPath]);
   assert.equal(result.status, 0, result.stderr);
@@ -239,49 +239,49 @@ test("epi mcp add -l --approve writes the project's own mcp.json instead of the 
   assert.deepEqual(config.mcpServers.fixture, { command: "node", args: [fixtureServerPath] });
 });
 
-// A written .epi/mcp.json that nothing will ever load is exactly the "failure must be visible"
+// A written .paco/mcp.json that nothing will ever load is exactly the "failure must be visible"
 // violation Pi's own cli.js:294-296 hint exists to prevent for its own (Manifest-always-exists)
 // case; --approve is this-run-only and never persists, so both gaps need their own hint.
-test("epi mcp add -l --approve in a bare directory (no .epi/epi.json yet) warns the file is not a project yet", (t) => {
+test("paco mcp add -l --approve in a bare directory (no .paco/paco.json yet) warns the file is not a project yet", (t) => {
   const f = fixture(t);
   const result = run(f, ["add", "fixture", "-l", "--approve", "--", "node", fixtureServerPath]);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /is not an Epi project -- .*\.epi[\\/]mcp\.json is ignored until you run `epi install -l`/);
+  assert.match(result.stdout, /is not a Paco project -- .*\.paco[\\/]mcp\.json is ignored until you run `paco install -l`/);
   assert.ok(existsSync(projectMcpPath(f)), "the file is still written -- only the hint is new");
 });
 
-test("epi mcp add -l --approve with a Manifest present but trust not persisted warns it is still ignored", (t) => {
+test("paco mcp add -l --approve with a Manifest present but trust not persisted warns it is still ignored", (t) => {
   const f = fixture(t);
-  mkdirSync(join(f.project, ".epi"), { recursive: true });
-  writeFileSync(join(f.project, ".epi", "epi.json"), JSON.stringify({ version: 1 }));
+  mkdirSync(join(f.project, ".paco"), { recursive: true });
+  writeFileSync(join(f.project, ".paco", "paco.json"), JSON.stringify({ version: 1 }));
   const result = run(f, ["add", "fixture", "-l", "--approve", "--", "node", fixtureServerPath]);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /project is not trusted, so .*\.epi[\\/]mcp\.json is ignored until you start epi in the project and trust it/);
-  // Dogfood D47 (B1 review F2): a plain `epi mcp list` would ignore the file too.
-  assert.match(result.stdout, /^Check it with: epi mcp list --approve$/m);
+  assert.match(result.stdout, /project is not trusted, so .*\.paco[\\/]mcp\.json is ignored until you start paco in the project and trust it/);
+  // Dogfood D47 (B1 review F2): a plain `paco mcp list` would ignore the file too.
+  assert.match(result.stdout, /^Check it with: paco mcp list --approve$/m);
   const remote = run(f, ["add", "remote", "-l", "--approve", "--url", "http://127.0.0.1:1/mcp"]);
   assert.equal(remote.status, 0, remote.stderr);
-  assert.match(remote.stdout, /^Check it with: epi mcp list --approve\. If it requires sign-in: epi mcp login remote --approve$/m);
+  assert.match(remote.stdout, /^Check it with: paco mcp list --approve\. If it requires sign-in: paco mcp login remote --approve$/m);
 });
 
-test("epi mcp add -l with the project already trusted (no --approve needed) shows no ignored-file warning", async (t) => {
+test("paco mcp add -l with the project already trusted (no --approve needed) shows no ignored-file warning", async (t) => {
   const f = fixture(t);
-  mkdirSync(join(f.project, ".epi"), { recursive: true });
-  writeFileSync(join(f.project, ".epi", "epi.json"), JSON.stringify({ version: 1 }));
+  mkdirSync(join(f.project, ".paco"), { recursive: true });
+  writeFileSync(join(f.project, ".paco", "paco.json"), JSON.stringify({ version: 1 }));
   // Persist the trust decision through Pi's own ProjectTrustStore, the same class
   // src/trust-prompt.ts's saveProjectTrustChoice uses -- not a hand-guessed file format.
   const { ProjectTrustStore } = await import("@earendil-works/pi-coding-agent");
-  mkdirSync(join(f.home, ".epi", "pi"), { recursive: true });
-  new ProjectTrustStore(join(f.home, ".epi", "pi")).set(f.project, true);
+  mkdirSync(join(f.home, ".paco", "state"), { recursive: true });
+  new ProjectTrustStore(join(f.home, ".paco", "state")).set(f.project, true);
   const result = run(f, ["add", "fixture", "-l", "--", "node", fixtureServerPath]);
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /is ignored/);
-  assert.match(result.stdout, /^Check it with: epi mcp list$/m);
+  assert.match(result.stdout, /^Check it with: paco mcp list$/m);
   const config = JSON.parse(readFileSync(projectMcpPath(f), "utf8"));
   assert.deepEqual(config.mcpServers.fixture, { command: "node", args: [fixtureServerPath] });
 });
 
-test("epi mcp remove drops an existing server; removing an unknown one exits 1 without touching the file", (t) => {
+test("paco mcp remove drops an existing server; removing an unknown one exits 1 without touching the file", (t) => {
   const f = fixture(t);
   run(f, ["add", "fixture", "--", "node", fixtureServerPath]);
   const removed = run(f, ["remove", "fixture"]);
@@ -295,8 +295,8 @@ test("epi mcp remove drops an existing server; removing an unknown one exits 1 w
 });
 
 // Mirrors cli.js's own remove: not found in the requested scope names where it actually lives, with
-// Epi's own paths and flag (-l, not Pi's --local).
-test("epi mcp remove names the other scope when the server is defined there instead", async (t) => {
+// Paco's own paths and flag (-l, not Pi's --local).
+test("paco mcp remove names the other scope when the server is defined there instead", async (t) => {
   const f = fixture(t);
   run(f, ["add", "fixture", "--", "node", fixtureServerPath]);
   const removedWithLocal = run(f, ["remove", "fixture", "-l", "--approve"]);
@@ -308,22 +308,22 @@ test("epi mcp remove names the other scope when the server is defined there inst
 
   // Now the reverse: a trusted project has its own "fixturedirect", removing it globally (no -l)
   // should point back at the project's file.
-  mkdirSync(join(f.project, ".epi"), { recursive: true });
-  writeFileSync(join(f.project, ".epi", "epi.json"), JSON.stringify({ version: 1 }));
+  mkdirSync(join(f.project, ".paco"), { recursive: true });
+  writeFileSync(join(f.project, ".paco", "paco.json"), JSON.stringify({ version: 1 }));
   const { ProjectTrustStore } = await import("@earendil-works/pi-coding-agent");
-  mkdirSync(join(f.home, ".epi", "pi"), { recursive: true });
-  new ProjectTrustStore(join(f.home, ".epi", "pi")).set(f.project, true);
+  mkdirSync(join(f.home, ".paco", "state"), { recursive: true });
+  new ProjectTrustStore(join(f.home, ".paco", "state")).set(f.project, true);
   run(f, ["add", "fixturedirect", "-l", "--", "node", fixtureServerPath]);
   const removedGlobal = run(f, ["remove", "fixturedirect"]);
   assert.equal(removedGlobal.status, 1);
   assert.match(removedGlobal.stderr, /No global MCP server named "fixturedirect"/);
   // findNearestProjectManifest resolves symlinks in cwd (macOS: /tmp -> /private/tmp), so the
   // project's reported source path isn't byte-identical to the un-resolved fixture path.
-  const realProjectMcpPath = join(realpathSync(f.project), ".epi", "mcp.json");
+  const realProjectMcpPath = join(realpathSync(f.project), ".paco", "mcp.json");
   assert.match(removedGlobal.stderr, new RegExp(`It is defined in ${realProjectMcpPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}; use -l\\.`));
 });
 
-test("epi mcp list with a real fixture server: exit 0, connected, and its tools", (t) => {
+test("paco mcp list with a real fixture server: exit 0, connected, and its tools", (t) => {
   const f = fixture(t);
   run(f, ["add", "fixture", "--", "node", fixtureServerPath]);
   const result = run(f, ["list"]);
@@ -332,7 +332,7 @@ test("epi mcp list with a real fixture server: exit 0, connected, and its tools"
   assert.match(result.stdout, /tools: echo, add/);
 });
 
-test("epi mcp list --json parses and matches the plain-text report", (t) => {
+test("paco mcp list --json parses and matches the plain-text report", (t) => {
   const f = fixture(t);
   run(f, ["add", "fixture", "--", "node", fixtureServerPath]);
   const result = run(f, ["list", "--json"]);
@@ -345,36 +345,36 @@ test("epi mcp list --json parses and matches the plain-text report", (t) => {
   assert.deepEqual(parsed.errors, []);
 });
 
-test("epi mcp list exits 1 when a configured server is broken", (t) => {
+test("paco mcp list exits 1 when a configured server is broken", (t) => {
   const f = fixture(t);
-  mkdirSync(join(f.home, ".epi"), { recursive: true });
+  mkdirSync(join(f.home, ".paco"), { recursive: true });
   writeFileSync(globalMcpPath(f), JSON.stringify({ mcpServers: { broken: { command: "node", args: ["/does/not/exist.mjs"] } } }));
   const result = run(f, ["list"]);
   assert.equal(result.status, 1, result.stdout);
 });
 
-// D73: with epi:mcp off a session never reads mcp.json, so list must not start the servers or call
+// D73: with paco:mcp off a session never reads mcp.json, so list must not start the servers or call
 // them connected. The server here leaves a marker file if it is ever started.
 function disabledMcpFixture(t, disableIn) {
   const f = fixture(t);
   const marker = join(f.root, "server-started");
   const server = { command: "node", args: ["-e", `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "")`] };
-  mkdirSync(join(f.home, ".epi"), { recursive: true });
-  mkdirSync(join(f.project, ".epi"), { recursive: true });
+  mkdirSync(join(f.home, ".paco"), { recursive: true });
+  mkdirSync(join(f.project, ".paco"), { recursive: true });
   writeFileSync(globalMcpPath(f), JSON.stringify({ mcpServers: { marker: server } }));
-  const off = { version: 1, disable: ["epi:mcp"] };
-  writeFileSync(join(f.home, ".epi", "epi.json"), JSON.stringify(disableIn === "global" ? off : { version: 1 }));
-  writeFileSync(join(f.project, ".epi", "epi.json"), JSON.stringify(disableIn === "project" ? off : { version: 1 }));
+  const off = { version: 1, disable: ["paco:mcp"] };
+  writeFileSync(join(f.home, ".paco", "paco.json"), JSON.stringify(disableIn === "global" ? off : { version: 1 }));
+  writeFileSync(join(f.project, ".paco", "paco.json"), JSON.stringify(disableIn === "project" ? off : { version: 1 }));
   return { f, marker };
 }
 
-test("epi mcp list with epi:mcp disabled says so and does not start or connect any server (D73)", (t) => {
+test("paco mcp list with paco:mcp disabled says so and does not start or connect any server (D73)", (t) => {
   const { f, marker } = disabledMcpFixture(t, "global");
   const result = run(f, ["list"]);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /^marker: not loaded \(codemode, global\)$/m);
   assert.ok(
-    result.stdout.includes(`epi:mcp is turned off by "disable" in ${join(f.home, ".epi", "epi.json")}, so sessions do not load MCP servers.`),
+    result.stdout.includes(`paco:mcp is turned off by "disable" in ${join(f.home, ".paco", "paco.json")}, so sessions do not load MCP servers.`),
     result.stdout,
   );
   assert.equal(existsSync(marker), false, "the server was started");
@@ -383,36 +383,36 @@ test("epi mcp list with epi:mcp disabled says so and does not start or connect a
   assert.equal(json.status, 0, json.stdout + json.stderr);
   const parsed = JSON.parse(json.stdout);
   assert.equal(parsed.servers[0].state, "not-loaded");
-  assert.match(parsed.note, /epi:mcp is turned off by "disable"/);
+  assert.match(parsed.note, /paco:mcp is turned off by "disable"/);
   assert.equal(existsSync(marker), false, "the server was started by --json");
 });
 
-test("epi mcp list counts a project's \"disable\" only when the project is trusted (D73)", (t) => {
+test("paco mcp list counts a project's \"disable\" only when the project is trusted (D73)", (t) => {
   const { f, marker } = disabledMcpFixture(t, "project");
   const trusted = run(f, ["list", "--approve"]);
   assert.equal(trusted.status, 0, trusted.stdout + trusted.stderr);
   assert.match(trusted.stdout, /^marker: not loaded /m);
-  assert.match(trusted.stdout, /epi:mcp is turned off by "disable" in .*project.*epi\.json/);
+  assert.match(trusted.stdout, /paco:mcp is turned off by "disable" in .*project.*paco\.json/);
   assert.equal(existsSync(marker), false, "the server was started");
   // Untrusted: the project Manifest is not read, so MCP is on and the server is started.
   const untrusted = run(f, ["list"]);
-  assert.doesNotMatch(untrusted.stdout, /epi:mcp is turned off/);
+  assert.doesNotMatch(untrusted.stdout, /paco:mcp is turned off/);
   assert.equal(existsSync(marker), true, "an untrusted project's \"disable\" was applied");
 });
 
-// Review P2-1: asking whether epi:mcp is off must not make list fail on an unrelated Manifest problem.
-test("epi mcp list still lists when the Manifest declares a path that does not exist", (t) => {
-  for (const disable of [[], ["epi:mcp"]]) {
+// Review P2-1: asking whether paco:mcp is off must not make list fail on an unrelated Manifest problem.
+test("paco mcp list still lists when the Manifest declares a path that does not exist", (t) => {
+  for (const disable of [[], ["paco:mcp"]]) {
     const f = fixture(t);
     run(f, ["add", "fixture", "--", "node", fixtureServerPath]);
-    writeFileSync(join(f.home, ".epi", "epi.json"), JSON.stringify({ version: 1, rules: ["./missing-rule.md"], disable }));
+    writeFileSync(join(f.home, ".paco", "paco.json"), JSON.stringify({ version: 1, rules: ["./missing-rule.md"], disable }));
     const result = run(f, ["list"]);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.match(result.stdout, disable.length === 0 ? /^fixture: connected, 2 tools/m : /^fixture: not loaded/m);
   }
 });
 
-test("epi mcp login refuses a --timeout that setTimeout cannot hold, before connecting", (t) => {
+test("paco mcp login refuses a --timeout that setTimeout cannot hold, before connecting", (t) => {
   const f = fixture(t);
   run(f, ["add", "remote", "--url", "http://127.0.0.1:9/mcp"]);
   for (const value of ["2147484", "0", "abc"]) {
@@ -423,9 +423,9 @@ test("epi mcp login refuses a --timeout that setTimeout cannot hold, before conn
   }
 });
 
-test("epi mcp list writes config errors to stderr, not stdout (D73)", (t) => {
+test("paco mcp list writes config errors to stderr, not stdout (D73)", (t) => {
   const f = fixture(t);
-  mkdirSync(join(f.home, ".epi"), { recursive: true });
+  mkdirSync(join(f.home, ".paco"), { recursive: true });
   writeFileSync(globalMcpPath(f), "{ not json");
   const result = run(f, ["list"]);
   assert.equal(result.status, 1, result.stdout + result.stderr);
@@ -433,41 +433,41 @@ test("epi mcp list writes config errors to stderr, not stdout (D73)", (t) => {
   assert.doesNotMatch(result.stdout, /config error/);
 });
 
-test("epi mcp list shows Epi's own empty-state message and an untrusted-project note", (t) => {
+test("paco mcp list shows Paco's own empty-state message and an untrusted-project note", (t) => {
   const f = fixture(t);
-  mkdirSync(join(f.project, ".epi"), { recursive: true });
+  mkdirSync(join(f.project, ".paco"), { recursive: true });
   // A project is only "found" (docs/project.ts's findNearestProjectManifest) by its Manifest, not
   // by the presence of mcp.json alone -- both are needed for the untrusted-project note to appear.
-  writeFileSync(join(f.project, ".epi", "epi.json"), JSON.stringify({ version: 1 }));
+  writeFileSync(join(f.project, ".paco", "paco.json"), JSON.stringify({ version: 1 }));
   writeFileSync(projectMcpPath(f), JSON.stringify({ mcpServers: { ignored: { command: "node" } } }));
   const result = run(f, ["list"]);
   assert.equal(result.status, 0, result.stderr);
-  // Dogfood D4: one sentence saying what to run, not "Add them to ... then run `epi mcp add`".
-  assert.match(result.stdout, /^No MCP servers configured -- add one to .*mcp\.json with `epi mcp add <server> .*`, or with -l to this project's \.epi[\\/]mcp\.json\.$/m);
+  // Dogfood D4: one sentence saying what to run, not "Add them to ... then run `paco mcp add`".
+  assert.match(result.stdout, /^No MCP servers configured -- add one to .*mcp\.json with `paco mcp add <server> .*`, or with -l to this project's \.paco[\\/]mcp\.json\.$/m);
   assert.doesNotMatch(result.stdout, /then run/);
-  assert.match(result.stdout, /is ignored because the project is not trusted\. Add --approve to read it this once \(epi mcp list --approve\)/);
+  assert.match(result.stdout, /is ignored because the project is not trusted\. Add --approve to read it this once \(paco mcp list --approve\)/);
 });
 
 // Dogfood D47 (B1 review F3): following the -l half outside a project only fails.
-test("epi mcp list outside a project offers only the global mcp.json", (t) => {
+test("paco mcp list outside a project offers only the global mcp.json", (t) => {
   const f = fixture(t);
   const result = run(f, ["list"]);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /^No MCP servers configured -- add one to .*mcp\.json with `epi mcp add <server> \(--url <url> \| -- <command> \[args\.\.\.\]\)`\.$/m);
+  assert.match(result.stdout, /^No MCP servers configured -- add one to .*mcp\.json with `paco mcp add <server> \(--url <url> \| -- <command> \[args\.\.\.\]\)`\.$/m);
   // The flag in any spelling (`-l`, (-l), [-l], "-l", '-l', a|-l alternative, --local), not a "-l"
   // inside the printed temp path (mkdtemp's suffix can start with "l").
   assert.doesNotMatch(result.stdout, /(^|[\s`(\["'|])-l\b|--local\b/);
 });
 
-// Dogfood D4: list/login/logout read the project's .epi/mcp.json, so they take the same
-// this-run-only --approve/--no-approve as add/remove -l and `epi install -l` (decisions U4).
+// Dogfood D4: list/login/logout read the project's .paco/mcp.json, so they take the same
+// this-run-only --approve/--no-approve as add/remove -l and `paco install -l` (decisions U4).
 function untrustedProjectWithFixtureServer(f) {
-  mkdirSync(join(f.project, ".epi"), { recursive: true });
-  writeFileSync(join(f.project, ".epi", "epi.json"), JSON.stringify({ version: 1 }));
+  mkdirSync(join(f.project, ".paco"), { recursive: true });
+  writeFileSync(join(f.project, ".paco", "paco.json"), JSON.stringify({ version: 1 }));
   writeFileSync(projectMcpPath(f), JSON.stringify({ mcpServers: { fixture: { command: "node", args: [fixtureServerPath] } } }));
 }
 
-test("epi mcp list --approve reads an untrusted project's .epi/mcp.json for this run only (D4)", (t) => {
+test("paco mcp list --approve reads an untrusted project's .paco/mcp.json for this run only (D4)", (t) => {
   const f = fixture(t);
   untrustedProjectWithFixtureServer(f);
   for (const flag of ["--approve", "-a"]) {
@@ -477,19 +477,19 @@ test("epi mcp list --approve reads an untrusted project's .epi/mcp.json for this
     assert.doesNotMatch(approved.stdout, /is ignored/);
   }
   // Nothing persisted: no trust store written, and a plain list still ignores the file.
-  assert.equal(existsSync(join(f.home, ".epi", "pi", "trust.json")), false);
+  assert.equal(existsSync(join(f.home, ".paco", "state", "trust.json")), false);
   const plain = run(f, ["list"]);
   assert.equal(plain.status, 0, plain.stderr);
   assert.doesNotMatch(plain.stdout, /fixture:/);
   assert.match(plain.stdout, /is ignored because the project is not trusted/);
 });
 
-test("epi mcp list --no-approve ignores a trusted project's .epi/mcp.json; both flags together are refused (D4)", async (t) => {
+test("paco mcp list --no-approve ignores a trusted project's .paco/mcp.json; both flags together are refused (D4)", async (t) => {
   const f = fixture(t);
   untrustedProjectWithFixtureServer(f);
   const { ProjectTrustStore } = await import("@earendil-works/pi-coding-agent");
-  mkdirSync(join(f.home, ".epi", "pi"), { recursive: true });
-  new ProjectTrustStore(join(f.home, ".epi", "pi")).set(f.project, true);
+  mkdirSync(join(f.home, ".paco", "state"), { recursive: true });
+  new ProjectTrustStore(join(f.home, ".paco", "state")).set(f.project, true);
   const refused = run(f, ["list", "--no-approve"]);
   assert.equal(refused.status, 0, refused.stderr);
   assert.doesNotMatch(refused.stdout, /fixture:/);
@@ -499,13 +499,13 @@ test("epi mcp list --no-approve ignores a trusted project's .epi/mcp.json; both 
   assert.match(both.stderr, /--approve and --no-approve can't be used together/);
 });
 
-test("epi mcp login/logout --approve find a server defined only in an untrusted project (D4)", (t) => {
+test("paco mcp login/logout --approve find a server defined only in an untrusted project (D4)", (t) => {
   const f = fixture(t);
   untrustedProjectWithFixtureServer(f);
   for (const command of ["login", "logout"]) {
     const without = run(f, [command, "fixture"]);
     assert.equal(without.status, 1, without.stdout);
-    assert.match(without.stderr, new RegExp(`No MCP server named "fixture"\\..*epi mcp ${command} --approve`));
+    assert.match(without.stderr, new RegExp(`No MCP server named "fixture"\\..*paco mcp ${command} --approve`));
     const approved = run(f, [command, "fixture", "--approve"]);
     assert.equal(approved.status, 1, approved.stdout);
     // Found it: the refusal is now about the server itself (stdio servers don't use OAuth).
@@ -513,17 +513,17 @@ test("epi mcp login/logout --approve find a server defined only in an untrusted 
   }
 });
 
-test("epi mcp --help documents --approve/--no-approve for list, login and logout (D4)", (t) => {
+test("paco mcp --help documents --approve/--no-approve for list, login and logout (D4)", (t) => {
   const f = fixture(t);
   const result = run(f, ["--help"]);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /epi mcp list \[--json\] \[--approve\|--no-approve\]/);
-  assert.match(result.stdout, /epi mcp login <server> \[--timeout <seconds>\] \[--approve\|--no-approve\]/);
-  assert.match(result.stdout, /epi mcp logout <server> \[--approve\|--no-approve\]/);
+  assert.match(result.stdout, /paco mcp list \[--json\] \[--approve\|--no-approve\]/);
+  assert.match(result.stdout, /paco mcp login <server> \[--timeout <seconds>\] \[--approve\|--no-approve\]/);
+  assert.match(result.stdout, /paco mcp logout <server> \[--approve\|--no-approve\]/);
   assert.match(result.stdout, /-na, --no-approve/);
 });
 
-test("epi mcp login on a stdio server: the same \"does not use OAuth\" refusal Pi gives, no browser flow attempted", (t) => {
+test("paco mcp login on a stdio server: the same \"does not use OAuth\" refusal Pi gives, no browser flow attempted", (t) => {
   const f = fixture(t);
   run(f, ["add", "fixture", "--", "node", fixtureServerPath]);
   const result = run(f, ["login", "fixture"]);
@@ -531,7 +531,7 @@ test("epi mcp login on a stdio server: the same \"does not use OAuth\" refusal P
   assert.match(result.stderr, /does not use OAuth/);
 });
 
-test("epi mcp login/logout on an unconfigured server name fails clearly", (t) => {
+test("paco mcp login/logout on an unconfigured server name fails clearly", (t) => {
   const f = fixture(t);
   const login = run(f, ["login", "nope"]);
   assert.equal(login.status, 1);
@@ -542,11 +542,11 @@ test("epi mcp login/logout on an unconfigured server name fails clearly", (t) =>
 });
 
 // Pi 1.0 still removes credentials stored by URL alone (before 1.0), which the server would take over.
-test("epi mcp logout removes a URL server's credentials stored by URL alone (before Pi 1.0) from <EPI_HOME>/pi/mcp-auth.json", (t) => {
+test("paco mcp logout removes a URL server's credentials stored by URL alone (before Pi 1.0) from <PACO_HOME>/state/mcp-auth.json", (t) => {
   const f = fixture(t);
   run(f, ["add", "remote", "--url", "https://example.test/mcp"]);
-  const authPath = join(f.home, ".epi", "pi", "mcp-auth.json");
-  mkdirSync(join(f.home, ".epi", "pi"), { recursive: true });
+  const authPath = join(f.home, ".paco", "state", "mcp-auth.json");
+  mkdirSync(join(f.home, ".paco", "state"), { recursive: true });
   writeFileSync(authPath, JSON.stringify({ "https://example.test/mcp": { tokens: { access_token: "fake" } } }));
   const result = run(f, ["logout", "remote"]);
   assert.equal(result.status, 0, result.stderr);
@@ -575,15 +575,15 @@ function runAsync(f, args, onStdout = () => {}) {
 
 // Pi 1.0 stores MCP OAuth credentials per server name and URL (CHANGELOG #10252), so two servers
 // with the same URL can sign in with different accounts. A real sign-in through a local OAuth
-// fixture: epi mcp login prints the authorization URL, the test "opens" it (the fixture redirects
+// fixture: paco mcp login prints the authorization URL, the test "opens" it (the fixture redirects
 // straight to the loopback callback), and the token lands under that server only.
-test("epi mcp login/logout keep OAuth credentials per server, even for two servers with the same URL", async (t) => {
+test("paco mcp login/logout keep OAuth credentials per server, even for two servers with the same URL", async (t) => {
   const f = fixture(t);
   const oauth = await startOAuthMcpServer();
   t.after(() => oauth.close());
   run(f, ["add", "remote", "--url", oauth.url]);
   run(f, ["add", "other", "--url", oauth.url]);
-  const authPath = join(f.home, ".epi", "pi", "mcp-auth.json");
+  const authPath = join(f.home, ".paco", "state", "mcp-auth.json");
   const stored = () => JSON.parse(readFileSync(authPath, "utf8"));
 
   let opened;
@@ -624,7 +624,7 @@ test("epi mcp login/logout keep OAuth credentials per server, even for two serve
 
 // D71: --timeout was validated but no timer ran, so an unfinished sign-in waited forever. Nobody
 // opens the authorization URL here.
-test("epi mcp login gives up after --timeout when the sign-in is not completed (D71)", async (t) => {
+test("paco mcp login gives up after --timeout when the sign-in is not completed (D71)", async (t) => {
   const f = fixture(t);
   const oauth = await startOAuthMcpServer();
   t.after(() => oauth.close());

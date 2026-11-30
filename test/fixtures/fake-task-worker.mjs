@@ -7,8 +7,8 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const capsulePath = process.argv[2];
 const capsule = JSON.parse(readFileSync(capsulePath, "utf8"));
-if (process.env.EPI_TEST_CAPSULE_OUT) {
-  writeFileSync(process.env.EPI_TEST_CAPSULE_OUT, JSON.stringify(capsule));
+if (process.env.PACO_TEST_CAPSULE_OUT) {
+  writeFileSync(process.env.PACO_TEST_CAPSULE_OUT, JSON.stringify(capsule));
 }
 try { unlinkSync(capsulePath); } catch {}
 

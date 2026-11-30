@@ -3,7 +3,7 @@ import type { CommandHost } from "./command-host.js";
 export declare function openExternalEditor(host: CommandHost): Promise<void>;
 /** `app.clipboard.pasteImage` (Ctrl+V): as Pi's `handleClipboardPaste`, an image wins over text.
  * An image becomes an `[Image #N]` chip directly (docs/tui-design.md 4.3), not a temp-file path
- * for the model to read. Pi ignores clipboard errors silently; Epi's rule is that failures show,
+ * for the model to read. Pi ignores clipboard errors silently; Paco's rule is that failures show,
  * so this shows a notice. */
 export declare function pasteClipboard(host: CommandHost): Promise<void>;
 /** A single-line bracketed paste resolved to a file path that could not be opened due to EPERM/EACCES

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Repository machine checks for Epi (.review.json precheck & commitCheck).
+# Repository machine checks for Paco (.review.json precheck & commitCheck).
 # Review orchestration, sharding, and merge gates live in vibe-coding/scripts/review.sh.
 set -euo pipefail
 
@@ -38,7 +38,7 @@ run_with_timeout() {
   return "$rc"
 }
 
-eslint_dir=${EPI_ESLINT_DIR:-$HOME/.cache/epi-eslint}
+eslint_dir=${PACO_ESLINT_DIR:-$HOME/.cache/paco-eslint}
 if [[ -d ../before/.git ]]; then
   base_tree=$(git -C ../before write-tree)
   head_tree=$(git write-tree)
@@ -66,9 +66,9 @@ fi
 
 t0=$(date +%s)
 # shellcheck disable=SC2086
-( unset PI_OFFLINE && run_with_timeout "${EPI_TEST_SUITE_TIMEOUT:-600}" \
+( unset PI_OFFLINE && run_with_timeout "${PACO_TEST_SUITE_TIMEOUT:-600}" \
   sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip))(allow network-outbound (remote ip "localhost:*"))' \
-  node --test --test-timeout="${EPI_TEST_TIMEOUT:-60000}" ${EPI_TEST_GLOB:-test/*.test.mjs} )
+  node --test --test-timeout="${PACO_TEST_TIMEOUT:-60000}" ${PACO_TEST_GLOB:-test/*.test.mjs} )
 elapsed=$(( $(date +%s) - t0 ))
 echo "full suite elapsed: ${elapsed}s"
 if (( elapsed > 240 )); then

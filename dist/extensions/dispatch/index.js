@@ -2,7 +2,7 @@
 // portable Pi extension (docs/dispatch-design.md). Two entries:
 //  - `export default` for `pi -e dist/extensions/dispatch/index.js`: zero configuration; the
 //    runtime is kept on `globalThis` per agent dir, so `/reload` finds the children it owns.
-//  - `createDispatchExtension(host)` for a host (Epi) that injects its state dir, worker
+//  - `createDispatchExtension(host)` for a host (Paco) that injects its state dir, worker
 //    bootstrap, hook bridge and policies.
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { loadAgents } from "./agents.js";

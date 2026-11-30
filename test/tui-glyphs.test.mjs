@@ -8,9 +8,9 @@ import { GLYPHS, LANDING_MS, landingFrame, paintMarker, spinFrame, TICK_MS } fro
 import { toolBlock } from "../dist/tui/tools/block.js";
 import { builtInToolRenderers } from "../dist/tui/tools/index.js";
 import { UserBashBlock } from "../dist/tui/bash-block.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const strip = (text) => text.replace(/\x1b\[[0-9;]*m/g, "");
 
 test("the glyph table: one cell each, no emoji, ◇ pairs with ◆", () => {

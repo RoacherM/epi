@@ -8,11 +8,11 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { ChangeLedger } from '../../dist/extensions/preview/ledger.js';
 
-const scratch=mkdtempSync(join(tmpdir(),'epi-review-probe-'));
+const scratch=mkdtempSync(join(tmpdir(),'paco-review-probe-'));
 try {
   const home=join(scratch,'home'), cwd=join(scratch,'repo');
   mkdirSync(home); mkdirSync(cwd);
-  const env={PATH:process.env.PATH,HOME:home,EPI_HOME:join(home,'.epi'),GIT_CONFIG_NOSYSTEM:'1',
+  const env={PATH:process.env.PATH,HOME:home,PACO_HOME:join(home,'.paco'),GIT_CONFIG_NOSYSTEM:'1',
     GIT_CONFIG_GLOBAL:'/dev/null',GIT_TERMINAL_PROMPT:'0',GIT_OPTIONAL_LOCKS:'0',LC_ALL:'C'};
   const git=(...args)=>execFileSync('git',args,{cwd,env,encoding:'utf8'});
   git('init','-q'); git('config','user.name','Offline Probe'); git('config','user.email','probe@example.invalid');

@@ -1,6 +1,6 @@
 // /trace in the real TUI app (test/fixtures/tui-harness.mjs): the full-screen page opens over the
 // composer, shows the timeline and the step list, opens the five-section inspector, and Esc
-// returns to the conversation. Temp HOME/EPI_HOME, offline, no real credentials.
+// returns to the conversation. Temp HOME/PACO_HOME, offline, no real credentials.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -14,23 +14,23 @@ const fauxEdit = fileURLToPath(new URL("./fixtures/faux-edit-tool.mjs", import.m
 const fauxSlowTools = fileURLToPath(new URL("./fixtures/faux-slow-tools.mjs", import.meta.url));
 
 function tempDir(t) {
-  const dir = mkdtempSync(join(tmpdir(), "epi-trace-page-"));
+  const dir = mkdtempSync(join(tmpdir(), "paco-trace-page-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
 
-function runApp(t, steps, { rows, columns, extension = fauxEdit, model = "epi-faux/editor" } = {}) {
+function runApp(t, steps, { rows, columns, extension = fauxEdit, model = "paco-faux/editor" } = {}) {
   const root = tempDir(t);
   const home = join(root, "home");
   const project = join(root, "project");
-  mkdirSync(join(home, ".epi"), { recursive: true });
+  mkdirSync(join(home, ".paco"), { recursive: true });
   mkdirSync(project);
-  writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions: [extension] }));
+  writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [extension] }));
   const result = spawnSync(process.execPath, [harness], {
     cwd: project,
     env: {
-      PATH: process.env.PATH, HOME: home, EPI_HOME: join(home, ".epi"), EPI_OFFLINE: "1",
-      EPI_TUI_HARNESS: JSON.stringify({
+      PATH: process.env.PATH, HOME: home, PACO_HOME: join(home, ".paco"), PACO_OFFLINE: "1",
+      PACO_TUI_HARNESS: JSON.stringify({
         steps,
         args: ["--no-project", "--model", model],
         ...(rows === undefined ? {} : { rows }),
@@ -81,7 +81,7 @@ test("a slow tool lights a longer run of pixels than a fast one", (t) => {
     ...slowTurn, ["type", "/trace"], ["key", "enter"], ["waitFor", "steps", { screen: true }],
     ["screen", "trace"],
     ["detach"],
-  ], { extension: fauxSlowTools, model: "epi-faux/slowtools" });
+  ], { extension: fauxSlowTools, model: "paco-faux/slowtools" });
   const trace = shown(screens.trace);
   // The property is "the slower tool is timed longer and paints more", not a wall-clock number:
   // under a loaded CI runner the same 1.2s sleep measured 1.3s and the old /1\.2s/ assertion failed

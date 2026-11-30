@@ -43,7 +43,7 @@
 - 扩展 API：`pi.ui.setStatusLine(format: (stats: StatusLineStats) => string | undefined)`。返回 `undefined`/空串 = 该帧不显示统计段；`setStatusLine(undefined)` 恢复内置默认。用户想换样式，写一个几行的 Manifest 扩展即可（显示成本、换分隔符、加模型提供方……）。
 - `StatusLineStats`：`{ model, thinkingLevel, input, output, liveOutputTokens, outputEstimated, cacheRead, cacheWrite, cacheHitRate: number | undefined, contextTokens, contextWindow, cost }`。一次给全，扩展不用碰 session internals；`model` 不预拼档位，由 formatter 自己拼。
 - 和 `/new`、`/resume`、`/reload` 的关系：formatter 挂在 app 层不挂 session 上，换会话不清（不同于 footer/widget——那些是扩展为*这个会话*设置的界面，4.5 节语义）。stats 每次 render 从当前 session 现读，内容天然跟着会话走。
-- 否掉的做法：settings.json 里的模板字符串（`"{in} {out}"`）。能改分隔符但改不了逻辑（比如"只在 cache 命中率低于 50% 时才显示"），两套自定义机制并存；扩展 API 一个机制覆盖全部，符合 Epi 的装配哲学。模板需求真出现了再加，formatter 签名不变。
+- 否掉的做法：settings.json 里的模板字符串（`"{in} {out}"`）。能改分隔符但改不了逻辑（比如"只在 cache 命中率低于 50% 时才显示"），两套自定义机制并存；扩展 API 一个机制覆盖全部，符合 Paco 的装配哲学。模板需求真出现了再加，formatter 签名不变。
 
 ## 4. 渲染与降级
 
@@ -62,7 +62,7 @@
 
 ## 6. 测试计划
 
-按 code-quality.md：修复前失败、临时 HOME/EPI_HOME、不联网。
+按 code-quality.md：修复前失败、临时 HOME/PACO_HOME、不联网。
 
 - `defaultStatusLine`：格式拼段、cache 分母为 0 时省略、`~` 估算标记、窄屏逐段降级顺序。
 - slot 语义：扩展 `setStatusLine` 替换/恢复默认；换会话后 stats 跟着新会话走、formatter 不被清。
@@ -75,11 +75,11 @@
 
 - `src/tui/chrome.ts`：`defaultStatusLine`、`PromptFrame` label 拼接与逐段降级、`TurnStatus` 加 tok/s。
 - `src/tui/app.ts`：`statusLineSlot`、stats 组装（读 `getSessionStats`/`getContextUsage`/`turn`）。
-- `src/tui/ext-host.ts`：`setStatusLine`（Epi 在 Pi 的 28 个界面方法之外自己加的一个；类型上由 `EpiExtensionUIContext extends ExtensionUIContext` 声明，不属于 Pi 内部接口，不进 pi-internals.md）。
+- `src/tui/ext-host.ts`：`setStatusLine`（Paco 在 Pi 的 28 个界面方法之外自己加的一个；类型上由 `PacoExtensionUIContext extends ExtensionUIContext` 声明，不属于 Pi 内部接口，不进 pi-internals.md）。
 - `docs/tui-design.md` 4.1/4.3/4.4/6.1/6.3 节同步。
 
 ## 8. 实现注记（2026-10-06）
 
 - formatter 拥有整个底边 label（含模型段），不是只拼统计段：返回空串就是整行不显示，扩展要保留模型时自己拼 `stats.model`。
 - `⇡` 的口径是 `input + cacheRead + cacheWrite`；聚合在纯函数 `aggregateStatusLineStats` 里，单测钉死精确值（审出来的变异：漏加 cacheWrite 也能过宽松断言）。harness 里 faux 的口径不严谨（首个请求 cacheWrite 和 input 都记全量），所以底边数字只断言段的存在；需要精确 usage 时用 `faux-late-usage.mjs`（自定义流式 provider：partial 零 usage、最终消息带真值），faux core 做不到这一点——它一开始就算好 usage，每个 partial 都带。
-- 审查（epi 内部模型独立会话，2026-10-06 第一轮）修掉四项 P2：message_end 折叠用最终 usage 而非流式估算；`StatusLineStats` 补齐 `thinkingLevel`/`liveOutputTokens` 且 `model` 不预拼；`PromptFrame` 先把滚动 hint 的宽度从 label 预算里扣掉再让 formatter 降级；聚合断言收紧为精确值。另加 /new 归零、formatter 跨 /new 保留的 harness 测试。
+- 审查（paco 内部模型独立会话，2026-10-06 第一轮）修掉四项 P2：message_end 折叠用最终 usage 而非流式估算；`StatusLineStats` 补齐 `thinkingLevel`/`liveOutputTokens` 且 `model` 不预拼；`PromptFrame` 先把滚动 hint 的宽度从 label 预算里扣掉再让 formatter 降级；聚合断言收紧为精确值。另加 /new 归零、formatter 跨 /new 保留的 harness 测试。

@@ -9,14 +9,14 @@ export type HookPayload = Record<string, unknown> & {
 export interface HooksRuntimeOptions {
     hooks: readonly ResolvedHook[];
     agentDir: string;
-    epiHome: string;
+    pacoHome: string;
     agents: readonly AgentDefinition[];
     workerPath: string;
     capsuleRoot: string;
     artifactRoot?: string;
     sessionRoot?: string;
     projectTrusted: boolean;
-    /** The parent's trusted project root (`epi:hooks` passes the parent of `.epi/agents`). A child
+    /** The parent's trusted project root (`paco:hooks` passes the parent of `.paco/agents`). A child
      * whose cwd lies in another project resolves untrusted instead of re-reading `trust.json`. */
     projectRoot?: string | undefined;
 }

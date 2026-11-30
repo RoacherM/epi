@@ -3,10 +3,10 @@ export class SourceError extends Error {
 }
 // DeepSeek: "The search query must contain 1 to 128 Unicode characters".
 const DEEPSEEK_QUERY_MAX = 128;
-// Test seam: EPI_TEST_WEB_<SOURCE>_URL points a source at a local fake API (tests never go online).
+// Test seam: PACO_TEST_WEB_<SOURCE>_URL points a source at a local fake API (tests never go online).
 const BASE_URLS = { deepseek: "https://api.deepseek.com", exa: "https://api.exa.ai" };
 function baseUrl(source) {
-    return process.env[`EPI_TEST_WEB_${source.toUpperCase()}_URL`] ?? BASE_URLS[source];
+    return process.env[`PACO_TEST_WEB_${source.toUpperCase()}_URL`] ?? BASE_URLS[source];
 }
 /** A short reason from an error body: DeepSeek's `error.message` (OpenAI's format), Exa's `error`. */
 function errorReason(body) {
@@ -201,7 +201,7 @@ class McpSource {
         const args = { query: request.query, count: request.count };
         if (request.range.after !== undefined)
             args.after = request.range.after;
-        // The tool gets the last day included, like `after`: an MCP author shouldn't need Epi's convention.
+        // The tool gets the last day included, like `after`: an MCP author shouldn't need Paco's convention.
         if (request.range.before !== undefined)
             args.before = addDays(request.range.before, -1);
         if (request.sites.length > 0)

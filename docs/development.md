@@ -1,21 +1,21 @@
-# Epi 开发文档
+# Paco 开发文档
 
-- 项目：Epi（formerly MMP）
+- 项目：Paco（formerly MMP）
 - 状态：自有 TUI、原生 MCP、Rules/Skills、Task/Hooks 和 benchmark adapter 已实现；验收与遗留项见 §21
 - 目标依赖：`@earendil-works/pi-coding-agent`（见 `package.json`）；Node.js `>=22.19.0`
 - 当前验证环境：`package.json` 锁定的 Pi 版本已通过全部契约测试、ambient 隔离测试和离线 MCP 验收；真实模型冒烟和 benchmark adapter 基线在 Pi `1.0.0` 上重做过（2026-10-02，`.dev/e2e/`、`.dev/bench/2026-10-02/report.md`），之后每次升级也要看是否需要重跑（见 `docs/pi-upgrade-design.md` 第 3 节"模型可见内容快照"）。OMP `17.1.3` 仅作能力边界参考，不是运行依赖
 - Pi 升级：设计见 `docs/pi-upgrade-design.md`（版本锁死、升级自动化，已定，见 `docs/decisions.md`）
-- 交互界面：设计见 `docs/tui-design.md`，代码在 `src/tui/`，是 `epi` 唯一的交互入口（不再启动 Pi 经典交互界面），进度见设计文档第 15 节
+- 交互界面：设计见 `docs/tui-design.md`，代码在 `src/tui/`，是 `paco` 唯一的交互入口（不再启动 Pi 经典交互界面），进度见设计文档第 15 节
 - 开发流程：角色分工、独立合并前审查、任务说明要求、Herdr 实测和对照 grok，见 `docs/dev-workflow.md`；给 agent 的入口见根目录 `AGENTS.md`，硬规则见 `docs/dev-workflow.md`
 - 最后更新：2026-10-04（§1、§2 按决策 N1、MG2、H4 重写）
 
 ## 1. 产品定义
 
-Epi是在同一 Node.js 进程中使用锁定版本 Pi SDK 的定制 Harness。Harness 指包在模型外面的那层程序：把用户的话、工具和上下文组织起来交给模型，再把结果呈现出来。功能优先对齐 Pi；Epi 拥有 grok-build 风格的交互界面、配置装配、项目信任和能力选择。
+Paco是在同一 Node.js 进程中使用锁定版本 Pi SDK 的定制 Harness。Harness 指包在模型外面的那层程序：把用户的话、工具和上下文组织起来交给模型，再把结果呈现出来。功能优先对齐 Pi；Paco 拥有 grok-build 风格的交互界面、配置装配、项目信任和能力选择。
 
 定位和原则见 [architecture.md](architecture.md)（只讲原则的架构设计），来历见 [decisions.md](decisions.md) 的 H1–H6。本文是实现层面的说明和契约。
 
-Epi 不调用 PATH 中的全局 `pi`，不复制 Agent 循环。
+Paco 不调用 PATH 中的全局 `pi`，不复制 Agent 循环。
 
 ## 2. 核心架构
 
@@ -23,14 +23,14 @@ Epi 不调用 PATH 中的全局 `pi`，不复制 Agent 循环。
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ 4  入口和界面（Epi 写）                                                   │
-│    epi 命令行、子命令、交互界面 src/tui/、print/json/rpc 入口              │
+│ 4  入口和界面（Paco 写）                                                   │
+│    paco 命令行、子命令、交互界面 src/tui/、print/json/rpc 入口              │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ 3  内置扩展（Epi 写，用 Pi 公开的扩展接口）                                │
-│    epi:runtime  epi:task  epi:mcp  epi:hooks  Magpie provider             │
+│ 3  内置扩展（Paco 写，用 Pi 公开的扩展接口）                                │
+│    paco:runtime  paco:task  paco:mcp  paco:hooks  Magpie provider             │
 │    ＋ Manifest 声明的第三方扩展                                            │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ 2  装配（Epi 写）                                                         │
+│ 2  装配（Paco 写）                                                         │
 │    Manifest、项目信任、Rules/Skills 来源、运行时身份、统一的启动函数        │
 ├──────────────────────────────────────────────────────────────────────────┤
 │ 1  内核（Pi SDK，锁定版本，不改）                                          │
@@ -41,30 +41,30 @@ Epi 不调用 PATH 中的全局 `pi`，不复制 Agent 循环。
 
 | 层 | 谁写 | 代码 | 后续是否投入（H4） |
 |---|---|---|---|
-| 4 入口和界面 | Epi | `src/cli.ts`、`src/host.ts`、`src/args.ts`、`src/commands/`、`src/tui/`、`src/noninteractive.ts`、`src/list-models.ts` | **是**：界面是重心之一 |
-| 3 内置扩展 | Epi | `src/extensions/`（含 `preview/`）、`src/providers/`、`src/task-runtime.ts`、`src/worker.ts`、`src/hooks-*.ts` | **是**：内置扩展是重心之二 |
-| 2 装配 | Epi | `src/manifest.ts`、`src/assembly.ts`、`src/project.ts`、`src/skill-discovery.ts`、`src/runtime-identity.ts`、`src/tui/services.ts`（`createEpiRuntime`）、`src/provider-startup.ts` | 按需：跟着上面两层的需要改 |
+| 4 入口和界面 | Paco | `src/cli.ts`、`src/host.ts`、`src/args.ts`、`src/commands/`、`src/tui/`、`src/noninteractive.ts`、`src/list-models.ts` | **是**：界面是重心之一 |
+| 3 内置扩展 | Paco | `src/extensions/`（含 `preview/`）、`src/providers/`、`src/task-runtime.ts`、`src/worker.ts`、`src/hooks-*.ts` | **是**：内置扩展是重心之二 |
+| 2 装配 | Paco | `src/manifest.ts`、`src/assembly.ts`、`src/project.ts`、`src/skill-discovery.ts`、`src/runtime-identity.ts`、`src/tui/services.ts`（`createPacoRuntime`）、`src/provider-startup.ts` | 按需：跟着上面两层的需要改 |
 | 1 内核 | Pi | `node_modules/@earendil-works/pi-coding-agent` 等，版本见 `package.json` | **否**：只升级，不改 |
 
 第 3 层和第 1 层之间只走 Pi 公开的接口（`pi.registerTool`、`pi.registerCommand`、`pi.registerProvider`、`pi.on(...)`）。少数地方用到 Pi 没导出的内部接口，每一处都登记在 [pi-internals.md](pi-internals.md) 并有测试，Pi 升级时由门禁发现变化。
 
 ### 2.2 启动流程
 
-`src/cli.ts` 调 `src/host.ts` 的 `runEpi()`：
+`src/cli.ts` 调 `src/host.ts` 的 `runPaco()`：
 
 ```text
-epi <参数>
+paco <参数>
  │
- ├─ 子命令（install / remove / list / config / auth / mcp / update）→ Epi 自己实现，结束
- ├─ --version / --help                                              → Epi 自己实现，结束
+ ├─ 子命令（install / remove / list / config / auth / mcp / update）→ Paco 自己实现，结束
+ ├─ --version / --help                                              → Paco 自己实现，结束
  │
  ├─ 1 解析路径、发现项目、判断信任      → ResolvedAssembly（这次运行用哪些 Rules、Skills、扩展）
  ├─ 2 创建内置扩展的 factory 并校验配置 → --dry-run 到这里输出报告，结束
- ├─ 3 设置独立的 <EPI_HOME>/pi 状态目录
+ ├─ 3 设置独立的 <PACO_HOME>/state 状态目录
  │
  └─ 4 按模式分流
       ├─ 交互（终端）          src/tui/start.ts      ─┐
-      ├─ -p / json / rpc       src/noninteractive.ts ─┼─▶ createEpiRuntime ─▶ 会话
+      ├─ -p / json / rpc       src/noninteractive.ts ─┼─▶ createPacoRuntime ─▶ 会话
       ├─ --list-models         src/list-models.ts    ─┘   （不建会话，只列模型）
       ├─ task 子进程           src/worker.ts（独立进程，自己建会话）
       └─ --export              Pi 的 main()（只转换会话文件）
@@ -74,14 +74,14 @@ epi <参数>
 
 | 步骤 | 做什么 | 代码 |
 |---|---|---|
-| 建 services | 加载扩展（内置的和 Manifest 声明的），扩展在这里注册工具、命令、provider。Pi 自己的扩展、skills、主题、上下文文件发现全部关掉 | `createAgentSessionServices`（Pi），由 `createEpiRuntime` 或 `worker.ts` 调用 |
+| 建 services | 加载扩展（内置的和 Manifest 声明的），扩展在这里注册工具、命令、provider。Pi 自己的扩展、skills、主题、上下文文件发现全部关掉 | `createAgentSessionServices`（Pi），由 `createPacoRuntime` 或 `worker.ts` 调用 |
 | 让 provider 就位 | 对所有由扩展注册的 provider：不离线时等一次联网刷新拿模型目录，再等一次只读刷新让认证状态就位 | `settleRegisteredProviders`（`src/provider-startup.ts`） |
 | 选会话 | `--session`、`-c`、`--fork`、`--no-session` 等；跨项目的会话拒绝 | `buildSessionManager`（`src/tui/services.ts`） |
 | 选模型 | 命令行参数 → 作用域模型 → 保存的默认模型 | `resolveInitialModel`（同上） |
 | 建会话 | 交给 Pi | `createAgentSessionFromServices`（Pi） |
-| 运行 | 交互：Epi 的界面。print/json：Pi 的 `runPrintMode`。rpc：Pi 的 `runRpcMode` | `src/tui/app.ts` / `src/noninteractive.ts` |
+| 运行 | 交互：Paco 的界面。print/json：Pi 的 `runPrintMode`。rpc：Pi 的 `runRpcMode` | `src/tui/app.ts` / `src/noninteractive.ts` |
 
-资源隔离：Pi 的自动发现在每条路径上都关掉（`noExtensions`、`noSkills`、`noPromptTemplates`、`noThemes`、`noContextFiles`，system prompt 的自动发现用空值挡住），`SettingsManager` 一律按"项目不可信"创建，所以项目的 `.pi/` 和 `~/.pi/agent` 都不生效。只剩 `--export` 把同样含义的参数（`BASE_PI_RESOURCE_ARGS`）传给 Pi 的 `main()`。Epi 的 `--approve` 只影响项目 `.epi`。
+资源隔离：Pi 的自动发现在每条路径上都关掉（`noExtensions`、`noSkills`、`noPromptTemplates`、`noThemes`、`noContextFiles`，system prompt 的自动发现用空值挡住），`SettingsManager` 一律按"项目不可信"创建，所以项目的 `.pi/` 和 `~/.pi/agent` 都不生效。只剩 `--export` 把同样含义的参数（`BASE_PI_RESOURCE_ARGS`）传给 Pi 的 `main()`。Paco 的 `--approve` 只影响项目 `.paco`。
 
 资源选择在会话创建前完成，不另建 bootstrap 扩展、全局进程 registry 或 shell 包装层。
 
@@ -89,13 +89,13 @@ epi <参数>
 
 | 扩展 | 什么时候加载 | 提供什么 | 配置 | 设计文档 |
 |---|---|---|---|---|
-| `epi:runtime` | 总是 | 运行时身份、把 Rules 和 Skills 注入 system prompt、`/epi` 命令、启动信息 | Manifest | 本文 §10 |
-| `epi:task`（含 `epi:monitor`） | 默认开，Manifest `"disable"` 可关 | 工具 `task`、`task_status`、`task_wait`、`task_cancel`、`todo`（子任务在独立进程 `src/worker.ts` 里跑），以及流式监控工具 `monitor`（兼容旧会话隐藏别名 `Monitor`）、`monitor_stop`、`monitor_list` | `agents/` 目录 | 本文 §12，[guide/task.md](guide/task.md) |
-| `epi:mcp` | 默认开，可关 | 把 Epi 的 `mcp.json` 交给 Pi 的原生 MCP；`/mcp` 面板；随它加载 `codemode` 和 `tool-search` 两个内联扩展 | `mcp.json` | [mcp-design.md](mcp-design.md) |
-| `epi:hooks` | 默认开，可关 | 在会话事件上运行用户配置的 handler（命令、提示词、agent），可以拦截或改写 | `hooks.json` | 本文 §14，[guide/hooks.md](guide/hooks.md) |
-| `epi:web` | 默认开，可关 | 工具 `web_search`、`web_fetch`（只在至少一个检索源可用时注册）；`/web` 面板；交互模式下没有检索源时第一次发消息前问一次。有自己的版本号 | `web.json`、`web-auth.json` | [web-search-design.md](web-search-design.md)，[guide/web.md](guide/web.md) |
+| `paco:runtime` | 总是 | 运行时身份、把 Rules 和 Skills 注入 system prompt、`/paco` 命令、启动信息 | Manifest | 本文 §10 |
+| `paco:task`（含 `paco:monitor`） | 默认开，Manifest `"disable"` 可关 | 工具 `task`、`task_status`、`task_wait`、`task_cancel`、`todo`（子任务在独立进程 `src/worker.ts` 里跑），以及流式监控工具 `monitor`（兼容旧会话隐藏别名 `Monitor`）、`monitor_stop`、`monitor_list` | `agents/` 目录 | 本文 §12，[guide/task.md](guide/task.md) |
+| `paco:mcp` | 默认开，可关 | 把 Paco 的 `mcp.json` 交给 Pi 的原生 MCP；`/mcp` 面板；随它加载 `codemode` 和 `tool-search` 两个内联扩展 | `mcp.json` | [mcp-design.md](mcp-design.md) |
+| `paco:hooks` | 默认开，可关 | 在会话事件上运行用户配置的 handler（命令、提示词、agent），可以拦截或改写 | `hooks.json` | 本文 §14，[guide/hooks.md](guide/hooks.md) |
+| `paco:web` | 默认开，可关 | 工具 `web_search`、`web_fetch`（只在至少一个检索源可用时注册）；`/web` 面板；交互模式下没有检索源时第一次发消息前问一次。有自己的版本号 | `web.json`、`web-auth.json` | [web-search-design.md](web-search-design.md)，[guide/web.md](guide/web.md) |
 | Magpie provider | 总是，不进 Manifest，不能关 | 模型 provider `magpie`：本机网关的模型目录和四种协议 | 只有 API key（`/login`） | [magpie-design.md](magpie-design.md) |
-| `epi:preview` | 只在交互模式，不进 Manifest，不能关 | `/preview [路径]`：三栏文件浏览加查看器（文本、Markdown、二进制、图片、视频）。只注册一个命令，模型看不到。有自己的版本号 | 无（视频要本机有 ffmpeg） | [guide/preview.md](guide/preview.md) |
+| `paco:preview` | 只在交互模式，不进 Manifest，不能关 | `/preview [路径]`：三栏文件浏览加查看器（文本、Markdown、二进制、图片、视频）。只注册一个命令，模型看不到。有自己的版本号 | 无（视频要本机有 ffmpeg） | [guide/preview.md](guide/preview.md) |
 | 关闭的 stdout 保护 | 只在 print/json | 读 stdout 的一方提前关掉管道时安静结束 | 无 | `src/closed-stdout.ts`（D54） |
 | 第三方扩展 | Manifest 的 `extensions` 声明了才加载 | 由扩展自己决定 | Manifest | 本文 §6 |
 
@@ -103,7 +103,7 @@ epi <参数>
 
 ### 2.4 交互界面
 
-界面是 Epi 自己的应用，用 pi-tui 的组件渲染，全屏模式。设计见 [tui-design.md](tui-design.md)。
+界面是 Paco 自己的应用，用 pi-tui 的组件渲染，全屏模式。设计见 [tui-design.md](tui-design.md)。
 
 | 部分 | 代码 | 做什么 |
 |---|---|---|
@@ -113,34 +113,34 @@ epi <参数>
 | 只读查看 | `buffer/` | 动作键、搜索与 `:N`、滚动条、带行号的文本视图、工具块悬浮窗；`/preview`、`/review`、`/trace` 共用（[tui-buffer-components.md](tui-buffer-components.md)） |
 | 输入 | `paste-chips.ts`、`key-handlers.ts`、`keybindings.ts`、`queued-messages.ts` | 编辑器、图片和粘贴标签、快捷键、排队的消息 |
 | 命令 | `commands.ts`、`session-commands.ts`、`settings-command.ts`、`info-commands.ts` 等 | `/login`、`/model`、`/resume`、`/settings`、`/compact` 等内置命令 |
-| 扩展宿主 | `ext-host.ts`、`dialogs.ts` | 实现 Pi 扩展界面接口的 28 个方法，外加 Epi 自己的 `setStatusLine`（输入框底边统计，[statusbar-design.md](statusbar-design.md)），扩展的对话框和面板在这里显示（决策 D4） |
-| 会话构造 | `services.ts` | `createEpiRuntime`；不依赖终端，非交互模式也用它 |
+| 扩展宿主 | `ext-host.ts`、`dialogs.ts` | 实现 Pi 扩展界面接口的 28 个方法，外加 Paco 自己的 `setStatusLine`（输入框底边统计，[statusbar-design.md](statusbar-design.md)），扩展的对话框和面板在这里显示（决策 D4） |
+| 会话构造 | `services.ts` | `createPacoRuntime`；不依赖终端，非交互模式也用它 |
 
 ## 3. 不可违反的边界
 
 ### 3.1 Pi Core 拥有这些能力
 
-Epi 不重新实现：
+Paco 不重新实现：
 
 - Agent Loop；
 - Model/provider runtime；
 - Authentication；
 - Session JSONL 格式、tree、resume、fork 和 compact；
-- pi-tui renderer、editor 和可复用组件；Epi 负责应用布局、命令接线与交互；
-- Session runtime、Print、JSON 和 RPC 执行语义；交互应用由 Epi 启动；
+- pi-tui renderer、editor 和可复用组件；Paco 负责应用布局、命令接线与交互；
+- Session runtime、Print、JSON 和 RPC 执行语义；交互应用由 Paco 启动；
 - Auto Compact；
 - Pi 基础工具实现；
 - MCP 协议栈；
 - 通用 Extension 生命周期。
 
-Epi 可以构造和启动这些公开 runtime primitive，但不能 fork 或复制其内部实现。按决策 H2，这条边界暂不重划；遇到瓶颈时再单独评估是否修改 Pi 的行为。
+Paco 可以构造和启动这些公开 runtime primitive，但不能 fork 或复制其内部实现。按决策 H2，这条边界暂不重划；遇到瓶颈时再单独评估是否修改 Pi 的行为。
 
-### 3.2 Epi 必须拥有这些能力
+### 3.2 Paco 必须拥有这些能力
 
 - 锁定并直接依赖唯一 Pi 版本；
-- `~/.epi` 和项目 `.epi` 配置根；
+- `~/.paco` 和项目 `.paco` 配置根；
 - Manifest schema、相对路径解析和 fail-fast 校验；
-- `.epi` 项目资源的 trust gating；
+- `.paco` 项目资源的 trust gating；
 - Rules、Skills、Extensions 的确定性选择和 provenance；
 - 首批内置 Extension factory 的装配；
 - `--dry-run`、版本输出和启动前错误；
@@ -163,9 +163,9 @@ Epi 可以构造和启动这些公开 runtime primitive，但不能 fork 或复�
 
 ### 3.4 显式装配边界
 
-Rules 与第三方 Extensions 未声明就不加载。固定 `epi:runtime` 与 §7.1 的三个 Skill 自动发现根目录是明确的例外。
+Rules 与第三方 Extensions 未声明就不加载。固定 `paco:runtime` 与 §7.1 的三个 Skill 自动发现根目录是明确的例外。
 
-内置的标准能力（`epi:task`、`epi:mcp`、`epi:hooks`）默认开启，Manifest 的 `"disable"` 列出的关闭（决策 H3/K4）。生效的关闭集合是全局与可信项目 `disable` 的并集；未信任项目的 Manifest 不读，其 `disable` 不生效。关闭的能力不读对应配置（`mcp.json`、`hooks.json`、`agents/`）、不启动子进程，也不注册工具或 handler。`epi:hooks` 只在 `hooks.json` 里有 agent handler 时才读 `agents/`，所以关掉 `epi:task` 之后，坏的 agent 文件也不会通过 `epi:hooks` 让启动失败。默认开启的能力在没有配置时对模型不可见：没有 MCP 服务时 `epi:mcp` 和随它加载的 codemode/tool-search 不增加任何工具或提示词（两者的工具注册为 inactive，`scripts/model-snapshot.mjs` 验证过）；`epi:task` 会增加 `task` 等工具。开启的能力配置写错仍然 fail-fast，报错附带"改正文件或用 `disable` 关掉"的提示。
+内置的标准能力（`paco:task`、`paco:mcp`、`paco:hooks`）默认开启，Manifest 的 `"disable"` 列出的关闭（决策 H3/K4）。生效的关闭集合是全局与可信项目 `disable` 的并集；未信任项目的 Manifest 不读，其 `disable` 不生效。关闭的能力不读对应配置（`mcp.json`、`hooks.json`、`agents/`）、不启动子进程，也不注册工具或 handler。`paco:hooks` 只在 `hooks.json` 里有 agent handler 时才读 `agents/`，所以关掉 `paco:task` 之后，坏的 agent 文件也不会通过 `paco:hooks` 让启动失败。默认开启的能力在没有配置时对模型不可见：没有 MCP 服务时 `paco:mcp` 和随它加载的 codemode/tool-search 不增加任何工具或提示词（两者的工具注册为 inactive，`scripts/model-snapshot.mjs` 验证过）；`paco:task` 会增加 `task` 等工具。开启的能力配置写错仍然 fail-fast，报错附带"改正文件或用 `disable` 关掉"的提示。
 
 空 Manifest（或没有 Manifest）可以启动，保留运行时身份和固定 Skill 发现行为，Task/MCP/Hooks 三个内置能力全部开启。
 
@@ -179,7 +179,7 @@ Rules 与第三方 Extensions 未声明就不加载。固定 `epi:runtime` 与 �
 | `docs/guide/` | 用户文档：安装与升级、命令行、配置、Task、MCP、Hooks、benchmark adapter（索引 `docs/guide/README.md`） |
 | `AGENTS.md`（`CLAUDE.md` 指向它） | coding agent 的开发规范与按需文档索引入口 |
 | `docs/` | 架构、开发流程、决策、验收和问题记录；`docs/notes/` 放调研 |
-| `examples/development/epi.json` | 自开发配置模板，复制到本地 `.epi/epi.json` 后才启用 |
+| `examples/development/paco.json` | 自开发配置模板，复制到本地 `.paco/paco.json` 后才启用 |
 | `src/host.ts`、`src/args.ts` | CLI 调度、参数和 SDK Host |
 | `src/assembly.ts`、`src/manifest.ts`、`src/project.ts` | 装配、schema 和 trust |
 | `src/tui/` | 交互应用与工具渲染 |
@@ -189,15 +189,15 @@ Rules 与第三方 Extensions 未声明就不加载。固定 `epi:runtime` 与 �
 | `test/`、`test/fixtures/` | 离线契约测试、伪模型与隔离配置 |
 | `scripts/`、`.github/workflows/` | 升级、发布、benchmark 和 CI |
 
-仓库不提交活动的 `.epi/` 配置、凭证或 `.dev/` 任务交接文件。`examples/` 是供人选择的模板；`test/fixtures/` 是测试输入；两者都不能当作用户的默认配置自动加载。`package.json` 只发布 `dist/`，CLI 仅有 `epi`，worker 不是第二个用户入口。
+仓库不提交活动的 `.paco/` 配置、凭证或 `.dev/` 任务交接文件。`examples/` 是供人选择的模板；`test/fixtures/` 是测试输入；两者都不能当作用户的默认配置自动加载。`package.json` 只发布 `dist/`，CLI 仅有 `paco`，worker 不是第二个用户入口。
 
 ## 5. 用户配置目录
 
 全局配置：
 
 ```text
-~/.epi/
-├── epi.json
+~/.paco/
+├── paco.json
 ├── RULES.md
 ├── skills/
 ├── agents/
@@ -210,8 +210,8 @@ Rules 与第三方 Extensions 未声明就不加载。固定 `epi:runtime` 与 �
 项目配置：
 
 ```text
-<repo>/.epi/
-├── epi.json
+<repo>/.paco/
+├── paco.json
 ├── RULES.md
 ├── skills/
 ├── agents/
@@ -225,25 +225,25 @@ Rules 与第三方 Extensions 未声明就不加载。固定 `epi:runtime` 与 �
 配置根可通过环境变量覆盖：
 
 ```text
-EPI_HOME=<absolute path>   # 默认 ~/.epi
-PI_CODING_AGENT_DIR=$EPI_HOME/pi
+PACO_HOME=<absolute path>   # 默认 ~/.paco
+PI_CODING_AGENT_DIR=$PACO_HOME/state
 ```
 
-Epi 必须先解析 `EPI_HOME`，再派生所有全局路径和 Pi `agentDir`。Benchmark runner 为每个 trial 提供独立 `EPI_HOME`；未显式覆盖时才使用 `~/.epi`。任何情况下都不能 fallback 到 `~/.pi/agent`。
+Paco 必须先解析 `PACO_HOME`，再派生所有全局路径和 Pi `agentDir`。Benchmark runner 为每个 trial 提供独立 `PACO_HOME`；未显式覆盖时才使用 `~/.paco`。任何情况下都不能 fallback 到 `~/.pi/agent`。
 
-`${EPI_HOME}/pi`（默认 `~/.epi/pi`）作为 Epi 的 Pi `agentDir`。它与用户独立安装的 `~/.pi/agent` 隔离，包含：
+`${PACO_HOME}/state`（默认 `~/.paco/state`，`src/paths.ts` 的 `pacoStateDir`）是 Paco 的运行状态目录，SDK 把它当作自己的 `agentDir`。目录名不再是 `pi/`（决策 NM4），Paco 也不读任何其他工具的状态目录。它包含：
 
 - auth；
 - settings；
 - sessions；
 - trust store；
-- Pi 自己需要的其他持久状态。
+- SDK 自己需要的其他持久状态（模型目录、keybindings、MCP 凭据与日志等）。
 
-Epi 不复制这些文件的 schema，也不在 Manifest 中代理其字段。
+Paco 不复制这些文件的 schema，也不在 Manifest 中代理其字段。
 
 ## 6. Manifest v1
 
-`~/.epi/epi.json`：
+`~/.paco/paco.json`：
 
 ```json
 {
@@ -251,48 +251,48 @@ Epi 不复制这些文件的 schema，也不在 Manifest 中代理其字段。
   "rules": ["./RULES.md"],
   "skills": ["./skills"],
   "extensions": ["npm:some-pi-extension@1.2.3"],
-  "disable": ["epi:hooks"]
+  "disable": ["paco:hooks"]
 }
 ```
 
 类型边界：
 
 ```ts
-interface EpiManifestV1 {
+interface PacoManifestV1 {
   version: 1;
   rules?: string[];
   skills?: string[];
   extensions?: string[];
-  disable?: Array<"epi:task" | "epi:mcp" | "epi:hooks" | "epi:web">;
+  disable?: Array<"paco:task" | "paco:mcp" | "paco:hooks" | "paco:web">;
 }
 ```
 
-`disable`（决策 H3/K4）：只接受四个内置名字，其他值（包括 `epi:runtime`、第三方 source）是配置错误，报错带上文件路径。同一个文件里同一个名字既在 `extensions` 又在 `disable` 是配置错误。内置能力仍可写在 `extensions` 里（旧配置有效），但已经多余：没写也是开启的。
+`disable`（决策 H3/K4）：只接受四个内置名字，其他值（包括 `paco:runtime`、第三方 source）是配置错误，报错带上文件路径。同一个文件里同一个名字既在 `extensions` 又在 `disable` 是配置错误。内置能力仍可写在 `extensions` 里（旧配置有效），但已经多余：没写也是开启的。
 
 Extension source scheme：
 
 ```text
-epi:task               -> 包内 createTaskExtension(config)
-epi:mcp                -> 包内 createEpiMcpExtension(source)，接 Pi 原生 createMcpExtension（现状见 §13）
-epi:hooks              -> 包内 createHooksExtension(config)
-epi:web                -> 包内 createWebInlineExtension({ epiHome })（docs/web-search-design.md）
+paco:task               -> 包内 createTaskExtension(config)
+paco:mcp                -> 包内 createPacoMcpExtension(source)，接 Pi 原生 createMcpExtension（现状见 §13）
+paco:hooks              -> 包内 createHooksExtension(config)
+paco:web                -> 包内 createWebInlineExtension({ pacoHome })（docs/web-search-design.md）
 npm:<package>          -> 交给 Pi package resolver 的临时显式 source
 git:<owner>/<repo>     -> 交给 Pi package resolver 的临时显式 source
 ./local-extension.js   -> 相对当前 Manifest 解析后的 absolute path
 ```
 
-内置 `epi:*` 不转换成文件路径，而是转换为有名字的 Pi `InlineExtension`：
+内置 `paco:*` 不转换成文件路径，而是转换为有名字的 Pi `InlineExtension`：
 
 ```ts
 {
-  name: "epi:task",
+  name: "paco:task",
   factory: createTaskExtension(config)
 }
 ```
 
 第三方 source 转换成 Pi 的显式 `--extension <source>` 参数。即使开启 `--no-extensions`，Pi 仍会加载这些显式 source。
 
-`epi.json` 不包含：
+`paco.json` 不包含：
 
 - model/provider/auth；
 - session/compaction；
@@ -314,7 +314,7 @@ disable     = global ∪ trusted project
 built-ins   = (declared in extensions, in order) + (remaining defaults: task, mcp, hooks) − disable
 ```
 
-`disable` 优先于另一个文件的 `extensions`：全局 `extensions` 列了 `epi:task`、可信项目 `disable` 了它，结果是关闭。
+`disable` 优先于另一个文件的 `extensions`：全局 `extensions` 列了 `paco:task`、可信项目 `disable` 了它，结果是关闭。
 
 处理顺序：
 
@@ -333,7 +333,7 @@ interface ResolvedResource {
   value: string;
   source: "global" | "project";
   declaredIn: string;
-  discovered?: "agents" | "epi" | "project"; // 只有自动发现的 skill root 才有
+  discovered?: "agents" | "paco" | "project"; // 只有自动发现的 skill root 才有
 }
 ```
 
@@ -344,18 +344,18 @@ Extension 自己负责其配置文件的 schema 和 global/project 合并语义�
 除 Manifest 声明的 skill 路径外，`resolveAssembly`（`src/assembly.ts` 调用 `src/skill-discovery.ts` 的 `discoverSkillRoots`）还固定发现三个目录，缺失时跳过：
 
 - 全局 `~/.agents/skills`；
-- Epi 自己的全局 `<epiHome>/skills`；
-- 被信任项目的 `<project.root>/.epi/skills`——`trustedProjectRoot` 只在 `project.discovery === "loaded"` 时给出，即项目必须先有 `.epi/epi.json` 才算 Epi 项目；只有 `.epi/skills`、没有 `.epi/epi.json` 的目录不会被当成项目，其 skills 也不会被发现。
+- Paco 自己的全局 `<pacoHome>/skills`；
+- 被信任项目的 `<project.root>/.paco/skills`——`trustedProjectRoot` 只在 `project.discovery === "loaded"` 时给出，即项目必须先有 `.paco/paco.json` 才算 Paco 项目；只有 `.paco/skills`、没有 `.paco/paco.json` 的目录不会被当成项目，其 skills 也不会被发现。
 
-`HOME` 通过 `src/paths.ts` 导出的 `resolveHomeDir(environment)` 解析——`environment.HOME` 优先，缺省时才用真实 `os.homedir()`；`resolveEpiPaths` 的 `~/.epi` 缺省值和 skill 自动发现共用这一个函数，不会出现一个读真实 home、另一个读测试注入的 fake HOME 的不一致。测试通过 `environment.HOME`/进程 `HOME` 注入临时目录，绝不触碰真实 home。
+`HOME` 通过 `src/paths.ts` 导出的 `resolveHomeDir(environment)` 解析——`environment.HOME` 优先，缺省时才用真实 `os.homedir()`；`resolvePacoPaths` 的 `~/.paco` 缺省值和 skill 自动发现共用这一个函数，不会出现一个读真实 home、另一个读测试注入的 fake HOME 的不一致。测试通过 `environment.HOME`/进程 `HOME` 注入临时目录，绝不触碰真实 home。
 
-永远不读取 Pi 自己的 skill 位置（`~/.pi/agent/skills`、项目 `.pi/skills`），也不读取项目 `.agents/skills`（不是用户为 Epi 选定的目录，`test/ambient-isolation.test.mjs`/`test/tui-services.test.mjs` 持续验证这些位置保持不可见）。`<epiHome>/pi`（`agentDir`）是 Epi 存放 Pi 运行状态（auth、sessions、模型目录、settings）的目录，不是 skill 位置，Epi 不在里面创建或读取 skills 目录；自动发现的目录也不能指向它。这条规则对 symlink 也生效：`discoverSkillRoots` 对每个候选目录先 `realpathSync.native`（返回磁盘上的真实大小写），再检查 canonical 路径：落在 `agentDir`、`~/.pi` 或 `~/.pi/agent` 之下，或者是其中任何一个的上级目录（Pi 的 skill loader 会递归子目录），或者路径里任何一段不区分大小写地等于 `.pi`——命中就 `throw EpiConfigError`（说明声明路径、它实际指向哪里、碰到的是哪个 Pi 目录），不会静默跳过。这样一个项目 `.epi/skills -> <epiHome>` 或指向 `<epiHome>/pi` 内部的符号链接、或 `~/.agents/skills` 本身是指向 Pi 目录（或 `~`）的符号链接，都会让本次运行直接失败。**范围之外**：某个已发现目录内部单个 skill 文件夹本身是指向 Pi 位置的符号链接（例如 `~/.agents/skills/foo -> ~/.pi/agent/skills/bar`）不做检查——Pi 的 resource loader 会照常跟随这类链接加载它；这是用户往 `~/.agents/skills` 里放什么内容的自主选择，Epi 只保证三个固定根目录本身不指向 Pi。
+不读取项目 `.agents/skills`（不是用户为 Paco 选定的目录，`test/ambient-isolation.test.mjs`/`test/tui-services.test.mjs` 持续验证这些位置保持不可见）。`<pacoHome>/state`（`agentDir`）是 Paco 的运行状态目录（auth、sessions、模型目录、settings），不是 skill 位置，Paco 不在里面创建或读取 skills 目录；自动发现的目录也不能指向它。这条规则对 symlink 也生效：`discoverSkillRoots` 对每个候选目录先 `realpathSync.native`（返回磁盘上的真实大小写），再检查 canonical 路径：落在 `state/` 之下，或者是它的上级目录（skill loader 会递归子目录）——命中就 `throw PacoConfigError`（说明声明路径、它实际指向哪里），不会静默跳过。这样一个项目 `.paco/skills -> <pacoHome>` 或指向 `<pacoHome>/state` 内部的符号链接、或 `~/.agents/skills` 本身是指向 `~` 的符号链接，都会让本次运行直接失败。`~/.pi`、`.pi/` 等其他工具的目录没有任何特殊处理（决策 NM4）：不读，也不当成禁区，固定根目录指向那里就和指向别处一样加载。**范围之外**：某个已发现目录内部单个 skill 文件夹本身是符号链接不做检查——loader 会照常跟随；这是用户往 `~/.agents/skills` 里放什么内容的自主选择，Paco 只保证三个固定根目录本身不指向状态目录。
 
-合并顺序：`mergeUnique([globalManifest.skills, projectSkills, discoveredSkills], ...)`——声明的两组在前，发现的一组在后，按 canonical path 去重时声明的一方保留（其 `source`/`declaredIn` 不变，也没有 `discovered` 字段）。发现到的 skill root 和声明的一样，以显式绝对路径传给 Pi（`epi:runtime` 的 `resources_discover` handler，`src/extensions/runtime.ts`）。
+合并顺序：`mergeUnique([globalManifest.skills, projectSkills, discoveredSkills], ...)`——声明的两组在前，发现的一组在后，按 canonical path 去重时声明的一方保留（其 `source`/`declaredIn` 不变，也没有 `discovered` 字段）。发现到的 skill root 和声明的一样，以显式绝对路径传给 Pi（`paco:runtime` 的 `resources_discover` handler，`src/extensions/runtime.ts`）。
 
-`/reload` 复用同一个 `resolveAssembly` 闭包，因此会重新扫描这三个目录；Pi 的 `AgentSession.reload()`（`core/agent-session.js`）在 `resources_discover` 之前先 emit 完 `session_start(reason:"reload")`，`epi:runtime` 的 `session_start` handler 在这一步刷新 `activeAssembly`，所以新增的 skill 在同一次 `/reload` 就可见，不用等下一次。
+`/reload` 复用同一个 `resolveAssembly` 闭包，因此会重新扫描这三个目录；Pi 的 `AgentSession.reload()`（`core/agent-session.js`）在 `resources_discover` 之前先 emit 完 `session_start(reason:"reload")`，`paco:runtime` 的 `session_start` handler 在这一步刷新 `activeAssembly`，所以新增的 skill 在同一次 `/reload` 就可见，不用等下一次。
 
-Provenance 通过 `epi --dry-run`（`skills[].discovered`）、`/epi`（`declaredResources.skillRoots[].discovered`）、启动页（"resources" 行的 "(N discovered)"）和 `epi list`（"Discovered skill roots:" 段）暴露。
+Provenance 通过 `paco --dry-run`（`skills[].discovered`）、`/paco`（`declaredResources.skillRoots[].discovered`）、启动页（"resources" 行的 "(N discovered)"）和 `paco list`（"Discovered skill roots:" 段）暴露。
 
 ## 8. Project Trust
 
@@ -369,25 +369,25 @@ Pi 已公开：
 - `DefaultResourceLoader` 的 `resolveProjectTrust`；
 - `--no-context-files` / `noContextFiles`。
 
-Pi 原生 trust 会保护 `.pi/settings.json`、`.pi` project resources、项目 package 和 `.agents/skills`。但 `.epi/epi.json` 不是 Pi 原生资源，因此 Epi 仍需在读取其内容前显式套用同一个 trust 决策。
+Pi 原生 trust 会保护 `.pi/settings.json`、`.pi` project resources、项目 package 和 `.agents/skills`。但 `.paco/paco.json` 不是 Pi 原生资源，因此 Paco 仍需在读取其内容前显式套用同一个 trust 决策。
 
 所有会建会话的路径（交互、print/json/rpc、task 子进程）的 `SettingsManager` 都用 `projectTrusted: false` 创建，不读取项目 `.pi/settings.json`（2026-10-04 起，决策 N1；此前非交互模式经 `piMain` 仍会读取并用于 `sessionDir` 查找，dogfood D62）。
 
-**已修复（2026-09-29）**：以前 Epi 会把自己的 `--approve` 原样转给 Pi，`epi --approve` 时项目 `.pi/settings.json` 会在运行阶段整份生效（实测：项目设置指定的模型被选中）。现在 Epi 不再转发，并固定给 Pi 传 `--no-approve`，由 `test/ambient-isolation.test.mjs` 覆盖。
+**已修复（2026-09-29）**：以前 Paco 会把自己的 `--approve` 原样转给 Pi，`paco --approve` 时项目 `.pi/settings.json` 会在运行阶段整份生效（实测：项目设置指定的模型被选中）。现在 Paco 不再转发，并固定给 Pi 传 `--no-approve`，由 `test/ambient-isolation.test.mjs` 覆盖。
 
-Epi 使用 Pi 导出的 `ProjectTrustStore` API，不直接解析 `trust.json`，也不创建第二套 trust database。
+Paco 使用 Pi 导出的 `ProjectTrustStore` API，不直接解析 `trust.json`，也不创建第二套 trust database。
 
 ### 8.2 项目信任决策
 
 ```text
 --no-project
-  -> 不发现项目 .epi
+  -> 不发现项目 .paco
 
 --no-approve
-  -> 可发现路径存在，但不读取任何项目 .epi 文件
+  -> 可发现路径存在，但不读取任何项目 .paco 文件
 
 --approve
-  -> 本次运行读取项目 .epi；不交给 Pi
+  -> 本次运行读取项目 .paco；不交给 Pi
 
 无 override
   -> 交互模式下第一次遇到还没决定的项目：先问（Trust / Trust parent folder (<parent>) / Trust
@@ -395,41 +395,41 @@ Epi 使用 Pi 导出的 `ProjectTrustStore` API，不直接解析 `trust.json`�
      ProjectTrustStore（"this run only" 的两个选项不写盘，只影响这次运行），见
      `src/trust-prompt.ts`
   -> ProjectTrustStore.get(projectRoot) === true 才读取
-  -> false 或 unknown（非交互模式，还没问过）都忽略项目 .epi
+  -> false 或 unknown（非交互模式，还没问过）都忽略项目 .paco
 ```
 
 安全要求：
 
-1. trust 决策前最多检查 `.epi/epi.json` 是否存在，不能读取其内容；
+1. trust 决策前最多检查 `.paco/paco.json` 是否存在，不能读取其内容；
 2. 未信任时不得读取项目 Rules、Skills、Agents、Extensions、MCP 或 Hooks；
-3. Epi 自己消费 `--approve` 和 `--no-approve`，不传给 Pi；Pi 固定收到 `--no-approve`，项目 `.pi/` 永远不可信（2026-09-29 起，原因见 8.1 节的已修复问题）；
-4. Pi 不再弹原生 trust prompt。要信任或撤销项目 `.epi`：交互模式第一次进入未决定的项目会自动问；随时可以在 `epi` 里用 `/trust` 改。两条路径都写入同一个 `ProjectTrustStore`，重启 `epi` 后生效（Manifest 里的 Extensions 不能热加载）；
-5. non-interactive 模式（`--dry-run`、`-p`、`--mode json/rpc`、非 TTY、Epi 自己的子命令）不弹 Epi prompt；unknown 默认不加载项目 `.epi`。
+3. Paco 自己消费 `--approve` 和 `--no-approve`，不传给 Pi；Pi 固定收到 `--no-approve`，项目 `.pi/` 永远不可信（2026-09-29 起，原因见 8.1 节的已修复问题）；
+4. Pi 不再弹原生 trust prompt。要信任或撤销项目 `.paco`：交互模式第一次进入未决定的项目会自动问；随时可以在 `paco` 里用 `/trust` 改。两条路径都写入同一个 `ProjectTrustStore`，重启 `paco` 后生效（Manifest 里的 Extensions 不能热加载）；
+5. non-interactive 模式（`--dry-run`、`-p`、`--mode json/rpc`、非 TTY、Paco 自己的子命令）不弹 Paco prompt；unknown 默认不加载项目 `.paco`。
 
-不保留旧的 `--trust-project`。沿用 Pi 的 `--approve` / `--no-approve` 这两个名字，用户不用学新开关；但它们只作用于 `.epi`。
+不保留旧的 `--trust-project`。沿用 Pi 的 `--approve` / `--no-approve` 这两个名字，用户不用学新开关；但它们只作用于 `.paco`。
 
 ## 9. SDK Host 契约
 
 ### 9.1 参数所有权（2026-09-29 起：见 [cli-design.md](cli-design.md)）
 
-`src/args.ts` 的 `EPI_FLAG_TABLE` 是唯一一张参数表，同时驱动解析、校验和 `epi --help`。未知短参数直接报错。未知长参数暂存为扩展参数，由已声明扩展的 `pi.registerFlag()` 注册表校验；无人认领时按名称报错。`--help` 也收集并展示这些扩展参数。资源覆盖参数仍被保留，不能绕过 Manifest。
+`src/args.ts` 的 `PACO_FLAG_TABLE` 是唯一一张参数表，同时驱动解析、校验和 `paco --help`。未知短参数直接报错。未知长参数暂存为扩展参数，由已声明扩展的 `pi.registerFlag()` 注册表校验；无人认领时按名称报错。`--help` 也收集并展示这些扩展参数。资源覆盖参数仍被保留，不能绕过 Manifest。
 
-Epi 自己消费、从不转发的参数：
+Paco 自己消费、从不转发的参数：
 
 ```text
 --dry-run
 --no-project
 --version / -v
---help / -h        （只打印 Epi 自己的帮助，不追加任何底层命令的帮助）
+--help / -h        （只打印 Paco 自己的帮助，不追加任何底层命令的帮助）
 --approve / -a
 --no-approve / -na
 ```
 
-Epi 校验（是否认识、是否带值）后原样转发的参数（和底层引擎对齐，取值语义由它在运行时校验，不重复实现）：`--provider`、`--model`、`--thinking`、`--api-key`、`--models`、`-c/--continue`、`-r/--resume`、`--session`、`--session-id`、`--fork`、`--session-dir`、`--no-session`、`-n/--name`、`-t/--tools`、`-xt/--exclude-tools`、`-nt/--no-tools`、`-nbt/--no-builtin-tools`、`-p/--print`、`--mode`、`--list-models`、`--export`、`--offline`、`--verbose`。初始消息和 `@file` 参数：非交互路径原样转发（底层实现自己处理 `@file`）；交互界面自己实现了等价逻辑（`src/file-arguments.ts`），见下。
+Paco 校验（是否认识、是否带值）后原样转发的参数（和底层引擎对齐，取值语义由它在运行时校验，不重复实现）：`--provider`、`--model`、`--thinking`、`--api-key`、`--models`、`-c/--continue`、`-r/--resume`、`--session`、`--session-id`、`--fork`、`--session-dir`、`--no-session`、`-n/--name`、`-t/--tools`、`-xt/--exclude-tools`、`-nt/--no-tools`、`-nbt/--no-builtin-tools`、`-p/--print`、`--mode`、`--list-models`、`--export`、`--offline`、`--verbose`。初始消息和 `@file` 参数：非交互路径原样转发（底层实现自己处理 `@file`）；交互界面自己实现了等价逻辑（`src/file-arguments.ts`），见下。
 
-Epi 固定追加（见 `BASE_PI_RESOURCE_ARGS`）：五个 `--no-*` 参数、`--system-prompt ""`、`--append-system-prompt ""`、`--no-approve`。
+Paco 固定追加（见 `BASE_PI_RESOURCE_ARGS`）：五个 `--no-*` 参数、`--system-prompt ""`、`--append-system-prompt ""`、`--no-approve`。
 
-以下参数由 Epi 保留，用户直接传入时 fail-fast，提示改用 Manifest：
+以下参数由 Paco 保留，用户直接传入时 fail-fast，提示改用 Manifest：
 
 ```text
 --extension / -e
@@ -447,34 +447,34 @@ Epi 固定追加（见 `BASE_PI_RESOURCE_ARGS`）：五个 `--no-*` 参数、`--
 
 原因：允许这些参数绕过 Manifest，会破坏 provenance 和“未声明即不存在”。
 
-以下参数完全不提供，报错说明理由：`--use-theme`、`--tui-mode`（界面已换成 grok 风格的单一全屏主题，由 Epi 管理）。
+以下参数完全不提供，报错说明理由：`--use-theme`、`--tui-mode`（界面已换成 grok 风格的单一全屏主题，由 Paco 管理）。
 
-子命令 `update`/`install`/`remove`/`uninstall`/`list`/`config`/`auth`/`mcp` 只在 `argv[0]` 位置被识别，由 `host.ts` 的 `runEpi` 在参数表解析之前整体接管（`src/commands/manifest-cli.ts`、`src/commands/auth-cli.ts`、`src/update.ts`），从不进入上面的参数表，也从不转发给底层的 CLI 子命令处理逻辑——它们读写的是 Epi 自己的 Manifest 和 `~/.epi/pi`，不是底层的 `settings.json`。
+子命令 `update`/`install`/`remove`/`uninstall`/`list`/`config`/`auth`/`mcp` 只在 `argv[0]` 位置被识别，由 `host.ts` 的 `runPaco` 在参数表解析之前整体接管（`src/commands/manifest-cli.ts`、`src/commands/auth-cli.ts`、`src/update.ts`），从不进入上面的参数表，也从不转发给底层的 CLI 子命令处理逻辑——它们读写的是 Paco 自己的 Manifest 和 `~/.paco/state`，不是底层的 `settings.json`。
 
-`--verbose`：非交互路径原样转发；交互界面里由 `src/extensions/runtime.ts` 的 `epi:runtime` 扩展在 `session_start`（`reason: "startup"`、`mode: "tui"`）时把启动信息（已加载 Rules/Skills/Extensions 数量、当前模型、当前 Session）显示成对话区提示，不产生底层的 verbose 输出格式。
+`--verbose`：非交互路径原样转发；交互界面里由 `src/extensions/runtime.ts` 的 `paco:runtime` 扩展在 `session_start`（`reason: "startup"`、`mode: "tui"`）时把启动信息（已加载 Rules/Skills/Extensions 数量、当前模型、当前 Session）显示成对话区提示，不产生底层的 verbose 输出格式。
 
 其他参数示例：
 
 ```bash
-epi --model anthropic/claude-sonnet-4 --thinking high --print "fix this"
+paco --model anthropic/claude-sonnet-4 --thinking high --print "fix this"
 ```
 
 ### 9.2 核心流程
 
-以 `src/host.ts` 的 `runEpi()` 为准，分流见 §2。`prepareParsedEpiRun()` 保存 `resolveAssembly` 闭包，让 Rules/Skills 重载复用相同 trust 和路径规则。交互路径在退出前回收 TUI/runtime；非交互路径等待 Pi 执行完成、刷新 stdout/stderr 后退出，避免扩展遗留句柄挂住一次性命令。
+以 `src/host.ts` 的 `runPaco()` 为准，分流见 §2。`prepareParsedPacoRun()` 保存 `resolveAssembly` 闭包，让 Rules/Skills 重载复用相同 trust 和路径规则。交互路径在退出前回收 TUI/runtime；非交互路径等待 Pi 执行完成、刷新 stdout/stderr 后退出，避免扩展遗留句柄挂住一次性命令。
 
 ### 9.3 Pi argv 与重载
 
 `buildPiArgs()` 顺序为 `BASE_PI_RESOURCE_ARGS`、Manifest 的显式外部 `--extension`、已解析的透传参数。不要复制一份缺少 `--system-prompt ""`、`--append-system-prompt ""` 或 `--no-approve` 的隔离参数表。
 
-Rules 与 Skills 不冻结在 Pi argv 中。`epi:runtime` 通过 `resources_discover` 返回当前 Skill roots；当前 Rules 和运行时契约由同一组代码里的 `epi:system-prompt` 在 `before_agent_start` 追加。它返回的 `systemPrompt` 会被 Pi 固定成最终文本，之后的 `sections` 修改都会丢失，所以它固定排在 inline 扩展的最后（Pi 1.0 的 MCP 在自己的 `before_agent_start` 里写 `<mcp_servers>`；Manifest 外部扩展本来就排在所有 inline 扩展之前），见 [pi-internals.md](pi-internals.md) `system-prompt-forced-last`。`/reload` 重新解析 Manifest 并加载 Rules/Skills；失败时保留上一份有效装配并显示错误。`/new`、切换会话（`/resume`、rpc `switch_session`）和 fork 同样在 `session_start` 时重新解析（按启动目录解析，不是目标会话的 cwd），规则相同：解析成功就换成新装配，失败就显示错误并沿用最近一次成功解析的装配（可能是启动时的，也可能是之后某次 `/reload` 的），不退回启动装配。Rules、运行时契约、`resources_discover` 返回的 Skill roots、`/epi` 的输出和欢迎页的计数都读这同一份装配。Pi 在这些路径上都会重新执行扩展工厂，所以这份状态放在 `createEpiRuntimeExtensions` 里、工厂之外，工厂重跑时不重置。
+Rules 与 Skills 不冻结在 Pi argv 中。`paco:runtime` 通过 `resources_discover` 返回当前 Skill roots；整段系统提示词由同一组代码里的 `paco:system-prompt` 在 `before_agent_start` 生成：先用 `src/system-prompt.ts` 的 `renderPacoBasePrompt(event.systemPromptOptions)` 重建 Paco 自己的基础 prompt（不用 SDK 默认文本，见决策 NM5：开头是 `You are Paco, a terminal coding agent.`，没有 SDK 的 `<docs>` 段和 `PI_*` guideline，段落顺序和标签照搬 SDK），再接当前 Rules 和运行时契约（`src/runtime-identity.ts`；契约只说 Paco，清单里没有 engine 字段，`paths.stateDir` 指向 `state/`）。它返回的 `systemPrompt` 会被 Pi 固定成最终文本，之后的 `sections` 修改都会丢失，所以它固定排在 inline 扩展的最后（Pi 1.0 的 MCP 在自己的 `before_agent_start` 里写 `<mcp_servers>`；Manifest 外部扩展本来就排在所有 inline 扩展之前），见 [pi-internals.md](pi-internals.md) `system-prompt-forced-last`。`/reload` 重新解析 Manifest 并加载 Rules/Skills；失败时保留上一份有效装配并显示错误。`/new`、切换会话（`/resume`、rpc `switch_session`）和 fork 同样在 `session_start` 时重新解析（按启动目录解析，不是目标会话的 cwd），规则相同：解析成功就换成新装配，失败就显示错误并沿用最近一次成功解析的装配（可能是启动时的，也可能是之后某次 `/reload` 的），不退回启动装配。Rules、运行时契约、`resources_discover` 返回的 Skill roots、`/paco` 的输出和欢迎页的计数都读这同一份装配。Pi 在这些路径上都会重新执行扩展工厂，所以这份状态放在 `createPacoRuntimeExtensions` 里、工厂之外，工厂重跑时不重置。
 
-Manifest 的 Extension 选择、Hooks/Task 启动配置改变后需要重启。已启用的原生 MCP 通过 `loadConfig` 重新读取配置，`/reload` 可以应用 MCP 服务配置变化；用 `disable` 关闭或重新开启 `epi:mcp` 仍需重启。具体能力边界见 [mcp-design.md](mcp-design.md)。
+Manifest 的 Extension 选择、Hooks/Task 启动配置改变后需要重启。已启用的原生 MCP 通过 `loadConfig` 重新读取配置，`/reload` 可以应用 MCP 服务配置变化；用 `disable` 关闭或重新开启 `paco:mcp` 仍需重启。具体能力边界见 [mcp-design.md](mcp-design.md)。
 
 ### 9.4 运行约束
 
 ```text
-PI_CODING_AGENT_DIR=~/.epi/pi
+PI_CODING_AGENT_DIR=~/.paco/state
 ```
 
 - 不查找全局 `pi`；
@@ -486,7 +486,7 @@ PI_CODING_AGENT_DIR=~/.epi/pi
 
 ### 9.5 `bash`、死循环防护与子代理进程执行守卫
 
-`epi:runtime`（`src/extensions/runtime.ts`、`src/bash-guard.ts`、`src/repeat-guard.ts`）与 `dispatch`（`src/extensions/dispatch/bg-bash.ts`、`src/extensions/dispatch/reaper.ts`、`src/extensions/dispatch/worker-host.ts`）提供进程执行与重复调用防护，系统提示词同时按 `interactive-root` / `headless-root` / `subagent` 三类受众分流（`subagent` 不带主控 `<epi_runtime_inventory>`，`headless-root` 追加无人值守自主执行段落）：
+`paco:runtime`（`src/extensions/runtime.ts`、`src/bash-guard.ts`、`src/repeat-guard.ts`）与 `dispatch`（`src/extensions/dispatch/bg-bash.ts`、`src/extensions/dispatch/reaper.ts`、`src/extensions/dispatch/worker-host.ts`）提供进程执行与重复调用防护，系统提示词同时按 `interactive-root` / `headless-root` / `subagent` 三类受众分流（`subagent` 不带主控 `<paco_runtime_inventory>`，`headless-root` 追加无人值守自主执行段落）：
 
 - **超时边界**：由 `getAllTools()` 上 `bash` schema 是否含 `mode` 区分 `dispatch`（受管异步，有限默认 1800s、上限 14400s，在 `bg-bash.ts` 校验毫秒换算提示）与纯 Pi `bash`（缺省注入 120s，非有限数、`<= 0` 或 `> 600s` 在 0ms 阻断并提示秒单位与替代方案）；命令超时后在 `tool_result` 追加恢复建议与 `.git/index.lock` 检查提示，并保留 `structuredContent`。
 - **0ms 命令预检**：支持引号、转义、`#` 注释、`<<EOF` heredoc、`env`/`sudo`/`command`/`timeout` 包装（跳过 `command -v/-V` 探测）与最多 3 层 `sh|bash|zsh|dash -c` 展开（未闭合引号/替换做 fail-open，交给 shell 自身报错）。阻断无上界流式跟随（`tail -f`、`docker/podman/kubectl logs -f`、`journalctl -f`、`dmesg -w`、`watch`、`fswatch`、`ping` 无计数参数等，除非处于 `mode: "background" | "daemon"` 分离放置或 `<= 60s` 显式探测）、纯交互式 TUI/编辑器（`vim`/`nvim`/`nano`/`htop`/`top`/`expect`/`script` 等，通过 `TERMINAL_PROGRAMS` 表显式放行 `vim -es` 静默 Ex、`nvim --headless`、`expect -c`/脚本及快照模式）以及脱离管控的裸后台命令（`nohup`/`setsid`/`disown`/`tmux new -d`/`screen -dm` 及同命令内无回收的顶层 `&`）。
@@ -496,7 +496,7 @@ PI_CODING_AGENT_DIR=~/.epi/pi
 
 ## 10. Effective Assembly
 
-Epi 在内存中构造本次运行的有效装配：
+Paco 在内存中构造本次运行的有效装配：
 
 ```ts
 interface ResolvedAssembly {
@@ -512,12 +512,12 @@ interface ResolvedAssembly {
   skills: ResolvedResource[];
   externalExtensions: ResolvedResource[];
   inlineExtensions: Array<{
-    name: "epi:task" | "epi:mcp" | "epi:hooks" | "epi:web";
+    name: "paco:task" | "paco:mcp" | "paco:hooks" | "paco:web";
     source: "global" | "project" | "default"; // "default": 没有 Manifest 列出，默认开启
     declaredIn?: string;                        // "default" 时没有
   }>;
   disabledExtensions: Array<{                   // 每个列出它的文件一条，全局在前
-    name: "epi:task" | "epi:mcp" | "epi:hooks" | "epi:web";
+    name: "paco:task" | "paco:mcp" | "paco:hooks" | "paco:web";
     source: "global" | "project";
     declaredIn: string;
   }>;
@@ -528,11 +528,11 @@ interface ResolvedAssembly {
 
 ```ts
 const extensionFactories: InlineExtension[] = [
-  createEpiMcpExtension(mcpConfigSource), // 现状见 §13 -- Pi 原生 createMcpExtension，不再是 createMcpAdapter
+  createPacoMcpExtension(mcpConfigSource), // 现状见 §13 -- Pi 原生 createMcpExtension，不再是 createMcpAdapter
 ];
 ```
 
-首版不生成 `~/.epi/runtime/<run-id>`：
+首版不生成 `~/.paco/runtime/<run-id>`：
 
 - Rules 直接作为内存字符串交给 Pi；
 - Task/MCP/Hooks 配置直接进入对应 factory closure；
@@ -548,47 +548,43 @@ const extensionFactories: InlineExtension[] = [
 
 ```json
 {
-  "epiVersion": "<Epi version, see package.json>",
-  "piVersion": "<installed Pi version, see package.json>",
-  "sdkEntry": "@earendil-works/pi-coding-agent/main",
-  "agentDir": "/Users/byron/.epi/pi",
-  "globalManifest": "/Users/byron/.epi/epi.json",
+  "pacoVersion": "<Paco version, see package.json>",
+  "agentDir": "/Users/byron/.paco/state",
+  "globalManifest": "/Users/byron/.paco/paco.json",
   "projectManifest": {
-    "path": "/repo/.epi/epi.json",
+    "path": "/repo/.paco/paco.json",
     "trusted": false,
     "loaded": false
   },
   "rules": [
     {
-      "value": "/Users/byron/.epi/RULES.md",
+      "value": "/Users/byron/.paco/RULES.md",
       "source": "global"
     }
   ],
   "skills": [
     {
-      "value": "/Users/byron/.epi/skills",
+      "value": "/Users/byron/.paco/skills",
       "source": "global"
     }
   ],
   "inlineExtensions": [
-    { "name": "epi:task", "source": "global", "declaredIn": "/Users/byron/.epi/epi.json" },
-    { "name": "epi:mcp", "source": "default" }
+    { "name": "paco:task", "source": "global", "declaredIn": "/Users/byron/.paco/paco.json" },
+    { "name": "paco:mcp", "source": "default" }
   ],
   "disabledExtensions": [
-    { "name": "epi:hooks", "source": "project", "declaredIn": "/repo/.epi/epi.json" }
+    { "name": "paco:hooks", "source": "project", "declaredIn": "/repo/.paco/paco.json" }
   ],
   "externalExtensions": []
 }
 ```
 
-`inlineExtensions` 是本次开启的内置能力，`disabledExtensions` 是被关掉的和关掉它的文件。运行时清单（`/epi` 与提示词里的 `declaredResources`）同样有这两项，但 `disabledExtensions` 为空时省略，这样什么都没关时模型看到的清单和 K4 之前一样。
+`inlineExtensions` 是本次开启的内置能力，`disabledExtensions` 是被关掉的和关掉它的文件。运行时清单（`/paco` 与提示词里的 `declaredResources`）同样有这两项，但 `disabledExtensions` 为空时省略，这样什么都没关时模型看到的清单和 K4 之前一样。
 
-`skills[]` 的每一项在自动发现（7.1 节）时还会带一个 `discovered: "agents" | "epi" | "project"` 字段；Manifest 声明的 Skill 没有这个字段。
+`skills[]` 的每一项在自动发现（7.1 节）时还会带一个 `discovered: "agents" | "paco" | "project"` 字段；Manifest 声明的 Skill 没有这个字段。
 
 它必须能回答：
 
-- 实际链接的是哪个 Pi package 和版本；
-- Epi 是否会调用 SDK 而不是全局 binary；
 - 加载哪些 Rules、Skills 和 Extensions，其中哪些 Skill 是自动发现的、来自哪个固定目录；
 - 每项来自 global 还是 project；
 - 项目配置是否被信任和读取；
@@ -606,9 +602,9 @@ const extensionFactories: InlineExtension[] = [
 
 ## 12. Task Extension（Dispatch）
 
-内置 `epi:task` 由可移植的 `src/extensions/dispatch/`（独立使用名 `pi-dispatch`）加薄宿主适配 `src/extensions/dispatch-epi-host.ts` / `src/dispatch-epi-worker.ts` 提供（决策 DP1）。完整架构与契约见 [dispatch-design.md](dispatch-design.md)（旧子代理设计归档于 [archive-subagents-design.md](notes/archive-subagents-design.md)）。
+内置 `paco:task` 由可移植的 `src/extensions/dispatch/`（独立使用名 `pi-dispatch`）加薄宿主适配 `src/extensions/dispatch-paco-host.ts` / `src/dispatch-paco-worker.ts` 提供（决策 DP1）。完整架构与契约见 [dispatch-design.md](dispatch-design.md)（旧子代理设计归档于 [archive-subagents-design.md](notes/archive-subagents-design.md)）。
 
-**子代理 = 作用域受限的一次 Epi 运行**：`src/dispatch-epi-worker.ts` 走与其他入口相同的 `resolveAssembly` → `scopeAssemblyForTask` → `buildInlineExtensions` 管线（架构 §2），并通过 `fd 3` 双向 JSONL 管道与父进程 `WorkerPool` 通信（零 `takeOverStdout` 内部依赖）。
+**子代理 = 作用域受限的一次 Paco 运行**：`src/dispatch-paco-worker.ts` 走与其他入口相同的 `resolveAssembly` → `scopeAssemblyForTask` → `buildInlineExtensions` 管线（架构 §2），并通过 `fd 3` 双向 JSONL 管道与父进程 `WorkerPool` 通信（零 `takeOverStdout` 内部依赖）。
 
 ### 12.1 工具面与交互命令
 
@@ -625,12 +621,12 @@ todo
 交互命令与热键：`/tasks [id]`、`/board`、`/bg`（及前台等待时的 `Alt+B` 放手转后台）、`/approve <id> [allow|deny]`。
 
 - **前台等待预算**（D96，[archive-subagents-design.md](notes/archive-subagents-design.md) §13）：`mode === "tui"` 下前台 `task` 与显式/省略 `timeoutSeconds` 的 `task_wait` 均以 `foregroundBudgetSeconds`（默认 300 秒）封顶并在 `details.waitEnd: "budget"` + 提示语中写明；到期或按 `Alt+B` / `/bg` 不杀作业，只解除前台等待并保持 `autoWake = true`，落定后经 `NotificationLedger`（`customType: "dispatch:notify"`）唤醒；用户按 `Esc` 中断则置 `autoWake = false`。
-- **会话用量与切换**：`DispatchRuntime` 建在 `createEpiDispatchExtension()` 作用域，跨 `/new`、`/resume`、`/fork`、`/reload` 保持运行中的 `bg_*` 与 `job_*`；子代理每轮结算向当前存活会话追加一条 `epi:task-usage`。
+- **会话用量与切换**：`DispatchRuntime` 建在 `createPacoDispatchExtension()` 作用域，跨 `/new`、`/resume`、`/fork`、`/reload` 保持运行中的 `bg_*` 与 `job_*`；子代理每轮结算向当前存活会话追加一条 `paco:task-usage`。
 - **隔离工作区**：`workspace: "inherit" | "branch" | "share"`；取消或退出时相对基线（`share`）或 `HEAD`（`branch`）有未合入改动的目录默认保留（除非传 `forceDirty: true`）。
 
 ### 12.2 可调能力（正交，默认全关）
 
-通用调度参数可在 `task(...)` 单次调用或 `agents/*.md` 预设中指定（显式参数优先）；Epi 宿主装配作用域（`rules` / `skills` / `mcp` / `web` / `hooks` / `extensions`）写在 `agents/*.md` 预设中并经 `workerBootstrapOptions` 传入 `src/dispatch-epi-worker.ts`，保住可移植 `task` 工具 schema 纯净。
+通用调度参数可在 `task(...)` 单次调用或 `agents/*.md` 预设中指定（显式参数优先）；Paco 宿主装配作用域（`rules` / `skills` / `mcp` / `web` / `hooks` / `extensions`）写在 `agents/*.md` 预设中并经 `workerBootstrapOptions` 传入 `src/dispatch-paco-worker.ts`，保住可移植 `task` 工具 schema 纯净。
 
 | 参数 | 位置 | 默认 | 语义 |
 |---|---|---|---|
@@ -642,27 +638,27 @@ todo
 | `systemPrompt` / `verifyCommand` | 调用 / 预设 | 空 / 无 | 追加给子代理的系统指令；收尾前必须退出 `0` 的门禁命令 |
 | `tools` / `excludeTools` | 调用 / 预设 | 继承默认 | 透传 Pi `createAgentSession` 的白名单/黑名单（白名单自动保留 `report_progress` / `board_*`） |
 | `maxTurns` / `timeoutSeconds` | 调用 / 预设 | 无 / 600 | 到达轮次边界以 `partial`（`stoppedBy: "maxTurns"`）停止并保留会话；超时终止进程组 |
-| `rules` | `agents/*.md` | `false` | 注入本次运行的 `# Epi Rules` |
+| `rules` | `agents/*.md` | `false` | 注入本次运行的 `# Paco Rules` |
 | `skills` | `agents/*.md` | `false` | `true` 列出全部技能根；`["name"]` 把该 `SKILL.md` 正文预载进系统提示词 |
 | `mcp` | `agents/*.md` | `false` | `true` 连接全部；`["name"]` 只连指定服务（未配置的名字直接报错） |
-| `web` | `agents/*.md` | `false` | 为子代理开启 `epi:web`（默认关闭，不注入主控检索工具） |
+| `web` | `agents/*.md` | `false` | 为子代理开启 `paco:web`（默认关闭，不注入主控检索工具） |
 | `hooks` / `extensions` | `agents/*.md` | `true` | 子代理内的工具调用同受 `hooks.json` 约束；可传名字数组裁剪 Manifest 外部扩展 |
 
 ### 12.3 状态与会话切换
 
-`DispatchRuntime`（含 `WorkerPool`、`BgRuntime`、`TimerRuntime`、按 `sessionId` 隔离的 `BoardHub` 映射与 `NotificationLedger`）建在 `createEpiDispatchExtension()` 作用域（`src/extensions/dispatch-epi-host.ts`），跨 `/new`、`/resume`、`/fork`、`/reload` 共用：
+`DispatchRuntime`（含 `WorkerPool`、`BgRuntime`、`TimerRuntime`、按 `sessionId` 隔离的 `BoardHub` 映射与 `NotificationLedger`）建在 `createPacoDispatchExtension()` 作用域（`src/extensions/dispatch-paco-host.ts`），跨 `/new`、`/resume`、`/fork`、`/reload` 共用：
 
 - 会话切换或重载时 `runtime.mount(pi)` 将 `NotificationGate` 重绑到最新 `pi`，运行中的 `bg_*` 与 `job_*` 不断连；
-- 子代理落定时的 `epi:task-usage` 追加与 `task_stop` hook 均使用落定时刻存活的 `gate.pi` / `gate.ctx`，并对失效的旧 `pi.appendEntry` 做保护；`task_stop` 抛错或返回非法动作时通过 `notify` / `stderr` 显式报错并在 `session_shutdown` 前等待在途 hook 收尾。
+- 子代理落定时的 `paco:task-usage` 追加与 `task_stop` hook 均使用落定时刻存活的 `gate.pi` / `gate.ctx`，并对失效的旧 `pi.appendEntry` 做保护；`task_stop` 抛错或返回非法动作时通过 `notify` / `stderr` 显式报错并在 `session_shutdown` 前等待在途 hook 收尾。
 
 ### 12.4 Child 约束
 
-- 每个 Child 是独立 Node.js 进程，启动包内 `dist/extensions/dispatch/pi-worker.js`（注入 `dist/dispatch-epi-worker.js` 作为 `workerBootstrapModule`），不查找 PATH 中的 `pi`；
-- **单层拓扑封死（`PI_DISPATCH_DEPTH=1` + `scopeAssemblyForTask` 剔除 `epi:task`）**：Child 内挂载 `dispatch` 的 `task-worker` / `peer-worker` 切片（拥有异步 `bash`、自身 `bg_*`/`tm_*` 管理与单次 `follow_up` 闹钟），但绝无 `task`、`outbox`、`schedule` 或 `/approve`；即使在 `bash` 里再起 `epi -p` / `pi -p` 也会被 `PI_DISPATCH_DEPTH >= 1` 拦截；
-- 资源是父会话装配的**子集**：`originCwd`（工作区隔离前的真实任务目录）经 `childProjectTrust` 校验，使受信项目在 `workspace: "branch" | "share"` 下仍继承 `<project>/.epi/hooks.json` 与 `disable` 策略，而跨项目的未受信目录一律按 `projectTrusted: false` 处理；`resourceLoaderOptions.noSkills: true` 封死 `<agentDir>/pi/skills` 环境技能泄漏；
-- 子会话落在 `~/.epi/runtime/dispatch/sessions/<jobId>.jsonl`（`0600`），**不进 Pi 的 session 目录**；
+- 每个 Child 是独立 Node.js 进程，启动包内 `dist/extensions/dispatch/pi-worker.js`（注入 `dist/dispatch-paco-worker.js` 作为 `workerBootstrapModule`），不查找 PATH 中的 `pi`；
+- **单层拓扑封死（`PI_DISPATCH_DEPTH=1` + `scopeAssemblyForTask` 剔除 `paco:task`）**：Child 内挂载 `dispatch` 的 `task-worker` / `peer-worker` 切片（拥有异步 `bash`、自身 `bg_*`/`tm_*` 管理与单次 `follow_up` 闹钟），但绝无 `task`、`outbox`、`schedule` 或 `/approve`；即使在 `bash` 里再起 `paco -p` / `pi -p` 也会被 `PI_DISPATCH_DEPTH >= 1` 拦截；
+- 资源是父会话装配的**子集**：`originCwd`（工作区隔离前的真实任务目录）经 `childProjectTrust` 校验，使受信项目在 `workspace: "branch" | "share"` 下仍继承 `<project>/.paco/hooks.json` 与 `disable` 策略，而跨项目的未受信目录一律按 `projectTrusted: false` 处理；`resourceLoaderOptions.noSkills: true` 封死 `<agentDir>/pi/skills` 环境技能泄漏；
+- 子会话落在 `~/.paco/runtime/dispatch/sessions/<jobId>.jsonl`（`0600`），**不进 Pi 的 session 目录**；
 - 父子协议走独立 **`fd 3` 双向 JSONL socketpair**（`stdio: ["pipe", "ignore", "pipe", "pipe"]`）：扩展或 MCP 的 `console.log` 走 `fd 1` 绝不污染协议；父进程被 `SIGKILL` 时 `stdin` EOF 立即触发 `interrupt()` 并打断 `DrainBarrier` 退出；session 就绪前的 steer 在 Worker 内排队，收尾后才到达的 steer 通过 `steer_dropped` 显式附在结果末尾；
-- **子代理始终开启自动压缩并拦截 D85 溢出**：`dispatch-epi-worker.ts` 仅在内存将 `reserveTokens`/`keepRecentTokens` 压到模型窗口的 25%/40% 以内（含 `modelOverrides`）；`pi-worker.ts` 经公开 `agent_end` 追踪 `lastObservedAssistant`，当上下文溢出且恢复压缩仍无法继续时以 `status: "partial"`（`stoppedBy: "context"`）结算而非静默报 `completed`；
+- **子代理始终开启自动压缩并拦截 D85 溢出**：`dispatch-paco-worker.ts` 仅在内存将 `reserveTokens`/`keepRecentTokens` 压到模型窗口的 25%/40% 以内（含 `modelOverrides`）；`pi-worker.ts` 经公开 `agent_end` 追踪 `lastObservedAssistant`，当上下文溢出且恢复压缩仍无法继续时以 `status: "partial"`（`stoppedBy: "context"`）结算而非静默报 `completed`；
 - capsule 文件权限 `0600`，Child 读取后立即删除。
 
 ### 12.5 `context: "fork"` 的裁剪规则
@@ -679,8 +675,8 @@ Pi 在执行工具**之前**就把含本次 `task` 调用的 assistant 消息写
 ### 12.6 Agent 资源（可选预设）
 
 ```text
-~/.epi/agents/<name>.md
-<repo>/.epi/agents/<name>.md
+~/.paco/agents/<name>.md
+<repo>/.paco/agents/<name>.md
 ```
 
 只有 `name` 和 `description` 必填；frontmatter 可为 §12.2 的每个维度提供默认值（`model`、`tools`、`excludeTools`、`skills`、`mcp`、`rules`、`hooks`、`extensions`、`context`、`maxTurns`、`timeoutSeconds`），正文是子代理的系统提示词：
@@ -701,19 +697,19 @@ Project agent 仅在项目 trust 生效后可见。
 
 ## 13. MCP Extension
 
-Pi 0.99 起原生支持 MCP（`createMcpExtension`），Epi 不再自带 MCP 客户端（`pi-mcp-adapter` 已移除）。设计见 [docs/mcp-design.md](mcp-design.md)（决策 MCP1、MCP2）。
+Pi 0.99 起原生支持 MCP（`createMcpExtension`），Paco 不再自带 MCP 客户端（`pi-mcp-adapter` 已移除）。设计见 [docs/mcp-design.md](mcp-design.md)（决策 MCP1、MCP2）。
 
-`epi:mcp` 只负责决定**读哪些配置文件、用谁的信任判断**，其余（连接、OAuth、工具注册、`/mcp` 面板）全部是 Pi 的代码：
+`paco:mcp` 只负责决定**读哪些配置文件、用谁的信任判断**，其余（连接、OAuth、工具注册、`/mcp` 面板）全部是 Pi 的代码：
 
 ```text
-~/.epi/mcp.json ─────────────┐
-<项目>/.epi/mcp.json ─(仅信任)┤→ loadNativeMcpConfig ─→ createMcpExtension({ loadConfig, logPath })
+~/.paco/mcp.json ─────────────┐
+<项目>/.paco/mcp.json ─(仅信任)┤→ loadNativeMcpConfig ─→ createMcpExtension({ loadConfig, logPath })
                              │                            │  （Pi 代码：连接、OAuth、注册 mcp__<server>__<tool>、/mcp）
-Pi 自己的 ~/.epi/pi/mcp.json ✗                            ├─ createCodemodeExtension()
+Pi 自己的 ~/.paco/state/mcp.json ✗                            ├─ createCodemodeExtension()
 项目 .pi/mcp.json            ✗                            └─ createToolSearchExtension()
 ```
 
-实现轮廓（`src/extensions/mcp.ts`、`src/extensions/index.ts` 的 `case "epi:mcp"`）：
+实现轮廓（`src/extensions/mcp.ts`、`src/extensions/index.ts` 的 `case "paco:mcp"`）：
 
 ```ts
 import { createMcpExtension, createCodemodeExtension, createToolSearchExtension } from "@earendil-works/pi-coding-agent";
@@ -723,19 +719,19 @@ const { loadMcpConfig: piLoadMcpConfig } = await import(/* extensions/mcp/config
 
 function loadNativeMcpConfig(source, cwd) {
   const assembly = source.resolveAssembly();
-  const global = piLoadMcpConfig({ agentDir: source.epiHome, cwd, projectTrusted: false });
+  const global = piLoadMcpConfig({ agentDir: source.pacoHome, cwd, projectTrusted: false });
   if (assembly.projectManifest?.loaded !== true) return global;
-  const project = piLoadMcpConfig({ agentDir: join(assembly.projectManifest.root, ".epi"), cwd, projectTrusted: false });
+  const project = piLoadMcpConfig({ agentDir: join(assembly.projectManifest.root, ".paco"), cwd, projectTrusted: false });
   // 合并：project 的条目 scope 改成 "project"，同名覆盖 global
 }
 
-export function createEpiMcpExtension(source) {
+export function createPacoMcpExtension(source) {
   const loadConfig = (ctx) => loadNativeMcpConfig(source, ctx.cwd);
-  const piFactory = createMcpExtension({ loadConfig, logPath: join(source.epiHome, "pi", "mcp.log") });
+  const piFactory = createMcpExtension({ loadConfig, logPath: join(source.pacoHome, "pi", "mcp.log") });
   return {
-    name: "epi:mcp",
+    name: "paco:mcp",
     factory: async (pi) => {
-      // 包一层 Proxy，只拦截 registerCommand("mcp", ...)：零服务时显示 Epi 自己的提示
+      // 包一层 Proxy，只拦截 registerCommand("mcp", ...)：零服务时显示 Paco 自己的提示
       await piFactory(wrappedPi);
       // session_start 里查 pi.getCommands()，发现别的扩展也注册了 /mcp 就可见地失败
     },
@@ -745,23 +741,23 @@ export function createEpiMcpExtension(source) {
 
 要点（都已用真实源码核实，不是照抄设计稿）：
 
-- `loadMcpConfig` 的 `projectTrusted` 参数只控制它自己是否**额外**读 `<cwd>/.pi/mcp.json`；Epi 永远传 `false`，改用两次调用（`agentDir` 分别是 `~/.epi` 和 `<项目>/.epi`）来精确控制读哪两份文件，`.pi/mcp.json` 永远不会被这条路径读到。
-- `McpServerEntry.source` 就是传给 `loadMcpConfig` 的那个 `agentDir` 拼出来的路径；`/mcp` 面板的写回（启用/停用/改曝光方式）默认调 `updateMcpServerConfig(entry.source, ...)`——只要不传自定义 `updateConfig`，写回自然落在 Epi 自己的文件上，不用额外代码。
-- `credentials` 没有显式传：它的类型是 `McpOAuthCredentialStore` 实例（不是路径），Pi 的默认值走 `getAgentDir()`，Epi 早就把它重定向到 `<EPI_HOME>/pi` 了，结果和显式传一样，省了引入 `oauth.js` 的代价。
-- 一份坏的 `mcp.json`（`loadNativeMcpConfig` 的 `errors` 非空）在 `src/extensions/index.ts` 里同步抛 `EpiConfigError`，不等 Pi 自己那句软提示（`ctx.ui.notify(..., "warning")`，在 `-p` 模式下是空操作）。
-- `epi:mcp` 开着（默认开）而 Manifest 声明的别的扩展也注册 `/mcp` 时，启动前就报错退出，错误里说要留另一个就加 `"disable": ["epi:mcp"]`，否则删掉另一个。这是所有扩展共用的规则：两个扩展不能注册同名命令（决策 EXT2）。
+- `loadMcpConfig` 的 `projectTrusted` 参数只控制它自己是否**额外**读 `<cwd>/.pi/mcp.json`；Paco 永远传 `false`，改用两次调用（`agentDir` 分别是 `~/.paco` 和 `<项目>/.paco`）来精确控制读哪两份文件，`.pi/mcp.json` 永远不会被这条路径读到。
+- `McpServerEntry.source` 就是传给 `loadMcpConfig` 的那个 `agentDir` 拼出来的路径；`/mcp` 面板的写回（启用/停用/改曝光方式）默认调 `updateMcpServerConfig(entry.source, ...)`——只要不传自定义 `updateConfig`，写回自然落在 Paco 自己的文件上，不用额外代码。
+- `credentials` 没有显式传：它的类型是 `McpOAuthCredentialStore` 实例（不是路径），Pi 的默认值走 `getAgentDir()`，Paco 早就把它重定向到 `<PACO_HOME>/state` 了，结果和显式传一样，省了引入 `oauth.js` 的代价。
+- 一份坏的 `mcp.json`（`loadNativeMcpConfig` 的 `errors` 非空）在 `src/extensions/index.ts` 里同步抛 `PacoConfigError`，不等 Pi 自己那句软提示（`ctx.ui.notify(..., "warning")`，在 `-p` 模式下是空操作）。
+- `paco:mcp` 开着（默认开）而 Manifest 声明的别的扩展也注册 `/mcp` 时，启动前就报错退出，错误里说要留另一个就加 `"disable": ["paco:mcp"]`，否则删掉另一个。这是所有扩展共用的规则：两个扩展不能注册同名命令（决策 EXT2）。
 
-`epi mcp add|remove|list|login|logout`（`src/commands/mcp-cli.ts`，docs/mcp-design.md §6）复用同一批 Pi 代码（`config.js` 的 `addMcpServerConfig`/`removeMcpServerConfig`/`getMcpToolExposure`、`core/mcp-servers.js` 的 `validateMcpServerConfig`、`runtime.js` 的 `McpServerConnection`/`McpOAuthCredentialStore`/`signInMcpServer`，全部登记进 [docs/pi-internals.md](pi-internals.md)），但参数解析和信任判断是 Epi 自己的——Pi 的 `runMcpCommand` 写死 `.pi/mcp.json` 和 Pi 自己的项目信任存储，不能直接用。
+`paco mcp add|remove|list|login|logout`（`src/commands/mcp-cli.ts`，docs/mcp-design.md §6）复用同一批 Pi 代码（`config.js` 的 `addMcpServerConfig`/`removeMcpServerConfig`/`getMcpToolExposure`、`core/mcp-servers.js` 的 `validateMcpServerConfig`、`runtime.js` 的 `McpServerConnection`/`McpOAuthCredentialStore`/`signInMcpServer`，全部登记进 [docs/pi-internals.md](pi-internals.md)），但参数解析和信任判断是 Paco 自己的——Pi 的 `runMcpCommand` 写死 `.pi/mcp.json` 和 Pi 自己的项目信任存储，不能直接用。
 
-Epi 不拥有 transport、OAuth、connection lifecycle、tool discovery/call、renderer 和 metadata cache——这些全部是 Pi 的代码，跟着 Pi 升级自动走。
+Paco 不拥有 transport、OAuth、connection lifecycle、tool discovery/call、renderer 和 metadata cache——这些全部是 Pi 的代码，跟着 Pi 升级自动走。
 
 ## 14. Hooks Extension
 
-`epi:hooks` 已实现为 Pi `InlineExtension`。它默认装配，Manifest 的 `"disable": ["epi:hooks"]` 关掉它（决策 H3/K4，§3.4）；没有 `hooks.json` 时什么都不做：
+`paco:hooks` 已实现为 Pi `InlineExtension`。它默认装配，Manifest 的 `"disable": ["paco:hooks"]` 关掉它（决策 H3/K4，§3.4）；没有 `hooks.json` 时什么都不做：
 
 ```text
-~/.epi/hooks.json
-+ <trusted-repo>/.epi/hooks.json
+~/.paco/hooks.json
++ <trusted-repo>/.paco/hooks.json
 -> strict schema + env expansion
 -> global-first ordered matcher/handlers
 -> Pi Extension Event result
@@ -809,7 +805,7 @@ task_start
 task_stop
 ```
 
-`task_start` / `task_stop` 通过 Pi Extension shared `EventBus` 由 `epi:task` 发出，不建立 process-global bus 或第二套生命周期。
+`task_start` / `task_stop` 通过 Pi Extension shared `EventBus` 由 `paco:task` 发出，不建立 process-global bus 或第二套生命周期。
 
 Handler 必须只返回一个严格 JSON decision：
 
@@ -838,16 +834,16 @@ Handler 必须只返回一个严格 JSON decision：
 - command：argv 直启且 `shell:false`，stdin 为事件 JSON，stdout 为 decision JSON；
 - HTTP：固定 method/URL/headers/body，非 GET 默认发送完整事件，2xx body 为 decision JSON；
 - prompt：使用当前模型或显式 `provider/model`，通过 Pi `ModelRuntime.completeSimple()` 返回 decision；
-- agent：使用已声明的 Epi Agent profile 和受限 Task worker；未知 agent 在 Pi 启动前失败，Child 不加载 `epi:task`；
+- agent：使用已声明的 Paco Agent profile 和受限 Task worker；未知 agent 在 Pi 启动前失败，Child 不加载 `paco:task`；
 - HTTP body 支持 `{{event}}`、`{{event.<path>}}` 和 `{{cwd}}`；command env 与 HTTP URL/headers/body 支持 `${ENV_NAME}`；
 - `timeoutMs` 默认 `10000`，最大 `300000`；payload/output 各限制 `64 KiB`；
 - timeout、非零 exit、非 2xx、malformed JSON、非法 decision 与超限 output 都视为失败；
 - tool call、user prompt 与 before compact 映射 fail-closed；
 - Session shutdown 先取消在途 handler，再执行 shutdown hooks，最后回收 command/agent Child。
 
-失败必须可见（不静默 fallback）。`tool_call`/`tool_result` 失败通过它们本来就有的 tool result 渠道显示，任何模式下都可见。`session_start`/`user_prompt`/`session_before_compact`/`session_shutdown` 没有 tool result 可用，只能靠 Pi UI 通知（`context.ui.notify`）——但 Pi 的 `print`/`json` 模式用的是 `noOpUIContext`（`core/extensions/runner.js`），`notify` 是空实现；这两种模式下 `notifyFailure`（`src/extensions/hooks.ts`）额外把同一条消息写到 stderr（`context.mode !== "tui"` 时才写，Epi 自己的 TUI 和 Pi 的 `rpc` 模式已经有可用的 notify，不重复）。`HooksRuntime.run()`（`src/hooks-runtime.ts`）把每个 handler 的失败包一层 `${event} hook (${declaredIn}, ${handlerLabel}) failed: ...`，命令 spawn 失败会带上 Node 的原始错误（如 `spawn ./x.mjs ENOENT`），非零退出会带上一段 stderr 尾部（`MAX_HOOK_ERROR_TAIL_BYTES = 4KiB`）。
+失败必须可见（不静默 fallback）。`tool_call`/`tool_result` 失败通过它们本来就有的 tool result 渠道显示，任何模式下都可见。`session_start`/`user_prompt`/`session_before_compact`/`session_shutdown` 没有 tool result 可用，只能靠 Pi UI 通知（`context.ui.notify`）——但 Pi 的 `print`/`json` 模式用的是 `noOpUIContext`（`core/extensions/runner.js`），`notify` 是空实现；这两种模式下 `notifyFailure`（`src/extensions/hooks.ts`）额外把同一条消息写到 stderr（`context.mode !== "tui"` 时才写，Paco 自己的 TUI 和 Pi 的 `rpc` 模式已经有可用的 notify，不重复）。`HooksRuntime.run()`（`src/hooks-runtime.ts`）把每个 handler 的失败包一层 `${event} hook (${declaredIn}, ${handlerLabel}) failed: ...`，命令 spawn 失败会带上 Node 的原始错误（如 `spawn ./x.mjs ENOENT`），非零退出会带上一段 stderr 尾部（`MAX_HOOK_ERROR_TAIL_BYTES = 4KiB`）。
 
-`user_prompt` 的 `block` / `cancel` 同理：Pi 的 `input` 结果 `handled` 没有 reason 字段，Pi 要扩展自己提示（Pi 的 `examples/extensions/input-transform.ts`），所以 `epi:hooks` 用同一个渠道提示 `Prompt blocked by user_prompt hook: <reason>`（warning 级；`print`/`json` 模式也写 stderr）；`cancel` 没给原因时只提示 `Prompt cancelled by user_prompt hook`。提示在包住钩子运行的 `try` 外面发，notify 自己出错不会再被当成钩子失败多报一次（D46）。notify 出错时仍然返回 `handled`（Pi 的 `emitInput` 把出错的 `input` 处理器当作 `continue`，被拦下的提示词会发给模型），notify 的错误在 stderr 报一次。钩子原因和失败信息里的 stderr 尾部来自用户配置的程序，显示前去掉 ANSI 转义和其他控制字符、多行用 ` | ` 连成一行，文本自己的空格不动（`displayLine`，D46）。不提示的话提示词从编辑器消失、界面上什么都没有（D26）。`-p` 被拦下时退出码仍是 0，和 Pi 对 `handled` 的处理一致。
+`user_prompt` 的 `block` / `cancel` 同理：Pi 的 `input` 结果 `handled` 没有 reason 字段，Pi 要扩展自己提示（Pi 的 `examples/extensions/input-transform.ts`），所以 `paco:hooks` 用同一个渠道提示 `Prompt blocked by user_prompt hook: <reason>`（warning 级；`print`/`json` 模式也写 stderr）；`cancel` 没给原因时只提示 `Prompt cancelled by user_prompt hook`。提示在包住钩子运行的 `try` 外面发，notify 自己出错不会再被当成钩子失败多报一次（D46）。notify 出错时仍然返回 `handled`（Pi 的 `emitInput` 把出错的 `input` 处理器当作 `continue`，被拦下的提示词会发给模型），notify 的错误在 stderr 报一次。钩子原因和失败信息里的 stderr 尾部来自用户配置的程序，显示前去掉 ANSI 转义和其他控制字符、多行用 ` | ` 连成一行，文本自己的空格不动（`displayLine`，D46）。不提示的话提示词从编辑器消失、界面上什么都没有（D26）。`-p` 被拦下时退出码仍是 0，和 Pi 对 `handled` 的处理一致。
 
 完整用户配置说明与可复制示例位于 [docs/guide/](guide/configuration.md)（根目录 `README.md` 只做入口）。
 
@@ -879,7 +875,7 @@ node --test test/hooks.test.mjs
 - 建立 npm package 和 TypeScript build；
 - exact pin `@earendil-works/pi-coding-agent`（见 `package.json`）；
 - 设置 Node.js `>=22.19.0`；
-- 实现 Epi 参数分流和保留 resource flags；
+- 实现 Paco 参数分流和保留 resource flags；
 - 设置独立 `PI_CODING_AGENT_DIR`；
 - 通过 `piMain(args, { extensionFactories })` 同进程启动 Pi（2026-10-04 起只剩 `--export` 这样做，其余模式走 SDK，决策 N1）；
 - 强制 `--no-*`，包括 `--no-context-files`。
@@ -887,21 +883,21 @@ node --test test/hooks.test.mjs
 验证：
 
 ```bash
-epi --version
-epi --dry-run
-epi --print "Reply exactly: EPI_OK"
+paco --version
+paco --dry-run
+paco --print "Reply exactly: PACO_OK"
 ```
 
 真实模型输出必须为：
 
 ```text
-EPI_OK
+PACO_OK
 ```
 
 另外必须证明：
 
-- 临时移除 PATH 中的全局 `pi` 后，`epi --print` 仍成功；
-- `epi --version` 同时输出 Epi 版本和 `package.json` 锁定的 Pi 版本；
+- 临时移除 PATH 中的全局 `pi` 后，`paco --print` 仍成功；
+- `paco --version` 同时输出 Paco 版本和 `package.json` 锁定的 Pi 版本；
 - 进程树中没有第二个 Pi 主进程。
 
 ### 阶段 B：Manifest 与 Project Trust
@@ -918,9 +914,9 @@ EPI_OK
 验证：
 
 ```bash
-epi --no-approve --dry-run
-epi --approve --dry-run
-epi --no-project --dry-run
+paco --no-approve --dry-run
+paco --approve --dry-run
+paco --no-project --dry-run
 ```
 
 三次输出的 project resources 必须分别为：
@@ -931,7 +927,7 @@ loaded
 not discovered
 ```
 
-并验证 trust 前不会打开项目 `.epi` 文件。
+并验证 trust 前不会打开项目 `.paco` 文件。
 
 ### 阶段 C：Rules、Skills、MCP
 
@@ -944,7 +940,7 @@ not discovered
 
 验证：
 
-- Agent 实际遵循一条 Epi Rule；
+- Agent 实际遵循一条 Paco Rule；
 - Agent 能读取 Manifest 中声明的 Skill；
 - Pi 的 skill 根、项目 `.agents/skills` 和未声明 Context Files 不可见；全局 `~/.agents/skills` 按 §7.1 发现；
 - 本地 stdio MCP fixture 完成真实 `search -> describe -> call`；
@@ -963,7 +959,7 @@ not discovered
 
 - foreground Task 完成；
 - background status/wait/cancel 完成；
-- Child 不加载 `epi:task`；
+- Child 不加载 `paco:task`；
 - Parent 退出后 Child 被回收；
 - Hook 能阻止一个明确的工具调用；
 - Hook timeout 不悬挂 Session。
@@ -973,7 +969,7 @@ not discovered
 必须跑通：
 
 ```text
-Epi SDK Host 启动
+Paco SDK Host 启动
 -> 使用 Manifest 显式装配
 -> 加载 RULES
 -> 读取 Skill
@@ -989,8 +985,8 @@ Epi SDK Host 启动
 
 ### 配置与资源
 
-- 空 Manifest 不加载可选 Task/MCP/Hooks；`epi:runtime` 始终存在；
-- Pi ambient 资源发现关闭；Epi 自己的三个固定 Skill 根按 §7.1 工作；
+- 空 Manifest 不加载可选 Task/MCP/Hooks；`paco:runtime` 始终存在；
+- Pi ambient 资源发现关闭；Paco 自己的三个固定 Skill 根按 §7.1 工作；
 - 删除一个 Extension 声明后，它的 tool、handler、状态和子进程全部消失；
 - 错误本地路径和错误 schema 在 Pi Session 创建前失败；
 - global/project provenance 可从 `--dry-run` 复核；
@@ -1010,19 +1006,19 @@ Epi SDK Host 启动
 
 ### 生命周期
 
-- 不存在 module-global 单例 Registry：`epi:task` 的 Job Registry 属于扩展对象（一进程一份），跨会话切换共用，好让新会话仍能读取/取消旧 Job（§12.3）；
+- 不存在 module-global 单例 Registry：`paco:task` 的 Job Registry 属于扩展对象（一进程一份），跨会话切换共用，好让新会话仍能读取/取消旧 Job（§12.3）；
 - Session 切换不会遗留旧 handler：完成回调使用当前 `pi`/`ctx`，不捕获启动时的；
 - Child 不能在 Parent 退出后继续存活：`session_shutdown({ reason: "quit" })` 关停共享 Registry 并回收全部 Child；`process.once("exit")` 兜底未发 shutdown 的崩溃路径（`SIGKILL` 除外）；
 - MCP stdio server 必须被回收；
 - 失败的独立 Job 不影响其他 Job；
-- 主进程退出不遗留 Epi 临时配置目录。
+- 主进程退出不遗留 Paco 临时配置目录。
 
 ### 兼容性
 
 - exact pin Pi（见 `package.json`）；
 - Node.js 低于 `22.19.0` 时启动前 fail-fast；
-- `epi --version` 同时显示 Epi 和 Pi 版本；
-- Epi 不依赖全局 `pi`；
+- `paco --version` 同时显示 Paco 和 Pi 版本；
+- Paco 不依赖全局 `pi`；
 - 启动时检测 package 实际版本与期望版本不一致并 fail-fast；
 - 契约测试覆盖 `main(args, { extensionFactories })`、`InlineExtension`、`ProjectTrustStore`、`--no-context-files` 和 MCP factory；
 - Pi 升级只通过显式依赖更新和完整阶段 E 验收完成。
@@ -1042,7 +1038,7 @@ Epi SDK Host 启动
 - Workflow/Chain DSL；
 - Autonomous Memory/Autolearn；
 - 自定义 Agent Loop；
-- 替换 pi-tui 底层渲染器（Epi 自有交互应用已实现）；
+- 替换 pi-tui 底层渲染器（Paco 自有交互应用已实现）；
 - 自定义 Compact；
 - 自定义 MCP Runtime；
 - 审批分级（H3/K6：和 Pi 一样默认不审批，分级以后再定）；
@@ -1062,7 +1058,7 @@ npm test
 
 开发流程与独立审查要求见 [dev-workflow.md](dev-workflow.md)。`dist/` 必须在同一提交中更新。CI 的颜色断言应使用主题的语义颜色 API，不写死当前终端的真彩色字节。手工 TUI 验收见 [e2e-acceptance.md](e2e-acceptance.md)；没有真实终端或 provider 的环境应明确记录未验证项。
 
-自开发配置模板见 [examples/development](../examples/development/README.md)，按需复制到本地 `.epi/`，不提交活动配置。
+自开发配置模板见 [examples/development](../examples/development/README.md)，按需复制到本地 `.paco/`，不提交活动配置。
 
 ## 19. 参考资料
 
@@ -1083,12 +1079,12 @@ npm test
 
 ## 20. Benchmark 运行契约
 
-Benchmark orchestration、任务数据、grader 和统计不进入 Epi Core。Epi 只提供稳定、可复现、机器可读的 Harness 接口；Harbor、Terminal-Bench 或其他 runner 通过外部 adapter 调用它。
+Benchmark orchestration、任务数据、grader 和统计不进入 Paco Core。Paco 只提供稳定、可复现、机器可读的 Harness 接口；Harbor、Terminal-Bench 或其他 runner 通过外部 adapter 调用它。
 
 ### 20.1 标准机器入口
 
 ```bash
-epi \
+paco \
   --mode json \
   --no-session \
   --no-approve \
@@ -1098,11 +1094,11 @@ epi \
 契约：
 
 - stdout 只包含 Pi JSONL event，不混入 banner、诊断或进度文本；
-- Epi 启动诊断、配置错误和资源 provenance 写入 stderr；
+- Paco 启动诊断、配置错误和资源 provenance 写入 stderr；
 - benchmark 默认使用 `--no-session`，不同 trial 不共享 Session；
 - benchmark 默认使用 `--no-approve`，项目夹内临时文件不能改变 Harness 装配；
 - SIGINT、SIGTERM 和 runner timeout 必须终止当前 Agent run，并回收 Task、Hook 和 MCP 子进程；
-- exit code 必须稳定区分成功、Epi preflight 失败和 Pi Agent run 失败；
+- exit code 必须稳定区分成功、Paco preflight 失败和 Pi Agent run 失败；
 - measured run 期间禁止安装或更新 npm/git Extension。
 
 ### 20.2 可复现元数据
@@ -1110,7 +1106,7 @@ epi \
 每个 trial 由外部 runner 保存：
 
 ```text
-Epi version
+Paco version
 Pi package + exact version
 Node.js version
 ResolvedAssembly digest
@@ -1123,7 +1119,7 @@ Pi JSONL raw events
 token usage / cost（Pi event 可用时）
 ```
 
-`epi --dry-run` 是装配快照来源。它应输出 canonical JSON；相同配置和相同可信边界必须产生相同 digest。Rules 全文、secret 和 credential 不进入快照。
+`paco --dry-run` 是装配快照来源。它应输出 canonical JSON；相同配置和相同可信边界必须产生相同 digest。Rules 全文、secret 和 credential 不进入快照。
 
 ### 20.3 公平对照
 
@@ -1131,17 +1127,17 @@ token usage / cost（Pi event 可用时）
 
 ```text
 pi-baseline
-epi-core-empty
-epi-rules-skills
-epi-full
+paco-core-empty
+paco-rules-skills
+paco-full
 ```
 
-- `pi-baseline`：同一 Pi package，不加载 Epi；
-- `epi-core-empty`：只测 SDK Host 是否引入额外行为或失败；
-- `epi-rules-skills`：测提示与知识装配的净增益；
-- `epi-full`：测 Task、MCP、Hooks 的最终效果与成本。
+- `pi-baseline`：同一 Pi package，不加载 Paco；
+- `paco-core-empty`：只测 SDK Host 是否引入额外行为或失败；
+- `paco-rules-skills`：测提示与知识装配的净增益；
+- `paco-full`：测 Task、MCP、Hooks 的最终效果与成本。
 
-内置能力默认开启（决策 H3/K4）以后，档位由 bundle 的 `epi.json` 决定：`epi-core-empty` 和 `epi-rules-skills` 的 bundle 必须写 `"disable": ["epi:task", "epi:mcp", "epi:hooks"]`，否则模型会多看到 `task`、`task_status`、`task_wait`、`task_cancel`、`todo`，和 K4 之前的基线不可比。2026-10-02 的 bundle 模板在 `.dev/bench/2026-10-02/bundles/`。
+内置能力默认开启（决策 H3/K4）以后，档位由 bundle 的 `paco.json` 决定：`paco-core-empty` 和 `paco-rules-skills` 的 bundle 必须写 `"disable": ["paco:task", "paco:mcp", "paco:hooks"]`，否则模型会多看到 `task`、`task_status`、`task_wait`、`task_cancel`、`todo`，和 K4 之前的基线不可比。2026-10-02 的 bundle 模板在 `.dev/bench/2026-10-02/bundles/`。
 
 所有 variant 必须固定：
 
@@ -1157,11 +1153,11 @@ epi-full
 
 ### 20.4 基础设施要求
 
-- Epi、Pi 和系统依赖预装进 benchmark image，避免把 CDN/npm 冷安装失败算成 Harness 失败；
+- Paco、Pi 和系统依赖预装进 benchmark image，避免把 CDN/npm 冷安装失败算成 Harness 失败；
 - measured run 默认离线，除任务和模型 API 明确需要的网络外不访问外部依赖源；
-- 每个 trial 使用干净 workspace 和独立 `EPI_HOME`；
+- 每个 trial 使用干净 workspace 和独立 `PACO_HOME`；
 - trial 结束后检查 Session、child process、MCP stdio server 和临时 capsule 是否泄漏；
-- adapter 只负责调用和采集，不修改 Epi Manifest；
+- adapter 只负责调用和采集，不修改 Paco Manifest；
 - 原始 JSONL、stderr、dry-run snapshot 和 grader 输出全部保留。
 
 ### 20.5 主评测矩阵
@@ -1180,9 +1176,9 @@ epi-full
 | DSBench-FullStack | 68.7 |
 | DSBench-Hard | 59.6 |
 
-这些分数只用于标识用户指定的原始对照，不是 Epi 的验收目标，也不能当成 Epi 已复现结果。各 benchmark 的 dataset、grader、runner 和计分口径由外部 adapter 固定并记录；Epi Core 不实现任何 benchmark-specific 逻辑。
+这些分数只用于标识用户指定的原始对照，不是 Paco 的验收目标，也不能当成 Paco 已复现结果。各 benchmark 的 dataset、grader、runner 和计分口径由外部 adapter 固定并记录；Paco Core 不实现任何 benchmark-specific 逻辑。
 
-外部 runner 必须记录 provider-qualified resolved model ID；Epi 只透传模型参数，不把模型写入 Manifest。每项先跑 `pi-baseline` 与 `epi-core-empty`，证明 SDK Host 本身没有回归，再逐层启用 Rules、Skills、Task、MCP 和 Hooks。
+外部 runner 必须记录 provider-qualified resolved model ID；Paco 只透传模型参数，不把模型写入 Manifest。每项先跑 `pi-baseline` 与 `paco-core-empty`，证明 SDK Host 本身没有回归，再逐层启用 Rules、Skills、Task、MCP 和 Hooks。
 
 ### 20.6 Benchmark-ready 验收
 
@@ -1192,26 +1188,26 @@ epi-full
 2. 同一 bundle 连续两次 `--dry-run` digest 相同；
 3. 不同 trial 不共享 Session、trust 或 Extension state；
 4. runner timeout 后没有残留进程；
-5. PATH 中没有全局 `pi` 时 Epi adapter 仍工作；
-6. baseline 与 Epi variant 使用同一个 Pi（`package.json` 锁定的版本）和同一模型参数；
+5. PATH 中没有全局 `pi` 时 Paco adapter 仍工作；
+6. baseline 与 Paco variant 使用同一个 Pi（`package.json` 锁定的版本）和同一模型参数；
 7. benchmark adapter 的失败能区分 infra、Harness、model 和 grader 四类。
 
 Benchmark 不是阶段 A/B 的实现内容，但阶段 A 的 JSON mode、stdout/stderr、exit code 和 signal contract 必须从第一天保持兼容，避免 Harness 完成后再为跑分重写入口。
 
 ### 20.7 已实现的外部 adapter
 
-仓库提供 `scripts/benchmark-adapter.mjs`，通过 `npm run benchmark -- ...` 调用。它不进入 Epi Core，也不包含 dataset 或 benchmark-specific grader 逻辑。
+仓库提供 `scripts/benchmark-adapter.mjs`，通过 `npm run benchmark -- ...` 调用。它不进入 Paco Core，也不包含 dataset 或 benchmark-specific grader 逻辑。
 
 职责：
 
-- 支持 `pi-baseline`、`epi-core-empty`、`epi-rules-skills`、`epi-full` 四个 variant；
-- 直接启动固定依赖中的 Pi/Epi Node.js 入口，不依赖 PATH 的全局 `pi`；
-- 从只读 bundle 模板创建 trial 专属 `EPI_HOME`，排除 auth、trust、sessions、`.env*`、旧 capsule 和 artifacts；
+- 支持 `pi-baseline`、`paco-core-empty`、`paco-rules-skills`、`paco-full` 四个 variant；
+- 直接启动固定依赖中的 Pi/Paco Node.js 入口，不依赖 PATH 的全局 `pi`；
+- 从只读 bundle 模板创建 trial 专属 `PACO_HOME`，排除 auth、trust、sessions、`.env*`、旧 capsule 和 artifacts；
 - measured run 固定注入 JSON mode、`--no-session`、`--no-approve`、`--offline`、provider-qualified model、thinking、tool allowlist 和 timeout；
-- 连续执行两次 Epi dry-run 并比较原始输出；装配 digest 同时覆盖规范化 dry-run snapshot 和 bundle 文件 SHA-256；
+- 连续执行两次 Paco dry-run 并比较原始输出；装配 digest 同时覆盖规范化 dry-run snapshot 和 bundle 文件 SHA-256；
 - 原样保留 request、assembly、fingerprint、Pi JSONL、stderr、可选 grader 输出及 metadata；
 - metadata 汇总 resolved model、token/cost、tool 调用/错误、compaction、Session/trust/capsule 和 orphan-process 检查；
-- 退出码稳定区分 success `0`、Harness `2`、infra `3`、model `4`、grader `5`、cancelled `6`；已结束运行的最终请求为 `aborted` 时统一归为 cancelled，不因 Pi/Epi 子进程退出码不同而判为成功或 Harness 故障，不运行 grader（D86，见 [cli-design.md](cli-design.md)）。所有 child/grader 均使用 argv 数组，不经过 shell。
+- 退出码稳定区分 success `0`、Harness `2`、infra `3`、model `4`、grader `5`、cancelled `6`；已结束运行的最终请求为 `aborted` 时统一归为 cancelled，不因 Pi/Paco 子进程退出码不同而判为成功或 Harness 故障，不运行 grader（D86，见 [cli-design.md](cli-design.md)）。所有 child/grader 均使用 argv 数组，不经过 shell。
 
 机器契约由 `test/benchmark-adapter.test.mjs` 覆盖，包括：相同 bundle 跨独立 trial digest 一致、敏感状态不复制、PATH 无全局 `pi`、严格 JSONL、timeout 终止和四类失败映射。
 
@@ -1230,7 +1226,7 @@ Benchmark 不是阶段 A/B 的实现内容，但阶段 A 的 JSON mode、stdout/
 - SDK Host、Manifest、Project Trust、固定根 Skill 发现、Task/Hooks、原生 MCP、自有 TUI 与 Pi Session/Auto Compact 已实现；
 - 离线契约测试覆盖上述路径；历史真实模型 smoke、Task/MCP/Hook E2E 与自动压缩记录只证明其当时版本，不能替代当前版本实测；
 - 外部 benchmark adapter、四 variant 入口、可复现 metadata/digest、隔离/泄漏检查和四类失败映射；
-- 真实 `epi-full` 与 `pi-0.83-baseline` adapter smoke（Pi 0.83.0 时完成；升到 0.87.1 后变体名一度改为 `pi-0.87-baseline`，这次 Pi 升级自动化改造后统一去掉版本号，改为 `pi-baseline`，还没重跑）。
+- 真实 `paco-full` 与 `pi-0.83-baseline` adapter smoke（Pi 0.83.0 时完成；升到 0.87.1 后变体名一度改为 `pi-0.87-baseline`，这次 Pi 升级自动化改造后统一去掉版本号，改为 `pi-baseline`，还没重跑）。
 
 尚未完成：
 
@@ -1238,4 +1234,4 @@ Benchmark 不是阶段 A/B 的实现内容，但阶段 A 的 JSON mode、stdout/
 - 尚未接入九项 benchmark 各自的 dataset、workspace image、provider-qualified `DeepSeek-V4-Flash-0731` 模型标识和官方 grader；
 - 尚未产出任何正式 benchmark 分数。
 
-下一入口：为九项 benchmark 分别固定外部 runner/grader 与可用的 provider-qualified model ID；先跑 `pi-baseline` 和 `epi-core-empty`，再跑后两层 variant。
+下一入口：为九项 benchmark 分别固定外部 runner/grader 与可用的 provider-qualified model ID；先跑 `pi-baseline` 和 `paco-core-empty`，再跑后两层 variant。

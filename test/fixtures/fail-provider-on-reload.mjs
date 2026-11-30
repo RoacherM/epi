@@ -1,7 +1,7 @@
 // D83: the selected provider fails on the second factory call, then recovers on the third.
 export default function (pi) {
-  const loads = Number(process.env.EPI_TEST_PROVIDER_LOADS ?? 0) + 1;
-  process.env.EPI_TEST_PROVIDER_LOADS = String(loads);
+  const loads = Number(process.env.PACO_TEST_PROVIDER_LOADS ?? 0) + 1;
+  process.env.PACO_TEST_PROVIDER_LOADS = String(loads);
   if (loads === 2) throw new Error("D83 provider reload failed");
   pi.registerProvider("selected", {
     baseUrl: "http://localhost:0",

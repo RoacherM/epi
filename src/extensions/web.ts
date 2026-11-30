@@ -1,5 +1,5 @@
-// `epi:web` (docs/web-search-design.md): hybrid web search as two model tools, `web_search` and
-// `web_fetch`, over every configured source at once. Sources and keys are Epi's own (`web.json`,
+// `paco:web` (docs/web-search-design.md): hybrid web search as two model tools, `web_search` and
+// `web_fetch`, over every configured source at once. Sources and keys are Paco's own (`web.json`,
 // `web-auth.json`), apart from the model providers. The tools exist only while a source can run, so
 // a user who configured nothing gives the model the same tool list as before. `/web` sets sources up;
 // the TUI asks once, before the first message, when none is.
@@ -11,18 +11,18 @@ import { webRenderers } from "../web/render.js";
 import { chooseSources, fetchPage, hybridSearch, resolveRange, SeenDates, type SearchParams, WebParamError } from "../web/search.js";
 import { type CallTool, createSource, type WebSource } from "../web/sources.js";
 
-/** The extension's own version, apart from Epi's (docs/architecture.md §3.6). */
+/** The extension's own version, apart from Paco's (docs/architecture.md §3.6). */
 export const WEB_VERSION = "0.1.0";
 
 interface WebExtensionOptions {
-  epiHome: string;
+  pacoHome: string;
 }
 
 /** The sources that can run now, in configuration order: enabled, and with a key for a built-in. */
-function usableSources(epiHome: string, config: WebConfig, callTool: CallTool | undefined): WebSource[] {
+function usableSources(pacoHome: string, config: WebConfig, callTool: CallTool | undefined): WebSource[] {
   return config.sources.flatMap((source) => {
     if (!source.enabled) return [];
-    const key = source.kind === "mcp" ? undefined : sourceKey(epiHome, source.kind).key;
+    const key = source.kind === "mcp" ? undefined : sourceKey(pacoHome, source.kind).key;
     const created = createSource({ config: source, key }, callTool);
     return created === undefined ? [] : [created];
   });
@@ -79,18 +79,18 @@ class WebTools {
   private config: WebConfig;
   private registered = { search: false, fetch: false };
 
-  constructor(private readonly pi: ExtensionAPI, private readonly epiHome: string) {
-    this.config = loadWebConfig(epiHome);
+  constructor(private readonly pi: ExtensionAPI, private readonly pacoHome: string) {
+    this.config = loadWebConfig(pacoHome);
   }
 
   /** Called when the configuration changed (/web): registers, re-describes or deactivates the tools. */
   refresh(): void {
-    this.config = loadWebConfig(this.epiHome);
+    this.config = loadWebConfig(this.pacoHome);
     this.sync();
   }
 
   get configured(): boolean {
-    return usableSources(this.epiHome, this.config, () => Promise.reject(new Error("unused"))).length > 0;
+    return usableSources(this.pacoHome, this.config, () => Promise.reject(new Error("unused"))).length > 0;
   }
 
   get promptAllowed(): boolean {
@@ -101,7 +101,7 @@ class WebTools {
    * went away is also taken out of the active set (Pi has no unregister), so the model no longer sees
    * it; Pi refuses the active-set calls while extensions load, when nothing was registered yet anyway. */
   sync(bound = true): void {
-    const search = usableSources(this.epiHome, this.config, () => Promise.reject(new Error("unused")));
+    const search = usableSources(this.pacoHome, this.config, () => Promise.reject(new Error("unused")));
     const fetchers = search.filter((source) => source.canFetch);
     const fetchable = this.config.fetchOrder.some((id) => fetchers.some((source) => source.id === id));
     if (search.length > 0) this.registerSearch(search);
@@ -142,14 +142,14 @@ class WebTools {
   }
 
   private async search(params: SearchParams, signal: AbortSignal | undefined, ctx: ExtensionToolContextLike) {
-    if (offline()) return errorResult("Web search is off: Epi runs offline (EPI_OFFLINE or --offline).");
+    if (offline()) return errorResult("Web search is off: Paco runs offline (PACO_OFFLINE or --offline).");
     const now = Date.now();
     let range;
     let chosen;
     try {
       if (typeof params.query !== "string" || params.query.trim() === "") throw new WebParamError("query is empty");
       range = resolveRange(params, now);
-      const available = usableSources(this.epiHome, this.config, mcpCaller(ctx));
+      const available = usableSources(this.pacoHome, this.config, mcpCaller(ctx));
       chosen = chooseSources(available, params.sources, this.config.sources.map((source) => source.id));
     } catch (error) {
       if (error instanceof WebParamError) return errorResult(`web_search: ${error.message}`);
@@ -163,7 +163,7 @@ class WebTools {
   }
 
   private async fetch(params: { url: string; fresh?: boolean }, signal: AbortSignal | undefined) {
-    if (offline()) return errorResult("Web fetch is off: Epi runs offline (EPI_OFFLINE or --offline).");
+    if (offline()) return errorResult("Web fetch is off: Paco runs offline (PACO_OFFLINE or --offline).");
     let url: URL;
     try {
       url = new URL(params.url);
@@ -171,7 +171,7 @@ class WebTools {
       return errorResult(`web_fetch: "${params.url}" is not a URL`);
     }
     if (url.protocol !== "http:" && url.protocol !== "https:") return errorResult(`web_fetch: only http and https URLs (${url.protocol})`);
-    const available = usableSources(this.epiHome, this.config, undefined);
+    const available = usableSources(this.pacoHome, this.config, undefined);
     const ordered = this.config.fetchOrder.flatMap((id) => available.filter((source) => source.id === id && source.canFetch));
     if (ordered.length === 0) return errorResult("web_fetch: no source in fetch.order can run (off or no key); /web sets one up");
     const outcome = await fetchPage(url.href, params.fresh === true, ordered, this.seen, { signal: signal ?? new AbortController().signal, now: Date.now() });
@@ -184,19 +184,19 @@ class WebTools {
   }
 }
 
-// The first-run question is asked once per process at most: "Later" means not again until Epi
+// The first-run question is asked once per process at most: "Later" means not again until Paco
 // restarts, also across /new, /resume and /reload (each runs the factory again).
 let askedThisProcess = false;
 
 export function createWebInlineExtension(options: WebExtensionOptions): InlineExtension {
   // Eager: a broken web.json or web-auth.json fails startup with the file and the reason, like
-  // mcp.json and hooks.json (src/extensions/index.ts adds how to turn epi:web off).
-  loadWebConfig(options.epiHome);
-  for (const source of BUILT_IN_SOURCES) sourceKey(options.epiHome, source);
+  // mcp.json and hooks.json (src/extensions/index.ts adds how to turn paco:web off).
+  loadWebConfig(options.pacoHome);
+  for (const source of BUILT_IN_SOURCES) sourceKey(options.pacoHome, source);
   return {
-    name: "epi:web",
+    name: "paco:web",
     factory(pi) {
-      const tools = new WebTools(pi, options.epiHome);
+      const tools = new WebTools(pi, options.pacoHome);
       tools.sync(false);
 
       pi.on("session_start", () => tools.reset());
@@ -205,11 +205,11 @@ export function createWebInlineExtension(options: WebExtensionOptions): InlineEx
         description: "Set up web search: sources, API keys, and a test search",
         handler: async (_args, ctx) => {
           if (ctx.mode !== "tui") {
-            ctx.ui.notify(`/web needs the interactive TUI; edit ${options.epiHome}/web.json and web-auth.json instead`, "error");
+            ctx.ui.notify(`/web needs the interactive TUI; edit ${options.pacoHome}/web.json and web-auth.json instead`, "error");
             return;
           }
           const { runWebPanel } = await import("./web-panel.js");
-          await runWebPanel(ctx, { epiHome: options.epiHome, onChange: () => tools.refresh() });
+          await runWebPanel(ctx, { pacoHome: options.pacoHome, onChange: () => tools.refresh() });
         },
       });
 
@@ -218,7 +218,7 @@ export function createWebInlineExtension(options: WebExtensionOptions): InlineEx
         if (askedThisProcess || offline() || ctx.mode !== "tui" || event.source !== "interactive" || !tools.promptAllowed || tools.configured) return { action: "continue" };
         if (event.text.trimStart().startsWith("/") || event.text.trimStart().startsWith("!")) return { action: "continue" };
         askedThisProcess = true;
-        await askOnce(ctx, options.epiHome, tools);
+        await askOnce(ctx, options.pacoHome, tools);
         return { action: "continue" };
       });
     },
@@ -230,16 +230,16 @@ const LATER = "Later";
 const NEVER = "Don't ask again";
 
 /** §6.1: before the first message, when no source can run. The message is sent either way. */
-async function askOnce(ctx: ExtensionContext, epiHome: string, tools: WebTools): Promise<void> {
+async function askOnce(ctx: ExtensionContext, pacoHome: string, tools: WebTools): Promise<void> {
   const choice = await ctx.ui.select("Set up web search? The model can search with DeepSeek and Exa (your own API keys, apart from model providers).", [NOW, LATER, NEVER]);
   if (choice === NEVER) {
-    updateWebConfig(epiHome, (raw) => {
+    updateWebConfig(pacoHome, (raw) => {
       raw.prompt = false;
     });
     tools.refresh();
     ctx.ui.notify("Web search: not asking again. /web sets it up any time.", "info");
   } else if (choice === NOW) {
     const { runWebPanel } = await import("./web-panel.js");
-    await runWebPanel(ctx, { epiHome, onChange: () => tools.refresh() });
+    await runWebPanel(ctx, { pacoHome, onChange: () => tools.refresh() });
   }
 }

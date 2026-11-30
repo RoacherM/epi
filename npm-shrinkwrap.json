@@ -1,11 +1,11 @@
 {
-  "name": "epi",
+  "name": "paco",
   "version": "0.2.10",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
-      "name": "epi",
+      "name": "paco",
       "version": "0.2.10",
       "dependencies": {
         "@earendil-works/pi-agent-core": "1.6.1",
@@ -21,7 +21,7 @@
         "zod": "4.4.3"
       },
       "bin": {
-        "epi": "dist/cli.js"
+        "paco": "dist/cli.js"
       },
       "devDependencies": {
         "@types/node": "24.12.4",

@@ -1,5 +1,5 @@
 // /review in the real TUI app: continuous multi-file diff, in-place gap expansion, annotations and
-// bringing them back to the composer. Temp HOME/EPI_HOME, offline.
+// bringing them back to the composer. Temp HOME/PACO_HOME, offline.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -13,23 +13,23 @@ const fauxEdit = fileURLToPath(new URL("./fixtures/faux-edit-tool.mjs", import.m
 const fauxMany = fileURLToPath(new URL("./fixtures/faux-many-files.mjs", import.meta.url));
 
 function tempDir(t) {
-  const dir = mkdtempSync(join(tmpdir(), "epi-review-page-"));
+  const dir = mkdtempSync(join(tmpdir(), "paco-review-page-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
 
-function runApp(t, steps, { rows, extension = fauxEdit, model = "epi-faux/editor" } = {}) {
+function runApp(t, steps, { rows, extension = fauxEdit, model = "paco-faux/editor" } = {}) {
   const root = tempDir(t);
   const home = join(root, "home");
   const project = join(root, "project");
-  mkdirSync(join(home, ".epi"), { recursive: true });
+  mkdirSync(join(home, ".paco"), { recursive: true });
   mkdirSync(project);
-  writeFileSync(join(home, ".epi", "epi.json"), JSON.stringify({ version: 1, extensions: [extension] }));
+  writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [extension] }));
   const result = spawnSync(process.execPath, [harness], {
     cwd: project,
     env: {
-      PATH: process.env.PATH, HOME: home, EPI_HOME: join(home, ".epi"), EPI_OFFLINE: "1",
-      EPI_TUI_HARNESS: JSON.stringify({ steps, args: ["--no-project", "--model", model], ...(rows === undefined ? {} : { rows }) }),
+      PATH: process.env.PATH, HOME: home, PACO_HOME: join(home, ".paco"), PACO_OFFLINE: "1",
+      PACO_TUI_HARNESS: JSON.stringify({ steps, args: ["--no-project", "--model", model], ...(rows === undefined ? {} : { rows }) }),
     },
     encoding: "utf8",
     timeout: 60_000,
@@ -89,6 +89,6 @@ test("R keeps the reader on the same file even when earlier files were not loade
     ["type", "G"], ["waitFor", "6/6", { screen: true }],
     ["type", "R"], ["waitFor", "refreshed", { screen: true }], ["screen", "refreshed"],
     ["detach"],
-  ], { extension: fauxMany, model: "epi-faux/many" });
+  ], { extension: fauxMany, model: "paco-faux/many" });
   assert.match(shown(screens.refreshed), /6\/6/);
 });

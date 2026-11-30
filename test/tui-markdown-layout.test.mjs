@@ -8,10 +8,10 @@ import { initTheme } from "@earendil-works/pi-coding-agent";
 
 import { MeasuredMarkdown, splitMarkdownSegments } from "../dist/tui/markdown-layout.js";
 import { piTui } from "../dist/tui/pi-tui.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 
 initTheme("dark");
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const strip = (text) => text.replace(/\x1b\[[0-9;]*m|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, "");
 const identity = (markdown) => markdown;
 const render = (text, width, transform = identity, measure) => new MeasuredMarkdown(theme, text, transform, measure).render(width);

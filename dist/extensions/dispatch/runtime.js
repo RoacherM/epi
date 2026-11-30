@@ -250,7 +250,7 @@ export class DispatchRuntime {
             }
             catch { /* fall back to stderr */ }
         }
-        process.stderr.write(`epi: ${message}\n`);
+        process.stderr.write(`paco: ${message}\n`);
     }
     async allowBackgroundTaskStart(event) {
         const ctx = this.gate.ctx;

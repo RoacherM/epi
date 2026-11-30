@@ -8,13 +8,13 @@ import { TurnStatus } from "../dist/tui/chrome.js";
 import { createExtensionUIContext } from "../dist/tui/ext-host.js";
 import * as motion from "../dist/tui/motion.js";
 import { piTui } from "../dist/tui/pi-tui.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 import { createFlashState, disposeFlash, flashBlend, isFlashing, startFlash } from "../dist/tui/tools/flash.js";
 import { verbGroupLine } from "../dist/tui/tools/group.js";
 
 const { blendFg, FrameTicker, pulseRule } = motion;
-const theme = createEpiTheme("dark");
-const day = createEpiTheme("light");
+const theme = createPacoTheme("dark");
+const day = createPacoTheme("light");
 const plain = (line) => line.replace(/\x1b\[[0-9;]*m/g, "");
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

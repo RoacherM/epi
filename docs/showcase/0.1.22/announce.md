@@ -1,4 +1,4 @@
-# Epi 0.1.22 · launch copy
+# Paco 0.1.22 · launch copy
 
 [← 0.1.22 showcase](README.md)
 
@@ -9,11 +9,11 @@ Model replies in the recordings are scripted (`offline-demo`); tools really ran.
 
 ## A. Main post (long form, X Premium) · attach `tour.mp4`
 
-epi 0.1.22 is out, and it's the first version I'd call my daily driver.
+paco 0.1.22 is out, and it's the first version I'd call my daily driver.
 
-epi started as "let me put a nicer face on the Pi agent SDK". Over the last few weeks it turned into the place I actually work:
+paco started as "let me put a nicer face on the Pi agent SDK". Over the last few weeks it turned into the place I actually work:
 
-• its own full-screen terminal UI, config that lives only in ~/.epi, and rules / skills / extensions you declare instead of having them picked up by accident
+• its own full-screen terminal UI, config that lives only in ~/.paco, and rules / skills / extensions you declare instead of having them picked up by accident
 • isolated sub-tasks, MCP and hooks built in
 • /preview to browse files, images and video without leaving the terminal
 • /review: a multi-file diff of what the agent changed. Leave line comments and they go back to the agent as a draft
@@ -31,7 +31,7 @@ I opened one of my own screenshots on a wide monitor and half the screen was `�
 
 Same agent loop underneath, and the model sees exactly the same context as before. It's just calmer to read.
 
-`epi update`, or install: github.com/RoacherM/epi
+`paco update`, or install: github.com/RoacherM/epi
 
 ---
 
@@ -39,7 +39,7 @@ Same agent loop underneath, and the model sees exactly the same context as befor
 
 **1/5** · attach `spine.mp4`
 
-epi 0.1.22 is out, and it's the first version I'd call my daily driver.
+paco 0.1.22 is out, and it's the first version I'd call my daily driver.
 
 it's a terminal coding agent built on the Pi SDK. this release rebuilt the transcript so one agent turn reads like a page, not a log 🧵
 
@@ -71,7 +71,7 @@ plus /preview, sub-tasks, MCP and hooks
 
 same agent loop, same model context, much calmer screen.
 
-`epi update`, or start at github.com/RoacherM/epi
+`paco update`, or start at github.com/RoacherM/epi
 
 next I'm exploring isolated workspaces and checkpoints for sub-tasks. no promises yet.
 
@@ -79,7 +79,7 @@ next I'm exploring isolated workspaces and checkpoints for sub-tasks. no promise
 
 ## C. Short single post · attach `spine.mp4`
 
-epi 0.1.22: the first version I'd call my daily driver.
+paco 0.1.22: the first version I'd call my daily driver.
 
 every agent turn is now one quiet spine. tool calls take one row, success is silent, thinking shrinks to `∴ 2.1s`, and replies wrap at 76 cols while code keeps the full width.
 

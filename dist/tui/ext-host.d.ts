@@ -29,11 +29,11 @@ export interface HostSurface {
     setToolsExpanded(expanded: boolean): void;
     notify(message: string, tone: "info" | "warning" | "error"): void;
 }
-/** Epi's addition on top of Pi's ExtensionUIContext (docs/statusbar-design.md §3): the prompt
+/** Paco's addition on top of Pi's ExtensionUIContext (docs/statusbar-design.md §3): the prompt
  * frame's bottom-right label is a slot any extension can reformat; `setStatusLine(undefined)`
  * restores the built-in default. */
-export interface EpiExtensionUIContext extends ExtensionUIContext {
+export interface PacoExtensionUIContext extends ExtensionUIContext {
     setStatusLine(format: StatusLineFormatter | undefined): void;
 }
-export declare function createExtensionUIContext(surface: HostSurface): EpiExtensionUIContext;
+export declare function createExtensionUIContext(surface: HostSurface): PacoExtensionUIContext;
 //# sourceMappingURL=ext-host.d.ts.map

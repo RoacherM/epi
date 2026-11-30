@@ -4,18 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { VERSION as PI_VERSION } from "@earendil-works/pi-coding-agent";
-
-import { EPI_PACKAGE_VERSION as EPI_VERSION } from "./fixtures/epi-package-version.mjs";
+import { PACO_PACKAGE_VERSION as PACO_VERSION } from "./fixtures/paco-package-version.mjs";
 import { buildInlineExtensions } from "../dist/extensions/index.js";
-import { createEpiRuntimeExtensions } from "../dist/extensions/runtime.js";
+import { createPacoRuntimeExtensions } from "../dist/extensions/runtime.js";
 import { BUILT_IN_EXTENSIONS } from "../dist/manifest.js";
-import { createEpiRuntimeIdentity } from "../dist/runtime-identity.js";
+import { createPacoRuntimeIdentity } from "../dist/runtime-identity.js";
 
 function fixture() {
   const assembly = {
-    agentDir: "/fixture/epi/pi",
-    globalManifest: "/fixture/epi/epi.json",
+    agentDir: "/fixture/paco/state",
+    globalManifest: "/fixture/paco/paco.json",
     globalManifestLoaded: true,
     projectDiscovery: "none",
     projectManifest: undefined,
@@ -23,47 +21,66 @@ function fixture() {
     rulesText: "",
     skills: [{
       kind: "skill",
-      value: "/fixture/epi/skills",
+      value: "/fixture/paco/skills",
       source: "global",
-      declaredIn: "/fixture/epi/epi.json",
+      declaredIn: "/fixture/paco/paco.json",
     }],
     inlineExtensions: [],
     externalExtensions: [],
     disabledExtensions: [],
   };
-  const identity = createEpiRuntimeIdentity({
-    epiVersion: EPI_VERSION,
-    piVersion: PI_VERSION,
-    epiHome: "/fixture/epi",
+  const identity = createPacoRuntimeIdentity({
+    pacoVersion: PACO_VERSION,
+    pacoHome: "/fixture/paco",
     assembly,
   });
   return { assembly, identity };
 }
 
-/** Runs both Epi runtime factories in their inline-list order against one fake `pi`. */
-function startEpiRuntime(extensions, pi) {
+/** Runs both Paco runtime factories in their inline-list order against one fake `pi`. */
+function startPacoRuntime(extensions, pi) {
   extensions.runtime.factory(pi);
   extensions.systemPrompt.factory(pi);
 }
 
+/** What the SDK hands before_agent_start: normalized prompt options and its own default prompt,
+ * which Paco must never pass on (src/system-prompt.ts). */
+const SDK_DEFAULT_PROMPT = "You are a coding assistant running inside pi, a coding agent harness.";
+function promptOptions(overrides) {
+  return {
+    selectedTools: ["read", "bash"],
+    hiddenTools: [],
+    toolSnippets: { read: "Read file contents", bash: "Execute bash commands" },
+    toolGuidelines: { bash: ["You can inspect PI_* environment variables for current model and session details."] },
+    promptGuidelines: [],
+    appendSystemPrompt: "",
+    sections: {},
+    contextFiles: [],
+    skills: [],
+    cwd: "/fixture/work",
+    ...overrides,
+  };
+}
+const PACO_BASE = String.raw`You are Paco, a terminal coding agent\.[^\n]*\n\n<tools>[\s\S]*?<\/cwd>`;
+
 const loadedSkill = {
   name: "fixture-skill",
-  description: "A fixture skill loaded by Epi.",
-  filePath: "/fixture/epi/skills/fixture-skill/SKILL.md",
+  description: "A fixture skill loaded by Paco.",
+  filePath: "/fixture/paco/skills/fixture-skill/SKILL.md",
   disableModelInvocation: false,
 };
 
-test("Epi runtime identity is always installed, with the prompt-forcing extension after it", () => {
+test("Paco runtime identity is always installed, with the prompt-forcing extension after it", () => {
   const { assembly, identity } = fixture();
   const extensions = buildInlineExtensions(
     assembly,
-    "/fixture/epi",
+    "/fixture/paco",
     identity,
   );
 
   assert.deepEqual(extensions.map((extension) => extension.name), [
-    "epi:runtime",
-    "epi:system-prompt",
+    "paco:runtime",
+    "paco:system-prompt",
   ]);
 });
 
@@ -72,34 +89,34 @@ test("Epi runtime identity is always installed, with the prompt-forcing extensio
 // after the loop -- that lands after it fails here.
 test("the prompt-forcing extension is last in the inline list with every built-in extension declared", (t) => {
   const { assembly, identity } = fixture();
-  const epiHome = mkdtempSync(join(tmpdir(), "epi-inline-order-"));
-  t.after(() => rmSync(epiHome, { recursive: true, force: true }));
+  const pacoHome = mkdtempSync(join(tmpdir(), "paco-inline-order-"));
+  t.after(() => rmSync(pacoHome, { recursive: true, force: true }));
   const declared = Object.keys(BUILT_IN_EXTENSIONS);
   const extensions = buildInlineExtensions(
     {
       ...assembly,
-      agentDir: join(epiHome, "pi"),
-      inlineExtensions: declared.map((name) => ({ name, source: "global", declaredIn: join(epiHome, "epi.json") })),
+      agentDir: join(pacoHome, "state"),
+      inlineExtensions: declared.map((name) => ({ name, source: "global", declaredIn: join(pacoHome, "paco.json") })),
     },
-    epiHome,
+    pacoHome,
     identity,
   );
 
   const names = extensions.map((extension) => extension.name);
-  assert.equal(names[0], "epi:runtime", names.join(", "));
-  assert.equal(names.at(-1), "epi:system-prompt", names.join(", "));
-  assert.equal(names.filter((name) => name === "epi:system-prompt").length, 1, names.join(", "));
+  assert.equal(names[0], "paco:runtime", names.join(", "));
+  assert.equal(names.at(-1), "paco:system-prompt", names.join(", "));
+  assert.equal(names.filter((name) => name === "paco:system-prompt").length, 1, names.join(", "));
   for (const name of declared) {
     assert.ok(names.includes(name), `${name} was not built: ${names.join(", ")}`);
   }
 });
 
-test("Epi runtime identity injects authoritative loaded skills", async () => {
+test("Paco runtime identity injects authoritative loaded skills", async () => {
   const { assembly, identity } = fixture();
   const handlers = new Map();
   const commands = new Map();
   const messages = [];
-  startEpiRuntime(createEpiRuntimeExtensions(identity, assembly), {
+  startPacoRuntime(createPacoRuntimeExtensions(identity, assembly), {
     on(event, handler) {
       handlers.set(event, handler);
     },
@@ -116,25 +133,24 @@ test("Epi runtime identity injects authoritative loaded skills", async () => {
   const result = await beforeAgentStart({
     type: "before_agent_start",
     prompt: "Which skills are available?",
-    systemPrompt: "PI BASE PROMPT",
-    systemPromptOptions: {
-      cwd: "/fixture/work",
-      skills: [loadedSkill],
-    },
+    systemPrompt: SDK_DEFAULT_PROMPT,
+    systemPromptOptions: promptOptions({ skills: [loadedSkill] }),
   });
 
-  assert.match(result.systemPrompt, /^PI BASE PROMPT\n\n# Epi Runtime Contract/);
-  assert.match(result.systemPrompt, /hosted by Epi, an SDK harness built on Pi\./);
-  assert.match(result.systemPrompt, /not as stock Pi alone/);
-  assert.match(result.systemPrompt, /"piDiscoveryPathsLoaded": false/);
+  assert.match(result.systemPrompt, new RegExp(`^${PACO_BASE}\n\n# Paco Runtime Contract`));
+  assert.match(result.systemPrompt, /You are running in Paco, a terminal coding agent\. When asked which runtime, harness or agent you are, answer Paco\./);
+  assert.match(result.systemPrompt, /global: \/fixture\/paco\/paco\.json/);
+  assert.match(result.systemPrompt, /<available_skills>[\s\S]*fixture-skill/);
   assert.match(result.systemPrompt, /"name": "fixture-skill"/);
   assert.match(result.systemPrompt, /"modelInvocable": true/);
-  assert.match(result.systemPrompt, /Do not scan ~\/\.pi/);
+  assert.match(result.systemPrompt, /"stateDir": "\/fixture\/paco\/state"/);
+  // Nothing of the SDK's own identity, environment variables or docs reaches the model.
+  assert.doesNotMatch(result.systemPrompt, /running inside pi|PI_\*|pi-coding-agent|\bPi\b|"engine"|piDiscoveryPathsLoaded|~\/\.pi/);
 
-  const command = commands.get("epi");
+  const command = commands.get("paco");
   assert.equal(
     command.description,
-    "Show the authoritative Epi runtime and resource inventory",
+    "Show the authoritative Paco runtime and resource inventory",
   );
   await command.handler("", {
     getSystemPromptOptions() {
@@ -144,18 +160,18 @@ test("Epi runtime identity injects authoritative loaded skills", async () => {
 
   assert.equal(messages.length, 1);
   const report = JSON.parse(messages[0].content);
-  assert.equal(messages[0].customType, "epi-runtime");
-  assert.equal(report.runtime.name, "Epi");
-  assert.equal(report.runtime.engine, "Pi");
+  assert.equal(messages[0].customType, "paco-runtime");
+  assert.equal(report.runtime.name, "Paco");
+  assert.deepEqual(Object.keys(report.runtime), ["name", "version"]);
   assert.deepEqual(report.loadedSkills, [{
     name: "fixture-skill",
-    description: "A fixture skill loaded by Epi.",
-    filePath: "/fixture/epi/skills/fixture-skill/SKILL.md",
+    description: "A fixture skill loaded by Paco.",
+    filePath: "/fixture/paco/skills/fixture-skill/SKILL.md",
     modelInvocable: true,
   }]);
 });
 
-test("Epi reload re-resolves Rules and Skill roots", async () => {
+test("Paco reload re-resolves Rules and Skill roots", async () => {
   const { assembly, identity } = fixture();
   const handlers = new Map();
   const notifications = [];
@@ -163,19 +179,19 @@ test("Epi reload re-resolves Rules and Skill roots", async () => {
     ...assembly,
     rules: [{
       kind: "rule",
-      value: "/fixture/epi/RELOADED.md",
+      value: "/fixture/paco/RELOADED.md",
       source: "global",
-      declaredIn: "/fixture/epi/epi.json",
+      declaredIn: "/fixture/paco/paco.json",
     }],
     rulesText: "# Reloaded Rules",
     skills: [{
       kind: "skill",
-      value: "/fixture/epi/reloaded-skills",
+      value: "/fixture/paco/reloaded-skills",
       source: "global",
-      declaredIn: "/fixture/epi/epi.json",
+      declaredIn: "/fixture/paco/paco.json",
     }],
   };
-  startEpiRuntime(createEpiRuntimeExtensions(
+  startPacoRuntime(createPacoRuntimeExtensions(
     identity,
     assembly,
     () => reloadedAssembly,
@@ -204,21 +220,21 @@ test("Epi reload re-resolves Rules and Skill roots", async () => {
       reason: "reload",
       cwd: "/fixture/work",
     }),
-    { skillPaths: ["/fixture/epi/reloaded-skills"] },
+    { skillPaths: ["/fixture/paco/reloaded-skills"] },
   );
   const result = await handlers.get("before_agent_start")({
     type: "before_agent_start",
     prompt: "Use the reloaded configuration",
-    systemPrompt: "PI BASE PROMPT",
-    systemPromptOptions: { cwd: "/fixture/work", skills: [] },
+    systemPrompt: SDK_DEFAULT_PROMPT,
+    systemPromptOptions: promptOptions(),
   });
   assert.match(
     result.systemPrompt,
-    /^PI BASE PROMPT\n\n# Reloaded Rules\n\n# Epi Runtime Contract/,
+    new RegExp(`^${PACO_BASE}\n\n# Reloaded Rules\n\n# Paco Runtime Contract`),
   );
   assert.match(result.systemPrompt, /reloaded-skills/);
   assert.deepEqual(notifications, [{
-    message: "Epi reloaded 1 rule files and 1 skill roots.",
+    message: "Paco reloaded 1 rule files and 1 skill roots.",
     level: "info",
   }]);
 });
@@ -226,16 +242,16 @@ test("Epi reload re-resolves Rules and Skill roots", async () => {
 // Pi re-runs every extension factory on /reload (and /new, session switch, fork) before it emits
 // session_start, so a failed refresh has to keep what an earlier factory run loaded: each reload
 // below starts from a fresh `pi`, as Pi's does. The real-runtime check is in rules-skills.test.mjs.
-test("failed Epi reload after factories re-run keeps the last valid assembly, not the startup one", async () => {
+test("failed Paco reload after factories re-run keeps the last valid assembly, not the startup one", async () => {
   const { assembly, identity } = fixture();
   const reloadedAssembly = {
     ...assembly,
     rulesText: "# Reloaded Rules",
     skills: [{
       kind: "skill",
-      value: "/fixture/epi/reloaded-skills",
+      value: "/fixture/paco/reloaded-skills",
       source: "global",
-      declaredIn: "/fixture/epi/epi.json",
+      declaredIn: "/fixture/paco/paco.json",
     }],
   };
   const resolutions = [
@@ -244,7 +260,7 @@ test("failed Epi reload after factories re-run keeps the last valid assembly, no
       throw new Error("unknown field \"skillRoots\"");
     },
   ];
-  const extensions = createEpiRuntimeExtensions(
+  const extensions = createPacoRuntimeExtensions(
     identity,
     assembly,
     () => resolutions.shift()(),
@@ -252,7 +268,7 @@ test("failed Epi reload after factories re-run keeps the last valid assembly, no
   const notifications = [];
   async function reload() {
     const handlers = new Map();
-    startEpiRuntime(extensions, {
+    startPacoRuntime(extensions, {
       on(event, handler) {
         handlers.set(event, handler);
       },
@@ -281,26 +297,26 @@ test("failed Epi reload after factories re-run keeps the last valid assembly, no
       reason: "reload",
       cwd: "/fixture/work",
     }),
-    { skillPaths: ["/fixture/epi/reloaded-skills"] },
+    { skillPaths: ["/fixture/paco/reloaded-skills"] },
   );
   const result = await handlers.get("before_agent_start")({
     type: "before_agent_start",
     prompt: "Which Rules apply?",
-    systemPrompt: "PI BASE PROMPT",
-    systemPromptOptions: { cwd: "/fixture/work", skills: [] },
+    systemPrompt: SDK_DEFAULT_PROMPT,
+    systemPromptOptions: promptOptions(),
   });
-  assert.match(result.systemPrompt, /^PI BASE PROMPT\n\n# Reloaded Rules\n\n# Epi Runtime Contract/);
+  assert.match(result.systemPrompt, new RegExp(`^${PACO_BASE}\n\n# Reloaded Rules\n\n# Paco Runtime Contract`));
   assert.match(result.systemPrompt, /reloaded-skills/);
   assert.deepEqual(notifications, [
-    { message: "Epi reloaded 0 rule files and 1 skill roots.", level: "info" },
-    { message: "Epi Manifest reload failed: unknown field \"skillRoots\"", level: "error" },
+    { message: "Paco reloaded 0 rule files and 1 skill roots.", level: "info" },
+    { message: "Paco Manifest reload failed: unknown field \"skillRoots\"", level: "error" },
   ]);
 });
 
-test("Epi runtime identity states explicitly when no skills are loaded", async () => {
+test("Paco runtime identity states explicitly when no skills are loaded", async () => {
   const { assembly, identity } = fixture();
   let beforeAgentStart;
-  startEpiRuntime(createEpiRuntimeExtensions(identity, assembly), {
+  startPacoRuntime(createPacoRuntimeExtensions(identity, assembly), {
     on(event, handler) {
       if (event === "before_agent_start") beforeAgentStart = handler;
     },
@@ -310,8 +326,8 @@ test("Epi runtime identity states explicitly when no skills are loaded", async (
   const result = await beforeAgentStart({
     type: "before_agent_start",
     prompt: "Which skills are available?",
-    systemPrompt: "PI BASE PROMPT",
-    systemPromptOptions: { cwd: "/fixture/work", skills: [] },
+    systemPrompt: SDK_DEFAULT_PROMPT,
+    systemPromptOptions: promptOptions(),
   });
 
   assert.match(result.systemPrompt, /"loadedSkills": \[\]/);
@@ -321,7 +337,7 @@ test("runtime prompt tailors content to interactive-root, headless-root, and sub
   const { assembly, identity } = fixture();
   const capture = async (options, ctx) => {
     let beforeAgentStart;
-    startEpiRuntime(createEpiRuntimeExtensions(identity, assembly, undefined, options), {
+    startPacoRuntime(createPacoRuntimeExtensions(identity, assembly, undefined, options), {
       on(event, handler) {
         if (event === "before_agent_start") beforeAgentStart = handler;
       },
@@ -331,23 +347,25 @@ test("runtime prompt tailors content to interactive-root, headless-root, and sub
       {
         type: "before_agent_start",
         prompt: "hi",
-        systemPrompt: "PI BASE PROMPT",
-        systemPromptOptions: { cwd: "/fixture/work", skills: [] },
+        systemPrompt: SDK_DEFAULT_PROMPT,
+        systemPromptOptions: promptOptions(),
       },
       ctx,
     );
   };
 
   const interactive = await capture(undefined, { hasUI: true });
-  assert.match(interactive.systemPrompt, /<epi_runtime_inventory>/);
+  assert.match(interactive.systemPrompt, /<paco_runtime_inventory>/);
   assert.doesNotMatch(interactive.systemPrompt, /autonomous|non-interactive/);
 
   const headless = await capture(undefined, { mode: "print" });
-  assert.match(headless.systemPrompt, /<epi_runtime_inventory>/);
+  assert.match(headless.systemPrompt, /<paco_runtime_inventory>/);
   assert.match(headless.systemPrompt, /non-interactive/);
 
   const subagent = await capture({ role: "subagent" }, { hasUI: false });
-  assert.match(subagent.systemPrompt, /^PI BASE PROMPT\n\n# Epi Subagent Contract/);
-  assert.doesNotMatch(subagent.systemPrompt, /<epi_runtime_inventory>/);
+  assert.match(subagent.systemPrompt, new RegExp(`^${PACO_BASE}\n\n# Paco Subagent Contract`));
+  assert.match(subagent.systemPrompt, /You are a subagent run by Paco for a parent agent/);
+  assert.doesNotMatch(subagent.systemPrompt, /running inside pi|PI_\*|\bPi\b/);
+  assert.doesNotMatch(subagent.systemPrompt, /<paco_runtime_inventory>/);
   assert.doesNotMatch(subagent.systemPrompt, /Manifest edits|\/reload/);
 });

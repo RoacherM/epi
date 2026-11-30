@@ -6,18 +6,18 @@ import { join } from "node:path";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 
 import { passthroughHasFlag } from "./args.js";
-import { EpiArgumentError } from "./errors.js";
+import { PacoArgumentError } from "./errors.js";
 
-// Shared with src/tui/share-commands.ts (/bug, /changelog): one place names Epi's GitHub repo.
-export const EPI_REPO = "RoacherM/epi";
-const RELEASES_API = `https://api.github.com/repos/${EPI_REPO}/releases/latest`;
+// Shared with src/tui/share-commands.ts (/bug, /changelog): one place names Paco's GitHub repo.
+export const PACO_REPO = "RoacherM/epi";
+const RELEASES_API = `https://api.github.com/repos/${PACO_REPO}/releases/latest`;
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 3_000;
 
-const UPDATE_COMMAND = "epi update";
+const UPDATE_COMMAND = "paco update";
 
 function installerUrl(version: string): string {
-  return `https://github.com/${EPI_REPO}/releases/download/v${version}/install.sh`;
+  return `https://github.com/${PACO_REPO}/releases/download/v${version}/install.sh`;
 }
 
 export interface UpdateCache {
@@ -68,13 +68,13 @@ async function fetchLatestVersion(fetchImpl: FetchLike = fetch): Promise<string>
   return tag.replace(/^v/, "");
 }
 
-function cachePath(epiHome: string): string {
-  return join(epiHome, "update-check.json");
+function cachePath(pacoHome: string): string {
+  return join(pacoHome, "update-check.json");
 }
 
-export function readUpdateCache(epiHome: string): UpdateCache | undefined {
+export function readUpdateCache(pacoHome: string): UpdateCache | undefined {
   try {
-    return JSON.parse(readFileSync(cachePath(epiHome), "utf8")) as UpdateCache;
+    return JSON.parse(readFileSync(cachePath(pacoHome), "utf8")) as UpdateCache;
   } catch {
     return undefined;
   }
@@ -82,12 +82,12 @@ export function readUpdateCache(epiHome: string): UpdateCache | undefined {
 
 /** Checks at most once per day; a failed check is recorded in the cache instead of thrown. */
 export async function refreshUpdateCache(options: {
-  epiHome: string;
+  pacoHome: string;
   now?: Date;
   fetchImpl?: FetchLike;
 }): Promise<UpdateCache> {
   const now = options.now ?? new Date();
-  const cached = readUpdateCache(options.epiHome);
+  const cached = readUpdateCache(options.pacoHome);
   if (cached !== undefined && now.getTime() - Date.parse(cached.checkedAt) < CHECK_INTERVAL_MS) {
     return cached;
   }
@@ -101,13 +101,13 @@ export async function refreshUpdateCache(options: {
       error: error instanceof Error ? error.message : String(error),
     };
   }
-  mkdirSync(options.epiHome, { recursive: true });
-  writeFileSync(cachePath(options.epiHome), `${JSON.stringify(next, null, 2)}\n`);
+  mkdirSync(options.pacoHome, { recursive: true });
+  writeFileSync(cachePath(options.pacoHome), `${JSON.stringify(next, null, 2)}\n`);
   return next;
 }
 
 /** Update checks never run for reproducible or offline runs. `environment` is the process
- * environment after src/pi-env.ts, where PI_OFFLINE can only come from EPI_OFFLINE. `--offline`
+ * environment after src/pi-env.ts, where PI_OFFLINE can only come from PACO_OFFLINE. `--offline`
  * after a bare `--` is a message, not the flag (Pi's own parseArgs, cli/args.js, stops interpreting
  * flags at `--`; bug 9's passthroughHasFlag respects that same boundary). */
 export function updateCheckDisabled(
@@ -115,7 +115,7 @@ export function updateCheckDisabled(
   piArguments: readonly string[],
 ): boolean {
   return (
-    environment.EPI_DISABLE_UPDATE_CHECK !== undefined ||
+    environment.PACO_DISABLE_UPDATE_CHECK !== undefined ||
     environment.PI_OFFLINE !== undefined ||
     environment.CI !== undefined ||
     passthroughHasFlag(piArguments, "--offline")
@@ -127,22 +127,22 @@ export function updateNotice(cache: UpdateCache | undefined, currentVersion: str
   if (latest === undefined || !isNewerVersion(latest, currentVersion)) {
     return undefined;
   }
-  return `Update available! epi ${currentVersion} → ${latest} · Run: ${UPDATE_COMMAND}`;
+  return `Update available! paco ${currentVersion} → ${latest} · Run: ${UPDATE_COMMAND}`;
 }
 
-/** Builds the env handed to `install.sh` during `epi update`: forwards the active launcher's
- * install location and Bun runtime (`EPI_LAUNCHER_*`) unless the caller explicitly overrode
- * `EPI_BIN_DIR` / `EPI_INSTALL_DIR` / `EPI_BUN`. */
+/** Builds the env handed to `install.sh` during `paco update`: forwards the active launcher's
+ * install location and Bun runtime (`PACO_LAUNCHER_*`) unless the caller explicitly overrode
+ * `PACO_BIN_DIR` / `PACO_INSTALL_DIR` / `PACO_BUN`. */
 export function resolveUpdateInstallerEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const next: NodeJS.ProcessEnv = { ...env };
-  if (!next.EPI_BIN_DIR && next.EPI_LAUNCHER_BIN_DIR) next.EPI_BIN_DIR = next.EPI_LAUNCHER_BIN_DIR;
-  if (!next.EPI_INSTALL_DIR && next.EPI_LAUNCHER_INSTALL_DIR) next.EPI_INSTALL_DIR = next.EPI_LAUNCHER_INSTALL_DIR;
-  if (!next.EPI_BUN && next.EPI_LAUNCHER_BUN) next.EPI_BUN = next.EPI_LAUNCHER_BUN;
+  if (!next.PACO_BIN_DIR && next.PACO_LAUNCHER_BIN_DIR) next.PACO_BIN_DIR = next.PACO_LAUNCHER_BIN_DIR;
+  if (!next.PACO_INSTALL_DIR && next.PACO_LAUNCHER_INSTALL_DIR) next.PACO_INSTALL_DIR = next.PACO_LAUNCHER_INSTALL_DIR;
+  if (!next.PACO_BUN && next.PACO_LAUNCHER_BUN) next.PACO_BUN = next.PACO_LAUNCHER_BUN;
   return next;
 }
 
-/** `epi update`: runs the installer of the latest release, which verifies the package checksum. */
-export async function runEpiUpdate(options: {
+/** `paco update`: runs the installer of the latest release, which verifies the package checksum. */
+export async function runPacoUpdate(options: {
   currentVersion: string;
   fetchImpl?: FetchLike;
   runInstaller?: (scriptPath: string) => number;
@@ -152,10 +152,10 @@ export async function runEpiUpdate(options: {
   const fetchImpl = options.fetchImpl ?? fetch;
   const latest = await fetchLatestVersion(fetchImpl);
   if (!isNewerVersion(latest, options.currentVersion)) {
-    write(`epi ${options.currentVersion} is up to date.\n`);
+    write(`paco ${options.currentVersion} is up to date.\n`);
     return 0;
   }
-  write(`Updating epi ${options.currentVersion} → ${latest}...\n`);
+  write(`Updating paco ${options.currentVersion} → ${latest}...\n`);
   const response = await fetchImpl(installerUrl(latest), {
     signal: AbortSignal.timeout(30_000),
     headers: {},
@@ -163,7 +163,7 @@ export async function runEpiUpdate(options: {
   if (!response.ok) {
     throw new Error(`downloading ${installerUrl(latest)} returned ${response.status}`);
   }
-  const directory = mkdtempSync(join(tmpdir(), "epi-update-"));
+  const directory = mkdtempSync(join(tmpdir(), "paco-update-"));
   try {
     const scriptPath = join(directory, "install.sh");
     writeFileSync(scriptPath, await response.text());
@@ -182,28 +182,28 @@ export interface UpdateCommandArgs {
   source?: string;
 }
 
-/** Mirrors Pi's `printPackageCommandHelp("update")` (dist/package-manager-cli.js), in Epi's own
+/** Mirrors Pi's `printPackageCommandHelp("update")` (dist/package-manager-cli.js), in Paco's own
  * words: `--extensions`/`<source>` clears the Manifest's extension package cache instead of
- * updating settings.json entries, and there's no `--force` (Epi's own update always re-verifies
+ * updating settings.json entries, and there's no `--force` (Paco's own update always re-verifies
  * the installer's checksum; see docs/cli-design.md §3). */
 export function renderUpdateHelp(): string {
   return `Usage:
-  epi update [--self|--extensions|--models|--all] [<source>]
+  paco update [--self|--extensions|--models|--all] [<source>]
 
-Update epi itself, Manifest-declared extension packages, or the model catalog.
+Update paco itself, Manifest-declared extension packages, or the model catalog.
 
 Options:
-  --self          Update epi, including its pinned Pi core (default when no target is given)
+  --self          Update paco, including its pinned runtime (default when no target is given)
   --extensions    Clear the whole cached extension package directory so every Manifest-declared
                   source refetches (there is no per-source cache to clear individually -- see below)
   --models        Refresh the model catalog
   --all           Do all three
 
 Examples:
-  epi update                  Update epi only
-  epi update --all            Update epi and refresh Manifest extensions and models
-  epi update --models         Refresh the model catalog only
-  epi update <source>         Same as --extensions: <source> is not validated or used to scope the
+  paco update                  Update paco only
+  paco update --all            Update paco and refresh Manifest extensions and models
+  paco update --models         Refresh the model catalog only
+  paco update <source>         Same as --extensions: <source> is not validated or used to scope the
                                clear, it only shows up in the printed message; every Manifest-declared
                                extension is refetched on the next run, not only the one named here.
 `;
@@ -216,12 +216,12 @@ function stripUpdatePrefixFlags(argv: readonly string[]): string[] {
   const sawApprove = argv.includes("-a") || argv.includes("--approve");
   const sawNoApprove = argv.includes("-na") || argv.includes("--no-approve");
   if (sawApprove && sawNoApprove) {
-    throw new EpiArgumentError("--approve and --no-approve cannot be used together");
+    throw new PacoArgumentError("--approve and --no-approve cannot be used together");
   }
   return argv.filter((argument) => !UPDATE_PREFIX_FLAGS.has(argument));
 }
 
-/** `epi update [--self|--extensions|--models|--all] [<source>]` (docs/cli-design.md §3). A bare
+/** `paco update [--self|--extensions|--models|--all] [<source>]` (docs/cli-design.md §3). A bare
  * `<source>` with no flag is the same as `--extensions <source>`: it does not scope the clear to
  * that one extension (there is no per-source cache to target -- see clearExtensionPackageCache's
  * doc comment), it just gets echoed in the printed message. */
@@ -232,33 +232,33 @@ export function parseUpdateArgs(rawArgv: readonly string[]): UpdateCommandArgs {
   for (const argument of argv) {
     if (UPDATE_TARGET_FLAGS.has(argument)) {
       if (target !== undefined) {
-        throw new EpiArgumentError("epi update accepts only one of --self, --extensions, --models, --all");
+        throw new PacoArgumentError("paco update accepts only one of --self, --extensions, --models, --all");
       }
       target = argument.slice(2) as UpdateTarget;
     } else if (argument.startsWith("-")) {
-      throw new EpiArgumentError(`Unknown option for epi update: ${argument}`);
+      throw new PacoArgumentError(`Unknown option for paco update: ${argument}`);
     } else if (source !== undefined) {
-      throw new EpiArgumentError("epi update accepts at most one source");
+      throw new PacoArgumentError("paco update accepts at most one source");
     } else {
       source = argument;
     }
   }
   if (source !== undefined && target !== undefined && target !== "extensions") {
-    throw new EpiArgumentError(`epi update <source> is only valid with --extensions (or no flag)`);
+    throw new PacoArgumentError(`paco update <source> is only valid with --extensions (or no flag)`);
   }
   return { target: target ?? (source !== undefined ? "extensions" : "self"), ...(source === undefined ? {} : { source }) };
 }
 
 /**
- * Epi never persists npm:/git: extension sources into Pi's own settings.json (that would create a
+ * Paco never persists npm:/git: extension sources into Pi's own settings.json (that would create a
  * second, project-`.pi/`-writing source of truth alongside the Manifest -- see the report). Instead
  * every manifest-declared external extension is fed to Pi as a one-off `--extension` CLI argument
  * (host.ts's buildPiArgs), which Pi's resource loader always resolves with "temporary" scope, cached
  * under `<agentDir>/tmp/extensions` (Pi's `getExtensionTempFolder`, not exported but a fixed,
  * one-line path convention). Git sources there already re-pull on every run; npm sources, once
- * cached, do not re-check for a newer published version on their own. `epi update --extensions`
+ * cached, do not re-check for a newer published version on their own. `paco update --extensions`
  * clears that whole cache so every manifest-declared source (npm and git alike) is fetched fresh --
- * at the latest matching version -- the next time `epi` runs.
+ * at the latest matching version -- the next time `paco` runs.
  */
 export function clearExtensionPackageCache(agentDir: string): boolean {
   const cacheDir = join(agentDir, "tmp", "extensions");
@@ -298,10 +298,10 @@ async function refreshModelCatalog(agentDir: string): Promise<void> {
   }
 }
 
-/** `epi update` dispatcher: `--self`/bare (the pre-existing behaviour) updates Epi's own pinned
+/** `paco update` dispatcher: `--self`/bare (the pre-existing behaviour) updates Paco's own pinned
  * release; `--extensions`/`<source>` clears the extension package cache; `--models` refreshes the
  * model catalog; `--all` does all three. Returns the process exit code. */
-export async function runEpiUpdateCommand(
+export async function runPacoUpdateCommand(
   argv: readonly string[],
   options: {
     currentVersion: string;
@@ -320,7 +320,7 @@ export async function runEpiUpdateCommand(
   let exitCode = 0;
 
   if (target === "self" || target === "all") {
-    exitCode = await runEpiUpdate(options);
+    exitCode = await runPacoUpdate(options);
   }
   if (target === "extensions" || target === "all") {
     const cleared = clearExtensionPackageCache(options.agentDir);

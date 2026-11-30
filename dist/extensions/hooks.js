@@ -1,15 +1,15 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EpiConfigError } from "../errors.js";
-import { EPI_TASK_HOOK_CHANNEL, isTaskHookBridgeRequest, } from "../hook-events.js";
+import { PacoConfigError } from "../errors.js";
+import { PACO_TASK_HOOK_CHANNEL, isTaskHookBridgeRequest, } from "../hook-events.js";
 import { HooksRuntime } from "../hooks-runtime.js";
 import { loadAgents } from "./dispatch/agents.js";
 function failureMessage(error) {
     const detail = error instanceof Error ? error.message : String(error);
-    return `Epi hook handler failed: ${detail}`;
+    return `Paco hook handler failed: ${detail}`;
 }
 /**
- * `context.ui.notify` shows up in Epi's own TUI (`transcript.notice`) and in Pi's `rpc` mode (its
+ * `context.ui.notify` shows up in Paco's own TUI (`transcript.notice`) and in Pi's `rpc` mode (its
  * own notify method over the RPC channel), but Pi's `print` and `json` modes use a no-op UI context
  * (`noOpUIContext.notify` in Pi's `core/extensions/runner.js`) -- a hook failure there would
  * otherwise leave the turn blocked with no visible reason at all ("failures must show"). Writing
@@ -20,12 +20,12 @@ function notifyVisibly(context, text, type) {
     const message = displayLine(text);
     context.ui.notify(message, type);
     if (context.mode === "print" || context.mode === "json") {
-        process.stderr.write(`epi: ${message}\n`);
+        process.stderr.write(`paco: ${message}\n`);
     }
 }
 /**
  * Hook reasons and a failing command's stderr tail are text from user-configured programs. Shown
- * raw, a newline breaks the one-line TUI notice and the `epi: ...` stderr line, and an escape
+ * raw, a newline breaks the one-line TUI notice and the `paco: ...` stderr line, and an escape
  * sequence restyles or moves the terminal. Drops ANSI escape sequences and other control
  * characters and joins the lines with " | ". The text's own spacing is kept.
  */
@@ -51,8 +51,8 @@ function notifyFailure(context, error) {
  */
 function promptBlockedMessage(decision) {
     const verb = decision.action === "cancel" ? "cancelled" : "blocked";
-    // No reason: just say what happened. blockReason()'s "Blocked by Epi hook" fallback would read
-    // "Prompt cancelled by user_prompt hook: Blocked by Epi hook".
+    // No reason: just say what happened. blockReason()'s "Blocked by Paco hook" fallback would read
+    // "Prompt cancelled by user_prompt hook: Blocked by Paco hook".
     const reason = displayLine(decision.reason ?? "");
     return `Prompt ${verb} by user_prompt hook${reason.length > 0 ? `: ${reason}` : ""}`;
 }
@@ -67,7 +67,7 @@ function notifyPromptFailClosed(context, text, type) {
     }
     catch (error) {
         const detail = displayLine(error instanceof Error ? error.message : String(error));
-        process.stderr.write(`epi: ${displayLine(text)} (could not show the notice: ${detail})\n`);
+        process.stderr.write(`paco: ${displayLine(text)} (could not show the notice: ${detail})\n`);
     }
 }
 function taskPayload(event) {
@@ -155,10 +155,10 @@ function compactPayload(event, context) {
     };
 }
 function blockReason(decision) {
-    return decision.reason ?? "Blocked by Epi hook";
+    return decision.reason ?? "Blocked by Paco hook";
 }
 /**
- * The hooks a subagent's own `epi:hooks` may run (docs/subagents-design.md §9.4, hard rule:
+ * The hooks a subagent's own `paco:hooks` may run (docs/subagents-design.md §9.4, hard rule:
  * subagents do not spawn subagents). A child inherits `hooks.json` so its tool calls are still
  * guarded, but `type: "agent"` handlers would start a grandchild worker, and `task_start` /
  * `task_stop` only exist for a parent that owns a TaskRuntime. A hook left with no handler is
@@ -247,32 +247,32 @@ function bindSessionHooks(pi, runtime, unsubscribeTaskHooks, awaitTaskStops) {
 export function createHooksInlineExtension(options) {
     const usesAgents = options.hooks.some((hook) => hook.handlers.some((handler) => handler.type === "agent"));
     const agents = usesAgents
-        ? loadAgents({ global: join(options.epiHome, "agents"), project: options.projectAgentsDir }, (message) => new EpiConfigError(message))
+        ? loadAgents({ global: join(options.pacoHome, "agents"), project: options.projectAgentsDir }, (message) => new PacoConfigError(message))
         : [];
     const agentNames = new Set(agents.map((agent) => agent.name));
     for (const hook of options.hooks) {
         for (const handler of hook.handlers) {
             if (handler.type === "agent" && !agentNames.has(handler.agent)) {
-                throw new EpiConfigError(`${hook.declaredIn}: hook references unknown agent ${JSON.stringify(handler.agent)}`);
+                throw new PacoConfigError(`${hook.declaredIn}: hook references unknown agent ${JSON.stringify(handler.agent)}`);
             }
         }
     }
     const workerPath = options.workerPath ?? fileURLToPath(new URL("./dispatch/pi-worker.js", import.meta.url));
     return {
-        name: "epi:hooks",
+        name: "paco:hooks",
         factory: (pi) => {
             const runtime = new HooksRuntime({
                 hooks: options.hooks,
                 agentDir: options.agentDir,
-                epiHome: options.epiHome,
+                pacoHome: options.pacoHome,
                 agents,
                 workerPath,
-                capsuleRoot: join(options.epiHome, "runtime", "hooks-task"),
+                capsuleRoot: join(options.pacoHome, "runtime", "hooks-task"),
                 projectTrusted: options.projectTrusted === true,
                 ...(options.projectAgentsDir === undefined ? {} : { projectRoot: dirname(dirname(options.projectAgentsDir)) }),
             });
             const inFlightTaskStops = new Set();
-            const unsubscribeTaskHooks = pi.events.on(EPI_TASK_HOOK_CHANNEL, (value) => {
+            const unsubscribeTaskHooks = pi.events.on(PACO_TASK_HOOK_CHANNEL, (value) => {
                 if (!isTaskHookBridgeRequest(value))
                     return;
                 value.run = () => {

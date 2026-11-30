@@ -6,11 +6,11 @@ import test from "node:test";
 
 import { initTheme } from "@earendil-works/pi-coding-agent";
 
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 import { Transcript } from "../dist/tui/transcript.js";
 
 initTheme("dark");
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 
 function transcriptWithTools() {
   return new Transcript({ requestRender() {} }, theme, {
@@ -153,7 +153,7 @@ test("a boundary-committed custom_message entry_appended draws when display is t
       id: "e1",
       parentId: null,
       timestamp: new Date().toISOString(),
-      customType: "epi:task-notify",
+      customType: "paco:task-notify",
       content: "BOUNDARY-VISIBLE",
       display: true,
       details: { jobIds: ["j1"] },
@@ -166,7 +166,7 @@ test("a boundary-committed custom_message entry_appended draws when display is t
       id: "e2",
       parentId: "e1",
       timestamp: new Date().toISOString(),
-      customType: "epi:task-notify",
+      customType: "paco:task-notify",
       content: "BOUNDARY-HIDDEN",
       display: false,
       details: { jobIds: ["j2"] },

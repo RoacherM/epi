@@ -44,8 +44,8 @@ test("--export is not interactive", () => {
   assert.equal(isInteractivePiRun(["--export", "html"], true, true), false);
 });
 
-// Epi's own `auth`/`config`/`install`/`remove`/`uninstall`/`update`/`list` subcommands
-// (docs/cli-design.md §3) are routed by host.ts's `runEpi` before argv ever reaches
+// Paco's own `auth`/`config`/`install`/`remove`/`uninstall`/`update`/`list` subcommands
+// (docs/cli-design.md §3) are routed by host.ts's `runPaco` before argv ever reaches
 // `isInteractivePiRun` -- see cli-e2e.test.mjs for the subcommands themselves, end to end.
 
 test("a plain interactive run with no special args is interactive", () => {
@@ -53,17 +53,17 @@ test("a plain interactive run with no special args is interactive", () => {
   assert.equal(isInteractivePiRun(["--model", "openai/gpt-4o-mini"], true, true), true);
 });
 
-// src/host.ts's `runEpi` dispatches on exactly this: `isInteractivePiRun(...)` true takes Epi's
+// src/host.ts's `runPaco` dispatches on exactly this: `isInteractivePiRun(...)` true takes Paco's
 // own TUI (src/tui/start.ts), false goes to piMain unchanged (docs/decisions.md D3). There is no
-// environment variable gate any more (docs/decisions.md M5 supersedes M2's `EPI_TUI=v2` switch),
-// so a plain interactive `epi` run reaches the TUI with no env var set at all, per this same check.
-test("a plain interactive run takes Epi's TUI path with no environment variable involved", () => {
+// environment variable gate any more (docs/decisions.md M5 supersedes M2's `PACO_TUI=v2` switch),
+// so a plain interactive `paco` run reaches the TUI with no env var set at all, per this same check.
+test("a plain interactive run takes Paco's TUI path with no environment variable involved", () => {
   assert.equal(isInteractivePiRun([], true, true), true);
   assert.equal(isInteractivePiRun(["-p", "hi"], true, true), false);
 });
 
-test("no source file reads EPI_TUI any more: the interactive/piMain split is the only switch", () => {
-  // The whole name only: EPI_TUI_ESC_TIMEOUT (src/pi-env.ts) is a different variable.
+test("no source file reads PACO_TUI any more: the interactive/piMain split is the only switch", () => {
+  // The whole name only: PACO_TUI_ESC_TIMEOUT (src/pi-env.ts) is a different variable.
   const srcRoot = fileURLToPath(new URL("../src", import.meta.url));
   const offenders = [];
   const walk = (dir) => {
@@ -77,7 +77,7 @@ test("no source file reads EPI_TUI any more: the interactive/piMain split is the
   assert.deepEqual(offenders, []);
 });
 
-// Dogfood D53: `epi --mode text` on a terminal went through piMain into Pi's own InteractiveMode,
+// Dogfood D53: `paco --mode text` on a terminal went through piMain into Pi's own InteractiveMode,
 // because this check treated any --mode as non-interactive while Pi's resolveAppMode only takes
 // rpc/json (or -p, or a non-TTY) out of interactive mode.
 test("--mode text on a terminal is interactive; with -p or a non-TTY it is print", () => {
@@ -88,9 +88,9 @@ test("--mode text on a terminal is interactive; with -p or a non-TTY it is print
   assert.equal(isInteractivePiRun(["--mode", "text"], true, false), false);
 });
 
-// Every run Pi would start its InteractiveMode for must take Epi's TUI instead (docs/decisions.md
+// Every run Pi would start its InteractiveMode for must take Paco's TUI instead (docs/decisions.md
 // M5), so this compares against Pi's own resolveAppMode (docs/pi-internals.md `resolve-app-mode`).
-// --help, --list-models and --export never reach a mode: Epi handles the first two itself and Pi's
+// --help, --list-models and --export never reach a mode: Paco handles the first two itself and Pi's
 // main.js exits on --export before resolving one.
 test("isInteractivePiRun agrees with Pi's own resolveAppMode for every mode/print/TTY combination", () => {
   const argvs = [
@@ -119,16 +119,16 @@ test("Pi's main.js only builds its InteractiveMode when resolveAppMode said inte
   assert.deepEqual(mainText.match(/appMode = [^;]*;/g), ["appMode = resolveAppMode(parsed, process.stdin.isTTY, process.stdout.isTTY);", 'appMode = "print";']);
 });
 
-// End to end through the real CLI with a fake terminal: Epi's TUI switches to the alternate screen;
+// End to end through the real CLI with a fake terminal: Paco's TUI switches to the alternate screen;
 // Pi's InteractiveMode stays on the normal screen and prints its `[Extensions]` listing.
 async function startOnFakeTerminal(t, args) {
-  const root = mkdtempSync(join(tmpdir(), "epi-mode-text-"));
+  const root = mkdtempSync(join(tmpdir(), "paco-mode-text-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, "home");
-  mkdirSync(join(home, ".epi", "pi"), { recursive: true });
+  mkdirSync(join(home, ".paco", "state"), { recursive: true });
   const child = spawn(process.execPath, ["--import", fakeTty, cli, "--no-project", ...args], {
     cwd: root,
-    env: { PATH: process.env.PATH, HOME: home, EPI_HOME: join(home, ".epi"), EPI_OFFLINE: "1" },
+    env: { PATH: process.env.PATH, HOME: home, PACO_HOME: join(home, ".paco"), PACO_OFFLINE: "1" },
     stdio: ["pipe", "pipe", "pipe"],
   });
   let stdout = "";
@@ -154,10 +154,10 @@ async function startOnFakeTerminal(t, args) {
 }
 
 for (const args of [[], ["--mode", "text"]]) {
-  test(`epi ${args.join(" ") || "(no args)"} on a terminal opens Epi's TUI, never Pi's`, async (t) => {
+  test(`paco ${args.join(" ") || "(no args)"} on a terminal opens Paco's TUI, never Pi's`, async (t) => {
     const result = await startOnFakeTerminal(t, args);
     assert.equal(result.status, 0, result.stderr);
-    assert.ok(result.stdout.includes("\x1b[?1049h"), "Epi's TUI never switched to the alternate screen");
+    assert.ok(result.stdout.includes("\x1b[?1049h"), "Paco's TUI never switched to the alternate screen");
     assert.ok(!result.stdout.includes("[Extensions]"), "Pi's InteractiveMode listing is on screen");
   });
 }

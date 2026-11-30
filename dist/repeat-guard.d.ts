@@ -1,4 +1,4 @@
-export declare const REPEAT_NOTE = "[epi: This call and its result are byte-identical to the previous one. Repeating it cannot produce new information: change the approach, or stop and tell the user what blocks you.]";
+export declare const REPEAT_NOTE = "[paco: This call and its result are byte-identical to the previous one. Repeating it cannot produce new information: change the approach, or stop and tell the user what blocks you.]";
 export declare function rawResultKey(content: ReadonlyArray<{
     type?: unknown;
     text?: unknown;

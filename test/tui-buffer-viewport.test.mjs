@@ -8,9 +8,9 @@ import { BlockInspectorOverlay } from "../dist/tui/buffer/inspector.js";
 import { TextNavigation } from "../dist/tui/buffer/navigation.js";
 import { BufferViewport } from "../dist/tui/buffer/viewport.js";
 import { piTui } from "../dist/tui/pi-tui.js";
-import { createEpiTheme } from "../dist/tui/theme.js";
+import { createPacoTheme } from "../dist/tui/theme.js";
 
-const theme = createEpiTheme("dark");
+const theme = createPacoTheme("dark");
 const plain = (line) => piTui.stripTerminalSequences(line);
 const style = { gutter: (text) => text, separator: (text) => text, match: (text) => `[${text}]` };
 const numbered = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1}`);

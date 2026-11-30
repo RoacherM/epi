@@ -193,7 +193,7 @@ export async function runTuiApp(options) {
         return { shortcuts, right: theme.fg("muted", [...statuses.values()].join(STATUS_JOINER)) };
     }, (column) => void openStatusAt(column));
     footerSlot.addChild(defaultFooter);
-    /** A click on a footer status whose key names an extension command (epi:task's `tasks`) runs
+    /** A click on a footer status whose key names an extension command (paco:task's `tasks`) runs
      * that command, as typing `/tasks` would; Pi runs extension commands at once, even mid-turn. */
     async function openStatusAt(column) {
         let start = 0;
@@ -275,7 +275,7 @@ export async function runTuiApp(options) {
     }
     // ── settings (/settings, docs/tui-design.md 4.6) ────────────────────────────
     /** The interface half of Pi's applyRuntimeSettings (interactive-mode.js ~1510), for the settings
-     * Epi's interface honours. Runs before the first frame, so a saved value is in effect from the
+     * Paco's interface honours. Runs before the first frame, so a saved value is in effect from the
      * start, not only after bind(). */
     function applyUiSettings() {
         const settings = session.settingsManager;
@@ -518,13 +518,13 @@ export async function runTuiApp(options) {
         try {
             const outcome = await Promise.race([runtime.dispose().then(() => "disposed"), timedOut]);
             if (outcome === "timeout") {
-                process.stderr.write(`epi: the session did not shut down within ${SHUTDOWN_TIMEOUT_MS / 1000}s ` +
+                process.stderr.write(`paco: the session did not shut down within ${SHUTDOWN_TIMEOUT_MS / 1000}s ` +
                     "(a session_shutdown handler has not returned); exiting anyway.\n");
             }
             return code;
         }
         catch (error) {
-            process.stderr.write(`epi: shutting down the session failed: ${errorText(error)}\n`);
+            process.stderr.write(`paco: shutting down the session failed: ${errorText(error)}\n`);
             return 1;
         }
         finally {
@@ -535,7 +535,7 @@ export async function runTuiApp(options) {
     const onCrash = (error) => {
         // Leave the alternate screen before the stack trace, or the user's terminal stays wrecked.
         stopTui();
-        process.stderr.write(`epi: ${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
+        process.stderr.write(`paco: ${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
         process.exit(1);
     };
     process.on("SIGTERM", onSignal);
@@ -565,12 +565,12 @@ export async function runTuiApp(options) {
         if (!exiting) {
             exiting = true;
             stopTui();
-            process.stderr.write(`epi: ${prefix}: ${errorText(error)}\n`);
+            process.stderr.write(`paco: ${prefix}: ${errorText(error)}\n`);
         }
         process.exit(1);
     }
     // Wrapping these three in one place covers every call site that can replace the session --
-    // app.ts's own commandContextActions below, Epi's /new builtin (builtins.ts calls
+    // app.ts's own commandContextActions below, Paco's /new builtin (builtins.ts calls
     // host.runtime.newSession() directly), and session-commands.ts's /resume -- without each of them
     // repeating the same failure handling.
     const originalNewSession = runtime.newSession.bind(runtime);
@@ -699,7 +699,7 @@ export async function runTuiApp(options) {
                 break;
             // Manual /compact runs with isStreaming false, so it needs its own turn-status entry (Pi
             // shows a CompactionStatusIndicator and lets Esc cancel it via a temporary onEscape override;
-            // Epi's app.interrupt checks session.isCompacting instead, so the shared turn state suffices).
+            // Paco's app.interrupt checks session.isCompacting instead, so the shared turn state suffices).
             case "compaction_start":
                 showTerminalProgress();
                 turn = turn === undefined
@@ -709,7 +709,7 @@ export async function runTuiApp(options) {
             case "compaction_end":
                 clearTerminalProgress();
                 // Pi's interactive mode clears its compaction indicator here unconditionally and shows the
-                // working one again on the next agent_start. Epi has one shared turn state, so: inside the
+                // working one again on the next agent_start. Paco has one shared turn state, so: inside the
                 // agent loop (a threshold compaction before the next request) the request follows; after a
                 // successful overflow compaction the retry's agent_start follows; otherwise nothing does.
                 if (session.isStreaming && (inAgentLoop || event.willRetry))
@@ -821,7 +821,7 @@ export async function runTuiApp(options) {
             onError: (error) => {
                 const text = `Extension error (${error.extensionPath}, ${error.event}): ${error.error}`;
                 if (tuiStopped)
-                    process.stderr.write(`epi: ${text}\n`);
+                    process.stderr.write(`paco: ${text}\n`);
                 else
                     transcript.notice(text, "error");
             },
@@ -886,7 +886,7 @@ export async function runTuiApp(options) {
      * plus app.ts's own compaction queue, combined and cleared -- with images recovered (item 6:
      * images used to be silently dropped on restore).
      *
-     * compactionQueue is Epi's own array (submit()'s isCompacting branch, below) and always keeps its
+     * compactionQueue is Paco's own array (submit()'s isCompacting branch, below) and always keeps its
      * images intact. The session's own steering/followUp queues (AgentSession's private
      * `_steeringMessages`/`_followUpMessages`, backing getSteeringMessages/getFollowUpMessages/
      * clearQueue) are typed as plain `string[]` -- Pi's own upstream restoreQueuedMessagesToEditor
@@ -1045,7 +1045,7 @@ export async function runTuiApp(options) {
             return;
         if (session.isCompacting) {
             // session.prompt() throws while compaction is running (Pi's queueCompactionMessage);
-            // Epi's Enter is Pi's Alt+Enter follow-up semantics (docs/tui-design.md 4.7 table). An
+            // Paco's Enter is Pi's Alt+Enter follow-up semantics (docs/tui-design.md 4.7 table). An
             // extension command runs immediately even during compaction instead of queuing (Pi's
             // handleFollowUp/handleSubmit, interactive-mode.js ~2604-2611/~3530-3538).
             if (isExtensionCommand) {
@@ -1124,8 +1124,8 @@ export async function runTuiApp(options) {
     });
     // Only on the very first bind: /new, /resume and /reload also call bind() and must not replay it.
     // Pi's own interactive-mode.js (~855-864): sent directly through session.prompt(), not through
-    // submit()'s full pipeline -- submit() clears the editor/history and runs Epi's built-ins (e.g.
-    // `epi /new`), which would wipe whatever the startup gate above just put back into the editor.
+    // submit()'s full pipeline -- submit() clears the editor/history and runs Paco's built-ins (e.g.
+    // `paco /new`), which would wipe whatever the startup gate above just put back into the editor.
     // `initialImages` (an `@image` argument) pairs with the first message only, as Pi's own
     // initialMessage/initialImages does. Not awaited before `finished`: quitting while one of them is
     // still running must not wait for its prompt to settle (a request can ignore its abort, D35).
@@ -1151,7 +1151,7 @@ export async function runTuiApp(options) {
         ready = true;
         if (options.resumeOnStart === true) {
             // Bug 8: Pi's own --resume exits with "No session selected" when nothing is picked (main.js
-            // ~327-336's selectSession/process.exit(0)); Epi used to just carry on in the fresh default
+            // ~327-336's selectSession/process.exit(0)); Paco used to just carry on in the fresh default
             // session bind() already set up above. Ctrl+D ("exited") already quit the app itself inside
             // runResume (host.exit(0)) -- nothing more to do here for that case.
             const outcome = await runResume(commandHost);

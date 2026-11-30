@@ -14,9 +14,9 @@ const DISCOVERY_TIMEOUT_MS = 2000;
 /** Loopback Magpie accepts any key; `/login` stores a real one in auth.json, which takes precedence. */
 const MAGPIE_DEFAULT_KEY = "magpie";
 
-/** Test seam: EPI_TEST_MAGPIE_URL points Epi at a local fake gateway instead of the real one. */
+/** Test seam: PACO_TEST_MAGPIE_URL points Paco at a local fake gateway instead of the real one. */
 export function magpieBaseUrl(): string {
-  return process.env.EPI_TEST_MAGPIE_URL ?? "http://127.0.0.1:3425";
+  return process.env.PACO_TEST_MAGPIE_URL ?? "http://127.0.0.1:3425";
 }
 
 /** USD per token as the gateway sends it: a non-negative decimal string. */
@@ -298,8 +298,8 @@ const blocksOf = (message: AnthropicMessage): AnthropicBlock[] =>
 /** Anthropic caps tool IDs at 64 characters (pi-ai's normalizeToolCallId fills them up to that
  * for other providers' IDs), so a long ID becomes a hash instead of growing past the cap. */
 function renamedToolId(id: string): string {
-  const prefixed = `epi_${id}`;
-  return prefixed.length <= 64 ? prefixed : `epi_${createHash("sha256").update(id).digest("hex").slice(0, 40)}`;
+  const prefixed = `paco_${id}`;
+  return prefixed.length <= 64 ? prefixed : `paco_${createHash("sha256").update(id).digest("hex").slice(0, 40)}`;
 }
 
 function renameAnthropicToolBlock(block: AnthropicBlock): AnthropicBlock {
@@ -850,7 +850,7 @@ function changedCatalogEntry(
 }
 
 /** Catalog writes still running, so a session shutdown can wait for them: a process that exits
- * while Pi is taking the models-store lock leaves models-store.json.lock behind, and the next epi
+ * while Pi is taking the models-store lock leaves models-store.json.lock behind, and the next paco
  * waits up to 30 s for it (Fable F5: rpc's background refresh, then the client closes stdin). */
 export function createWriteTracker() {
   const pending = new Set<Promise<unknown>>();

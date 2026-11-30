@@ -5,7 +5,7 @@
 import { displayLines } from "./diff.js";
 let counter = 0;
 /** Custom session entry type for a persisted review note (docs/review-design.md §4). */
-export const REVIEW_NOTE_ENTRY = "epi.review.note.v1";
+export const REVIEW_NOTE_ENTRY = "paco.review.note.v1";
 /** Structural check for a note read back from a session entry; unknown shapes are ignored. */
 export function isReviewNote(value) {
     if (typeof value !== "object" || value === null)

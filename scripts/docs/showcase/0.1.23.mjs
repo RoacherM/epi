@@ -2,7 +2,7 @@
 // line up as bars on the reply's right edge, then a reply with a mermaid flowchart drawn as box art.
 // Recorded by scripts/docs/capture-showcase.mjs.
 //
-// As an Epi extension (the default export) it registers an offline, scripted model; tools still run
+// As a Paco extension (the default export) it registers an offline, scripted model; tools still run
 // for real in the temporary demo project. Timings on screen are real; the model's replies are not.
 import { fauxAssistantMessage, fauxText, fauxThinking, fauxToolCall } from "@earendil-works/pi-ai";
 import { pause, registerFaux } from "../../../test/fixtures/faux-register.mjs";
@@ -14,7 +14,7 @@ const sleepThen = (seconds, lines) => [`await new Promise((resolve) => setTimeou
 
 /** The demo project, relative to ~/Projects/epi. */
 export const files = {
-  "package.json": `${JSON.stringify({ name: "epi", type: "module" }, null, 2)}\n`,
+  "package.json": `${JSON.stringify({ name: "paco", type: "module" }, null, 2)}\n`,
   "src/task-runtime.ts": "export class TaskRuntime {\n  start() {}\n  run() {}\n}\n",
   "src/worker.ts": "// A task runs in its own Node worker with an in-memory Pi session.\nexport function runWorker() {}\n",
   "src/tui/spine.ts": "export const TIP_ROWS = 8;\n",

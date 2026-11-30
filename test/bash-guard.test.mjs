@@ -13,14 +13,14 @@ import {
   MAX_BASH_TIMEOUT_SECONDS,
   normalizeBashTimeout,
 } from "../dist/bash-guard.js";
-import { createEpiRuntimeExtensions } from "../dist/extensions/runtime.js";
-import { createEpiRuntimeIdentity } from "../dist/runtime-identity.js";
-import { EPI_PACKAGE_VERSION as EPI_VERSION } from "./fixtures/epi-package-version.mjs";
+import { createPacoRuntimeExtensions } from "../dist/extensions/runtime.js";
+import { createPacoRuntimeIdentity } from "../dist/runtime-identity.js";
+import { PACO_PACKAGE_VERSION as PACO_VERSION } from "./fixtures/paco-package-version.mjs";
 
 function runtimeFixture(activeTools = ["bash", "read", "monitor"], allTools = []) {
   const assembly = {
-    agentDir: "/fixture/epi/pi",
-    globalManifest: "/fixture/epi/epi.json",
+    agentDir: "/fixture/paco/pi",
+    globalManifest: "/fixture/paco/paco.json",
     globalManifestLoaded: true,
     projectDiscovery: "none",
     projectManifest: undefined,
@@ -31,14 +31,14 @@ function runtimeFixture(activeTools = ["bash", "read", "monitor"], allTools = []
     externalExtensions: [],
     disabledExtensions: [],
   };
-  const identity = createEpiRuntimeIdentity({
-    epiVersion: EPI_VERSION,
+  const identity = createPacoRuntimeIdentity({
+    pacoVersion: PACO_VERSION,
     piVersion: PI_VERSION,
-    epiHome: "/fixture/epi",
+    pacoHome: "/fixture/paco",
     assembly,
   });
   const handlers = new Map();
-  const extensions = createEpiRuntimeExtensions(identity, assembly);
+  const extensions = createPacoRuntimeExtensions(identity, assembly);
   extensions.runtime.factory({
     on(event, handler) {
       handlers.set(event, handler);
@@ -250,8 +250,8 @@ test("analyzeBashCommand tailors guidance to caller-supplied managedAlternative"
   assert.match(subagentHit.reason, /report back to the parent session/);
 });
 
-test("epi:runtime injects default timeout, augments timeout errors with .git/index.lock hint, preserves structuredContent, and aborts on quit", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "epi-bash-guard-"));
+test("paco:runtime injects default timeout, augments timeout errors with .git/index.lock hint, preserves structuredContent, and aborts on quit", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "paco-bash-guard-"));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   mkdirSync(join(dir, ".git"), { recursive: true });
   writeFileSync(join(dir, ".git", "index.lock"), "");
@@ -321,7 +321,7 @@ test("epi:runtime injects default timeout, augments timeout errors with .git/ind
   assert.equal(aborted, 1);
 });
 
-test("epi:runtime detects dispatch bash schema (mode) and allows detached streams/long runs while still blocking nohup/& and vim", async () => {
+test("paco:runtime detects dispatch bash schema (mode) and allows detached streams/long runs while still blocking nohup/& and vim", async () => {
   const allTools = [{ name: "bash", parameters: { properties: { command: {}, mode: {}, timeout: {} } } }];
   const handlers = runtimeFixture(["bash", "read", "task_input", "monitor"], allTools);
   const toolCall = handlers.get("tool_call");

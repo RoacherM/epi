@@ -18,7 +18,7 @@ import {
   renameToolIdsAfterSteer,
   resolveMagpieModel,
 } from "../dist/providers/magpie.js";
-import { epiWorkerBootstrapUrl } from "../dist/extensions/dispatch-epi-host.js";
+import { pacoWorkerBootstrapUrl } from "../dist/extensions/dispatch-paco-host.js";
 import { magpieCatalog, startMagpieServer } from "./fixtures/magpie-server.mjs";
 
 function run(command, args, options) {
@@ -57,12 +57,12 @@ function taskCapsule(fixture, overrides = {}) {
     jobId: "job_magpie01",
     task: "hi",
     cwd: fixture.home,
-    stateDir: join(fixture.epiHome, "runtime", "dispatch"),
-    agentDir: join(fixture.epiHome, "pi"),
+    stateDir: join(fixture.pacoHome, "runtime", "dispatch"),
+    agentDir: join(fixture.pacoHome, "state"),
     sdkEntryUrl: import.meta.resolve("@earendil-works/pi-coding-agent"),
-    bootstrapModule: epiWorkerBootstrapUrl(),
+    bootstrapModule: pacoWorkerBootstrapUrl(),
     bootstrapOptions: {
-      epiHome: fixture.epiHome,
+      pacoHome: fixture.pacoHome,
       rules: false,
       skills: false,
       mcp: false,
@@ -82,15 +82,15 @@ function taskCapsule(fixture, overrides = {}) {
 }
 
 function setup(t, baseUrl) {
-  const home = mkdtempSync(join(tmpdir(), "epi-magpie-"));
+  const home = mkdtempSync(join(tmpdir(), "paco-magpie-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  const epiHome = join(home, ".epi");
-  mkdirSync(join(epiHome, "pi"), { recursive: true });
+  const pacoHome = join(home, ".paco");
+  mkdirSync(join(pacoHome, "state"), { recursive: true });
   return {
-    home, epiHome,
-    env: { PATH: process.env.PATH, HOME: home, EPI_HOME: epiHome, EPI_SKIP_VERSION_CHECK: "1", EPI_TEST_MAGPIE_URL: baseUrl },
+    home, pacoHome,
+    env: { PATH: process.env.PATH, HOME: home, PACO_HOME: pacoHome, PACO_SKIP_VERSION_CHECK: "1", PACO_TEST_MAGPIE_URL: baseUrl },
     otherProvider(url) {
-      writeFileSync(join(epiHome, "pi", "models.json"), JSON.stringify({ providers: { other: { baseUrl: url + "/v1", api: "openai-completions", apiKey: "other", models: [{ id: "echo" }] } } }));
+      writeFileSync(join(pacoHome, "state", "models.json"), JSON.stringify({ providers: { other: { baseUrl: url + "/v1", api: "openai-completions", apiKey: "other", models: [{ id: "echo" }] } } }));
     },
   };
 }
@@ -496,13 +496,13 @@ test("a steer message after a tool call renames that request's tool IDs, so the 
   assert.deepEqual(ids(), ["toolu_1", "toolu_1"]);
   let seen;
   await models.streamSimple(claude, toolTurn("The secret word is BANANA."), { maxTokens: 64, onPayload: (payload) => { seen = payload; } }).result();
-  assert.deepEqual(ids(), ["epi_toolu_1", "epi_toolu_1"]);
-  assert.equal(seen.messages.at(-2).content[0].tool_use_id, "epi_toolu_1", "the caller's onPayload sees the request that is sent");
+  assert.deepEqual(ids(), ["paco_toolu_1", "paco_toolu_1"]);
+  assert.equal(seen.messages.at(-2).content[0].tool_use_id, "paco_toolu_1", "the caller's onPayload sees the request that is sent");
   assert.match(JSON.stringify(server.state.requests.at(-1).body.messages.at(-1)), /BANANA/);
   await models.streamSimple(claude, toolTurn("Steer"), { maxTokens: 64, onPayload: (payload) => ({ ...payload, max_tokens: 7 }) }).result();
   assert.equal(server.state.requests.at(-1).body.max_tokens, 7, "a caller's replacement payload still wins");
   await models.streamSimple(codex, toolTurn("Steer"), { maxTokens: 64 }).result();
-  assert.doesNotMatch(JSON.stringify(server.state.requests.at(-1).body), /epi_toolu/, "only the Messages protocol is touched");
+  assert.doesNotMatch(JSON.stringify(server.state.requests.at(-1).body), /paco_toolu/, "only the Messages protocol is touched");
   assert.equal(renameToolIdsAfterSteer({ messages: [{ role: "user", content: "hi" }] }), undefined);
 });
 
@@ -516,12 +516,12 @@ test("steer renaming keeps tool IDs within Anthropic's 64 characters and counts 
   ] });
   const renamed = renameToolIdsAfterSteer(payload({ type: "text", text: "steer" }));
   const [first, second] = renamed.messages[1].content.map((block) => block.id);
-  assert.ok(first.length <= 64 && first.startsWith("epi_"), first);
+  assert.ok(first.length <= 64 && first.startsWith("paco_"), first);
   assert.equal(renamed.messages[2].content[0].tool_use_id, first);
-  assert.equal(second, "epi_toolu_2");
+  assert.equal(second, "paco_toolu_2");
   assert.notEqual(renameToolIdsAfterSteer(payload({ type: "text", text: "steer" })).messages[1].content[0].id, renameToolIdsAfterSteer({ ...payload({ type: "text", text: "s" }), messages: payload({ type: "text", text: "s" }).messages.map((m) => JSON.parse(JSON.stringify(m).replaceAll(long, long.slice(0, -1) + "y"))) }).messages[1].content[0].id);
   const image = renameToolIdsAfterSteer(payload({ type: "image", source: { type: "base64", media_type: "image/png", data: "x" } }));
-  assert.equal(image.messages[1].content[1].id, "epi_toolu_2");
+  assert.equal(image.messages[1].content[1].id, "paco_toolu_2");
 });
 
 test("image input, abort, malformed stream and context overflow retain Pi adapter semantics", async (t) => {
@@ -567,7 +567,7 @@ test("bundled provider works without any configuration; an unchanged catalog lea
   assert.match(listed.stdout, /magpie +claude\/claude-opus-test/);
   assert.match(listed.stdout, /magpie +codex\/gpt-test/);
   assert.equal(listed.stderr, "");
-  const storePath = join(fixture.epiHome, "pi", "models-store.json");
+  const storePath = join(fixture.pacoHome, "state", "models-store.json");
   const saved = statSync(storePath).mtimeMs;
   for (const id of ["claude/claude-opus-test", "codex/gpt-test", "other/chat", "antigravity/gemini-3-flash"]) {
     const output = await cliRun(fixture, ["--provider", "magpie", "--model", id, ...printArgs]);
@@ -592,7 +592,7 @@ test("the saved default provider, scoped models and any provider casing all sele
   ];
   for (const { settings, args } of cases) {
     const fixture = setup(t, server.baseUrl);
-    if (settings) writeFileSync(join(fixture.epiHome, "pi", "settings.json"), JSON.stringify(settings));
+    if (settings) writeFileSync(join(fixture.pacoHome, "state", "settings.json"), JSON.stringify(settings));
     server.state.requests.length = 0;
     const output = await cliRun(fixture, [...args, ...printArgs]);
     assert.equal(output.stdout.trim(), "MAGPIE_OK 你好", `${args.join(" ")}\n${output.stderr}`);
@@ -608,8 +608,8 @@ test("the saved Magpie default is picked even when Pi's registration refresh fin
   const slowRefresh = fileURLToPath(new URL("./fixtures/slow-registration-refresh.mjs", import.meta.url));
   for (const mode of [["-p", "hi"], ["--mode", "json", "hi"]]) {
     const fixture = setup(t, server.baseUrl);
-    writeFileSync(join(fixture.epiHome, "epi.json"), JSON.stringify({ version: 1, extensions: [slowRefresh] }));
-    writeFileSync(join(fixture.epiHome, "pi", "settings.json"), JSON.stringify({ defaultProvider: "magpie", defaultModel: "claude/claude-opus-test" }));
+    writeFileSync(join(fixture.pacoHome, "paco.json"), JSON.stringify({ version: 1, extensions: [slowRefresh] }));
+    writeFileSync(join(fixture.pacoHome, "state", "settings.json"), JSON.stringify({ defaultProvider: "magpie", defaultModel: "claude/claude-opus-test" }));
     const output = await cliRun(fixture, ["--thinking", "off", "--no-tools", "--no-session", ...mode]);
     assert.match(output.stdout, /MAGPIE_OK 你好/, output.stderr);
   }
@@ -624,15 +624,15 @@ test("--model without the magpie/ prefix finds a Magpie model on the first run",
   }
 });
 
-test("help, dry-run and offline (any EPI_OFFLINE value, like Pi) do not discover models", async (t) => {
+test("help, dry-run and offline (any PACO_OFFLINE value, like Pi) do not discover models", async (t) => {
   const server = await serverFor(t);
   const fixture = setup(t, server.baseUrl);
   await cliRun(fixture, ["--help"]);
   await cliRun(fixture, ["--dry-run"]);
   await cliRun(fixture, ["--list-models", "--offline"]);
-  await cliRun(fixture, ["--list-models"], { EPI_OFFLINE: "1" });
-  await cliRun(fixture, ["--list-models"], { EPI_OFFLINE: "true" });
-  await cliRun(fixture, ["--provider", "magpie", "--list-models"], { EPI_OFFLINE: "yes" });
+  await cliRun(fixture, ["--list-models"], { PACO_OFFLINE: "1" });
+  await cliRun(fixture, ["--list-models"], { PACO_OFFLINE: "true" });
+  await cliRun(fixture, ["--provider", "magpie", "--list-models"], { PACO_OFFLINE: "yes" });
   assert.equal(server.state.requests.length, 0);
 });
 
@@ -655,7 +655,7 @@ test("a gateway that is not running is silent, until the run fails to find the M
     return true;
   });
   // With a list saved by an earlier run the model is found, and the request reports the connection failure.
-  writeFileSync(join(fixture.epiHome, "pi", "models-store.json"), JSON.stringify({
+  writeFileSync(join(fixture.pacoHome, "state", "models-store.json"), JSON.stringify({
     magpie: { models: parseMagpieModels({ data: magpieCatalog }, absent), checkedAt: Date.now(), etag: JSON.stringify([absent]) },
   }));
   await assert.rejects(cliRun(fixture, magpieArgs), (error) => {
@@ -679,7 +679,7 @@ test("D81: unrelated model warnings and an overridden default do not name the ab
     if (args.includes("zzz/*")) assert.match(output.stderr, /No models match pattern/);
     if (args.includes("other/echo:bogus")) assert.match(output.stderr, /Using custom model id/);
   }
-  writeFileSync(join(fixture.epiHome, "pi", "settings.json"), JSON.stringify({ defaultProvider: "magpie", defaultModel: "missing" }));
+  writeFileSync(join(fixture.pacoHome, "state", "settings.json"), JSON.stringify({ defaultProvider: "magpie", defaultModel: "missing" }));
   for (const args of [["--model", "other/echo"], ["--models", "other/*"]]) {
     const output = await cliRun(fixture, [...args, ...printArgs]);
     assert.equal(output.stderr, "", args.join(" "));
@@ -695,7 +695,7 @@ test("a gateway that is not running is named when settings or a pattern select M
   const magpieDefault = { defaultProvider: "magpie", defaultModel: "claude/claude-opus-test" };
   const withSettings = (settings, other) => {
     const fixture = setup(t, absent);
-    writeFileSync(join(fixture.epiHome, "pi", "settings.json"), JSON.stringify(settings));
+    writeFileSync(join(fixture.pacoHome, "state", "settings.json"), JSON.stringify(settings));
     if (other) fixture.otherProvider(server.baseUrl);
     return fixture;
   };
@@ -723,15 +723,15 @@ test("a gateway that is not running is named when settings or a pattern select M
 
 // The catalog saved at startup must not leave Pi's store needing its lock again: rpc refreshes in
 // the background, and a client that closes stdin early ended the process inside that read,
-// leaving models-store.json.lock for the next epi to wait 30 s on.
+// leaving models-store.json.lock for the next paco to wait 30 s on.
 test("rpc on a first run leaves no lock file in the agent directory when the client closes stdin early", async (t) => {
   const server = await serverFor(t);
   const fauxEcho = fileURLToPath(new URL("./fixtures/faux-echo.mjs", import.meta.url));
   for (const delay of [0, 100, 250]) {
     const fixture = setup(t, server.baseUrl);
-    writeFileSync(join(fixture.epiHome, "epi.json"), JSON.stringify({ version: 1, extensions: [fauxEcho] }));
+    writeFileSync(join(fixture.pacoHome, "paco.json"), JSON.stringify({ version: 1, extensions: [fauxEcho] }));
     await new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [cli, "--no-project", "--thinking", "off", "--no-tools", "--no-session", "--model", "epi-faux/echo", "--mode", "rpc"], { cwd: fixture.home, env: fixture.env, stdio: ["pipe", "pipe", "pipe"] });
+      const child = spawn(process.execPath, [cli, "--no-project", "--thinking", "off", "--no-tools", "--no-session", "--model", "paco-faux/echo", "--mode", "rpc"], { cwd: fixture.home, env: fixture.env, stdio: ["pipe", "pipe", "pipe"] });
       const timer = setTimeout(() => child.kill("SIGKILL"), 25000);
       child.stdout.resume();
       child.stderr.resume();
@@ -739,7 +739,7 @@ test("rpc on a first run leaves no lock file in the agent directory when the cli
       child.on("error", reject);
       child.on("close", () => { clearTimeout(timer); resolve(); });
     });
-    const agentDir = join(fixture.epiHome, "pi");
+    const agentDir = join(fixture.pacoHome, "state");
     assert.equal(existsSync(join(agentDir, "models-store.json")), true, `delay ${delay}: the catalog was not saved`);
     assert.deepEqual(readdirSync(agentDir).filter((file) => file.includes(".lock")), [], `stdin closed after ${delay} ms`);
   }
@@ -765,7 +765,7 @@ test("catalog failure is visible, retains saved models, and doesn't break anothe
 test("a /login API key is used for discovery and inference; --api-key replaces it for inference", async (t) => {
   const server = await serverFor(t);
   const fixture = setup(t, server.baseUrl);
-  writeFileSync(join(fixture.epiHome, "pi", "auth.json"), JSON.stringify({ magpie: { type: "api_key", key: "stored-key" } }));
+  writeFileSync(join(fixture.pacoHome, "state", "auth.json"), JSON.stringify({ magpie: { type: "api_key", key: "stored-key" } }));
   for (const key of ["stored-key", "runtime-key"]) {
     const extra = key === "runtime-key" ? ["--api-key", key] : [];
     await cliRun(fixture, ["--provider", "magpie", "--model", "claude/claude-opus-test", ...printArgs, ...extra]);
@@ -777,7 +777,7 @@ test("a /login API key is used for discovery and inference; --api-key replaces i
     assert.ok(inference.length >= 1);
     for (const request of inference) assert.equal(request.headers["x-api-key"], key);
   }
-  const store = readFileSync(join(fixture.epiHome, "pi", "models-store.json"), "utf8");
+  const store = readFileSync(join(fixture.pacoHome, "state", "models-store.json"), "utf8");
   assert.doesNotMatch(store, /stored-key|runtime-key/);
 });
 
@@ -890,7 +890,7 @@ test("fixGatewayPayload strips cross-channel signatures, __ts*__ tool IDs and cl
   assert.deepEqual(anthropicTwice, anthropicOut);
   assert.equal(JSON.stringify(anthropicTwice).includes("\u200b\u200b"), false);
 
-  // Steer after tool call on antigravity/claude-sonnet-4-6 strips __ts*__ first, then prefixes epi_
+  // Steer after tool call on antigravity/claude-sonnet-4-6 strips __ts*__ first, then prefixes paco_
   const steeredAnthropic = fixGatewayPayload({
     messages: [
       ...anthropicOut.messages.slice(0, 1),
@@ -899,8 +899,8 @@ test("fixGatewayPayload strips cross-channel signatures, __ts*__ tool IDs and cl
       { role: "user", content: [{ type: "text", text: "steer" }] },
     ],
   }, { id: "antigravity/claude-sonnet-4-6", api: "anthropic-messages" });
-  assert.equal(steeredAnthropic.messages[1].content[0].id, "epi_call_1");
-  assert.equal(steeredAnthropic.messages[2].content[0].tool_use_id, "epi_call_1");
+  assert.equal(steeredAnthropic.messages[1].content[0].id, "paco_call_1");
+  assert.equal(steeredAnthropic.messages[2].content[0].tool_use_id, "paco_call_1");
   assert.match(JSON.stringify(steeredAnthropic.system), /\{\{NAME_ab23cd45\}\}/);
 
   // Non-antigravity Anthropic Messages (e.g. factory/claude-opus-5-5):
@@ -944,7 +944,7 @@ test("fixGatewayPayload strips cross-channel signatures, __ts*__ tool IDs and cl
   // Prompt cache invariant across Turn 1 -> Turn 2: when tools are present on Turn 1 (before any
   // assistant tool_use exists in history), system gets the placeholder guard merged into the last
   // text block (inside cache_control) on Turn 1, so Turn 2's system is byte-for-byte identical.
-  const cachedSystem = [{ type: "text", text: "You are Epi.", cache_control: { type: "ephemeral" } }];
+  const cachedSystem = [{ type: "text", text: "You are Paco.", cache_control: { type: "ephemeral" } }];
   const toolsList = [{ name: "bash", description: "run shell", input_schema: { type: "object" } }];
   const turn1 = fixGatewayPayload({
     model: "factory/claude-opus-5-5",
@@ -1229,9 +1229,9 @@ test("streaming to antigravity/gemini-3-flash and auto/* after cross-model tool 
 test("legacy static providers.magpie in models.json does not break per-protocol baseUrl, api or catalog metadata (#11)", async (t) => {
   const server = await serverFor(t);
   const fixture = setup(t, server.baseUrl);
-  // Simulate a legacy ~/.epi/pi/models.json with top-level /v1, openai-completions, and incomplete model entries
+  // Simulate a legacy ~/.paco/state/models.json with top-level /v1, openai-completions, and incomplete model entries
   writeFileSync(
-    join(fixture.epiHome, "pi", "models.json"),
+    join(fixture.pacoHome, "state", "models.json"),
     JSON.stringify({
       providers: {
         magpie: {

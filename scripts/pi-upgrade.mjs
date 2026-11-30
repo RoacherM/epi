@@ -194,15 +194,15 @@ export function bumpPatch(version) {
 /** Bumps package.json's version and npm-shrinkwrap.json's matching root version (so the lockfile
  * isn't visibly stale in the PR -- `npm ci` doesn't require this, but a release-ready PR shouldn't
  * ship an inconsistent lockfile), so a passing-gate PR is release-ready (docs/pi-upgrade-design.md
- * §5). `src/version.ts`'s `EPI_VERSION` now reads package.json at runtime (single source of truth --
+ * §5). `src/version.ts`'s `PACO_VERSION` now reads package.json at runtime (single source of truth --
  * a separate concurrent change), so there is nothing else to edit here. */
-export function bumpEpiVersion({ cwd, readFile = readFileSync, writeFile = writeFileSync }) {
+export function bumpPacoVersion({ cwd, readFile = readFileSync, writeFile = writeFileSync }) {
   const pkg = readPackageJson(cwd);
   const nextVersion = bumpPatch(pkg.version);
   pkg.version = nextVersion;
   writePackageJson(cwd, pkg, writeFile);
 
-  // Epi's only lock file, published with the package (docs/pi-upgrade-design.md §5); the gate's
+  // Paco's only lock file, published with the package (docs/pi-upgrade-design.md §5); the gate's
   // `npm install` already updated its dependencies. Missing is an error, not a skip.
   const lockPath = join(cwd, "npm-shrinkwrap.json");
   const lock = JSON.parse(readFile(lockPath, "utf8"));
@@ -235,7 +235,7 @@ function buildReport({
   gate,
   modelSnapshot,
   changelog,
-  epiVersion,
+  pacoVersion,
 }) {
   const lines = [
     "# Pi upgrade report",
@@ -249,8 +249,8 @@ function buildReport({
     );
   }
   lines.push(`- Gate: ${formatGateResult(gate)}`);
-  if (epiVersion !== undefined) {
-    lines.push(`- Epi version bumped to ${epiVersion} (package.json + npm-shrinkwrap.json)`);
+  if (pacoVersion !== undefined) {
+    lines.push(`- Paco version bumped to ${pacoVersion} (package.json + npm-shrinkwrap.json)`);
   }
   lines.push("", "## Model-visible changes", "");
   if (modelSnapshot === undefined) {
@@ -398,12 +398,12 @@ export function runPiUpgrade({
   const changelog =
     changelogText === undefined ? undefined : extractChangelogEntries(changelogText, oldPiVersion, newPiVersion);
 
-  let epiVersion;
+  let pacoVersion;
   if (gatePassed) {
-    epiVersion = bumpEpiVersion({ cwd, readFile, writeFile });
+    pacoVersion = bumpPacoVersion({ cwd, readFile, writeFile });
     const rebuild = exec("npm", ["run", "build"], { cwd });
     if (rebuild.status !== 0) {
-      throw new Error(`npm run build failed after bumping EPI_VERSION: ${rebuild.stderr || rebuild.stdout}`);
+      throw new Error(`npm run build failed after bumping PACO_VERSION: ${rebuild.stderr || rebuild.stdout}`);
     }
   }
 
@@ -412,7 +412,7 @@ export function runPiUpgrade({
     upgraded: gatePassed,
     gatePassed,
     modelVisibleChanged: modelSnapshot?.changed ?? false,
-    epiVersion,
+    pacoVersion,
     newPiVersion,
     reportHash: computeReportHash({ oldPiVersion, newPiVersion, gate }),
     report: buildReport({
@@ -421,7 +421,7 @@ export function runPiUpgrade({
       gate,
       modelSnapshot,
       changelog,
-      epiVersion,
+      pacoVersion,
     }),
   };
 }
@@ -457,7 +457,7 @@ function main() {
         upgraded: result.upgraded,
         gatePassed: result.gatePassed,
         modelVisibleChanged: result.modelVisibleChanged,
-        epiVersion: result.epiVersion,
+        pacoVersion: result.pacoVersion,
         newPiVersion: result.newPiVersion,
         reportHash: result.reportHash,
       },

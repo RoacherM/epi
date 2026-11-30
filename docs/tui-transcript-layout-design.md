@@ -10,7 +10,7 @@
 | # | 现象 | 原因（代码） | 影响 |
 |---|---|---|---|
 | 1 | 每一步前都有一行 `◆ Thought`，右边还有时间 | `assistant-block.ts` 每个思考段都画标题行，每条回复都带右侧时钟（`clock`） | 一轮 6 个工具调用就有 6 行 `Thought` + 6 个时间，信息最少的行最显眼 |
-| 2 | bash 调用行整行橙色、几乎每条都以 `cd /Users/…/epi &&` 开头、被截成 `…` | `mutating.ts` `renderCall` 把整条命令画成 `bashMode` 色，只取第一行 | 命令是最长、最亮的元素，压过了回答正文；真正有区别的部分被截掉 |
+| 2 | bash 调用行整行橙色、几乎每条都以 `cd /Users/…/paco &&` 开头、被截成 `…` | `mutating.ts` `renderCall` 把整条命令画成 `bashMode` 色，只取第一行 | 命令是最长、最亮的元素，压过了回答正文；真正有区别的部分被截掉 |
 | 3 | 每个 bash 下面单独一行 `exit 0` | 折叠态的结果就是一行状态 | 成功是常态，却占了一半的行数 |
 | 4 | 正文一行横跨整个终端（截图约 230 列） | 回答的 Markdown 按终端全宽排 | 长行难读；列表、段落的视线来回跨度过大 |
 | 5 | 代码块露出 ` ```text ` 和 ` ``` ` 两行 | Pi 的 Markdown 组件把围栏画成 `codeBlockBorder` 色的原文（`pi-tui/components/markdown.js:394,408`） | 像没渲染完 |
@@ -18,7 +18,7 @@
 | 7 | 思考的 `◆` 在第 1 列、工具的 `◆` 在第 3 列、正文在第 3 列 | 两套前缀宽度 | 左边缘参差，没有一条对齐线 |
 | 8 | 右下角 `↑156186k` | `chrome.ts` `formatTokens` 只有 K，没有 M | **缺陷**：156M 显示成 156186k |
 
-勘误（原型跑真实代码后发现）：上一版 §3 的"改前" mock 里第三条命令下面画了输出（`epi-0.1.21.tgz` 等），实际折叠态的 bash 永远只画 `exit 0`（`mutating.ts` `renderResult` 的 `!options.expanded` 分支）。HTML 稿的现状帧是真实输出，以它为准。
+勘误（原型跑真实代码后发现）：上一版 §3 的"改前" mock 里第三条命令下面画了输出（`paco-0.1.21.tgz` 等），实际折叠态的 bash 永远只画 `exit 0`（`mutating.ts` `renderResult` 的 `!options.expanded` 分支）。HTML 稿的现状帧是真实输出，以它为准。
 
 ## 2. 排版系统：五条规则
 
@@ -67,7 +67,7 @@
 
    ◆ $ env -u COLORTERM -u TERM_PROGRAM -u PI_OFFLINE TERM=xterm-256color sandbox-exec…  ✓ 2m21s
    ◆ $ git add test/startup-page.test.mjs && git commit -q -F - <<'EOF' · +8 lines    ✓ 11.6s
-   ◆ $ gh run watch 39588065878 --exit-status --interval 20 > /tmp/epi-release-run.log…  ✓ 12m11s
+   ◆ $ gh run watch 39588065878 --exit-status --interval 20 > /tmp/paco-release-run.log…  ✓ 12m11s
 ```
 
 回答里的 Markdown（改后）：围栏行删除、语言名 `text` 作暗色标签、代码按全宽不折行（正文仍按 76 列折行）、列表符号 `•`（muted）、行内代码 `#8fb3c0`。
@@ -82,7 +82,7 @@
 | D | 成功状态内联到调用行尾部：`✓` 与耗时都用 **dim**（评审修正：成功是常态，亮绿 `✓` 在连续调用里形成新的噪点，完成瞬间已有 400ms 流光反馈）；耗时用 `durationMs`（<1s 显示毫秒）；失败单独一行红色 `exit N · stderr 末行摘要`。****评审发现的硬前提**：实时路径 `transcript.ts` `toolEnded` 只透传 `event.result`，把 `tool_execution_end.durationMs`（事件顶层字段，`pi-agent-core/types.d.ts:491`）丢了——需要先把 `durationMs` 打通（`transcript.ts` / `tools/group.ts` / `tools/types.ts`）；合并不去魔改容器，直接在 `renderCall` 尾部拼状态，成功且折叠时 `renderResult` 返回空 | `transcript.ts`、`tools/group.ts`、`tools/types.ts`、`tools/mutating.ts` | 中 |
 | E | 节奏：连续工具调用（包括"只有工具调用的空消息"桥接的跨消息连排，复用 `group.ts` 的判定）0 空行；文字块与工具组之间 1 空行。**评审修正：改哪里不是 `transcript.ts`**——工具块之间的空行来自 Pi `ToolExecutionComponent.render` 硬塞的首行 `push("")`（`tool-execution.js:171`），且它的 `handleMouse` 写死 `y: event.y - 1` 跳过该行（:195）：要在 `ToolEntry.render` 里按前一个可见块裁掉首行空串，并在 `handleMouse` 里做 y 坐标补偿，否则点击展开失效；契约登记进 pi-internals.md + 回归测试 | `tools/group.ts`（`ToolEntry`） | 中 |
 | F | 正文 measure 76 列：**按段给宽度**——用 marked lexer 的**顶层 token** 切分（只切顶层 `code`/`table`，嵌在列表/引用里的不切，否则序号重置、缩进块被误判），各段各用一个 Pi `Markdown` 实例，正文段 76 + 2×paddingX、代码段全宽。原型已验证路径，但原型的行正则切分 + 写死 ` ```text ` 只是 mock 手段（丢语法高亮），实现必须用 AST + 保留 `lang` | `assistant-block.ts` 给 Markdown 的宽度 + 一个分段包装组件 | 中 |
-| G | 代码块围栏：`MarkdownTheme.codeBlockBorder` 覆盖（开围栏→暗色语言标签、闭围栏→空行），**返回文本必须短**——评审发现该行会被 `wrapTextWithAnsi` 折行，长哨兵/长标签在窄屏会泄漏残余字符到下一行；要删行则在分段包装组件里做，不用控制字符哨兵 | Epi 传给 `AssistantMessageComponent` 的 `MarkdownTheme` + 同上包装组件 | 中：依赖 Pi 用 `codeBlockBorder` 画围栏原文（`markdown.js:394,408`），登记进 pi-internals.md 并测试 |
+| G | 代码块围栏：`MarkdownTheme.codeBlockBorder` 覆盖（开围栏→暗色语言标签、闭围栏→空行），**返回文本必须短**——评审发现该行会被 `wrapTextWithAnsi` 折行，长哨兵/长标签在窄屏会泄漏残余字符到下一行；要删行则在分段包装组件里做，不用控制字符哨兵 | Paco 传给 `AssistantMessageComponent` 的 `MarkdownTheme` + 同上包装组件 | 中：依赖 Pi 用 `codeBlockBorder` 画围栏原文（`markdown.js:394,408`），登记进 pi-internals.md 并测试 |
 | H | 列表符号 `-` → `•` 并改 `muted`；`mdCode` → `#8fb3c0`（夜）/ `#4f6f7a`（日） | 同一个 `MarkdownTheme` 的 `listBullet(marker)`（`markdown.js:607-616`）；主题色在 `theme.ts`、tui-theme.md | 低；`listBullet` 登记进 pi-internals.md |
 | I | `formatTokens` 补上 M、B：`156M`、`1.2B` | `chrome.ts` | 无（缺陷修复，可独立先上） |
 | J | 左边缘网格：两种方案待拍板（见 §5-6）。**gutter 式**（原型当前实现）：标记列 3、内容列 5；**单轴式**（评审推荐）：`∴ ◆ ◈ ❯`、正文、`Worked for` 全部从第 3 列起排，工具文字因 `◆ ` 自然落在第 5 列，改动更小、80 列下不浪费列宽（Pi 的 `Markdown` paddingX 左右对称扣除，paddingX=5 会吃掉 10 列）。两条路都需要处理 `test/tui-thinking-parity.test.mjs` 的逐字节契约 | `assistant-block.ts`、`tools/block.ts`、`tools/group.ts`、`bash-block.ts`、`chrome.ts`（`❯` 对齐） | 中 |

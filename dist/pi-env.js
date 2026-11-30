@@ -1,17 +1,17 @@
-import { EpiConfigError } from "./errors.js";
-import { resolveEpiPaths } from "./paths.js";
+import { PacoConfigError } from "./errors.js";
+import { resolvePacoPaths } from "./paths.js";
 export const PI_ENV_RULES = {
-    PI_OFFLINE: { kind: "bridged", epi: "EPI_OFFLINE" },
-    PI_CODING_AGENT_SESSION_DIR: { kind: "bridged", epi: "EPI_SESSION_DIR" },
-    PI_TELEMETRY: { kind: "bridged", epi: "EPI_TELEMETRY" },
-    PI_CACHE_RETENTION: { kind: "bridged", epi: "EPI_CACHE_RETENTION" },
-    PI_OAUTH_CALLBACK_HOST: { kind: "bridged", epi: "EPI_OAUTH_CALLBACK_HOST" },
-    PI_HYPERLINKS: { kind: "bridged", epi: "EPI_HYPERLINKS" },
-    PI_IMAGE_PROTOCOL: { kind: "bridged", epi: "EPI_IMAGE_PROTOCOL" },
-    PI_TRUE_COLOR: { kind: "bridged", epi: "EPI_TRUE_COLOR" },
-    PI_TUI_ESC_TIMEOUT: { kind: "bridged", epi: "EPI_TUI_ESC_TIMEOUT" },
-    PI_CODING_AGENT_DIR: { kind: "epi-owned" },
-    PI_SKIP_VERSION_CHECK: { kind: "epi-owned" },
+    PI_OFFLINE: { kind: "bridged", paco: "PACO_OFFLINE" },
+    PI_CODING_AGENT_SESSION_DIR: { kind: "bridged", paco: "PACO_SESSION_DIR" },
+    PI_TELEMETRY: { kind: "bridged", paco: "PACO_TELEMETRY" },
+    PI_CACHE_RETENTION: { kind: "bridged", paco: "PACO_CACHE_RETENTION" },
+    PI_OAUTH_CALLBACK_HOST: { kind: "bridged", paco: "PACO_OAUTH_CALLBACK_HOST" },
+    PI_HYPERLINKS: { kind: "bridged", paco: "PACO_HYPERLINKS" },
+    PI_IMAGE_PROTOCOL: { kind: "bridged", paco: "PACO_IMAGE_PROTOCOL" },
+    PI_TRUE_COLOR: { kind: "bridged", paco: "PACO_TRUE_COLOR" },
+    PI_TUI_ESC_TIMEOUT: { kind: "bridged", paco: "PACO_TUI_ESC_TIMEOUT" },
+    PI_CODING_AGENT_DIR: { kind: "paco-owned" },
+    PI_SKIP_VERSION_CHECK: { kind: "paco-owned" },
     PI_PACKAGE_DIR: { kind: "cleared" },
     PI_SHARE_VIEWER_URL: { kind: "cleared" },
     PI_RADIUS_GATEWAY: { kind: "cleared" },
@@ -28,9 +28,9 @@ export const PI_ENV_RULES = {
     PI_SELF_UPDATE_COMMAND: { kind: "cleared" },
     PI_PROGRAM_STATUS: { kind: "cleared" },
     // Pi 1.4: remote clipboard (OSC 52) and the codemode worker limit. Both are user-facing knobs, so
-    // Epi's own names bridge them like every other user-facing switch (docs/cli-design.md §2.1).
-    PI_CLIPBOARD_OSC52: { kind: "bridged", epi: "EPI_CLIPBOARD_OSC52" },
-    PI_CODEMODE_MAX_WORKERS: { kind: "bridged", epi: "EPI_CODEMODE_MAX_WORKERS" },
+    // Paco's own names bridge them like every other user-facing switch (docs/cli-design.md §2.1).
+    PI_CLIPBOARD_OSC52: { kind: "bridged", paco: "PACO_CLIPBOARD_OSC52" },
+    PI_CODEMODE_MAX_WORKERS: { kind: "bridged", paco: "PACO_CODEMODE_MAX_WORKERS" },
 };
 /**
  * `PI_*` names that appear in Pi's code but are not inputs Pi reads: Pi writes them for child
@@ -53,7 +53,7 @@ export const PI_ENV_NOT_READ = [
     "PI_AI_VERSION",
     "PI_ATTRIBUTION",
     // Module constants of Pi's 3D logo easter egg (modes/interactive/components/easter-egg-3d.js), not
-    // process.env; Pi's own interactive mode only, which Epi does not run.
+    // process.env; Pi's own interactive mode only, which Paco does not run.
     "PI_LOGO_COLORS",
     "PI_LOGO_PIXELS",
     // Module constants in Pi 1.6's MCP OAuth helper (extensions/mcp/oauth.js), not process.env.
@@ -61,15 +61,15 @@ export const PI_ENV_NOT_READ = [
     "PI_CLIENT_METADATA_DOCUMENTS",
 ];
 /**
- * Clears every `PI_*` variable in PI_ENV_RULES, then copies each bridged `EPI_*` variable that is
- * set (even to "") onto Pi's name, so Pi applies its own semantics to Epi's value. Must run before
+ * Clears every `PI_*` variable in PI_ENV_RULES, then copies each bridged `PACO_*` variable that is
+ * set (even to "") onto Pi's name, so Pi applies its own semantics to Paco's value. Must run before
  * any Pi module is evaluated: some read their variable at import time (`PI_PACKAGE_DIR` in
  * config.js, `PI_TIMING` in timings.js, `PI_OAUTH_CALLBACK_HOST` in two OAuth flows). Child
  * processes spawned with `process.env` (task workers, hooks, tools) inherit the result.
  *
- * `PI_CODING_AGENT_DIR` is set to Epi's own agent dir here too, not only later before each run:
+ * `PI_CODING_AGENT_DIR` is set to Paco's own agent dir here too, not only later before each run:
  * Pi's utils/tools-manager.js fixes its managed fd/rg directory (`getBinDir()`) at import time, so
- * without this it would be `~/.pi/agent/bin`. An invalid EPI_HOME leaves it unset; the run then
+ * without this it would be `~/.pi/agent/bin`. An invalid PACO_HOME leaves it unset; the run then
  * fails on that error before any tool runs, while --help/--version still work.
  */
 export function isolatePiEnvironment(env) {
@@ -77,16 +77,16 @@ export function isolatePiEnvironment(env) {
         delete env[name];
     }
     for (const [name, rule] of Object.entries(PI_ENV_RULES)) {
-        if (rule.kind === "bridged" && env[rule.epi] !== undefined) {
-            env[name] = env[rule.epi];
+        if (rule.kind === "bridged" && env[rule.paco] !== undefined) {
+            env[name] = env[rule.paco];
         }
     }
     let agentDir;
     try {
-        agentDir = resolveEpiPaths(env).agentDir;
+        agentDir = resolvePacoPaths(env).agentDir;
     }
     catch (error) {
-        if (!(error instanceof EpiConfigError))
+        if (!(error instanceof PacoConfigError))
             throw error;
     }
     if (agentDir !== undefined)

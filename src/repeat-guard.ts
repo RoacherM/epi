@@ -8,7 +8,7 @@ function canonicalJson(value: unknown): string {
 }
 
 export const REPEAT_NOTE =
-  "[epi: This call and its result are byte-identical to the previous one. Repeating it cannot produce new information: change the approach, or stop and tell the user what blocks you.]";
+  "[paco: This call and its result are byte-identical to the previous one. Repeating it cannot produce new information: change the approach, or stop and tell the user what blocks you.]";
 
 export function rawResultKey(
   content: ReadonlyArray<{ type?: unknown; text?: unknown; data?: unknown; mimeType?: unknown }> | undefined,

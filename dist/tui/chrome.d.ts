@@ -53,7 +53,7 @@ export declare class UserMessageBlock implements Component {
     invalidate(): void;
 }
 /** Pi's WorkingIndicatorOptions (ui.setWorkingIndicator): custom frames drawn verbatim, `[]` hides
- * the indicator. Undefined means Epi's built-in rotating x (docs/tui-glyphs-design.md §7). */
+ * the indicator. Undefined means Paco's built-in rotating x (docs/tui-glyphs-design.md §7). */
 export interface WorkingIndicator {
     frames?: string[];
     intervalMs?: number;

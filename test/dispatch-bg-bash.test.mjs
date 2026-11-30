@@ -141,7 +141,7 @@ test("pi -p -e dispatch: the settle drain keeps a print run alive until a backgr
   mkdirSync(join(home, "agent"), { recursive: true });
   const run = spawnSync(join(repoRoot, "node_modules", ".bin", "pi"), [
     "-p", "--no-session", "-ne", "-e", join(repoRoot, "test", "fixtures", "dispatch-faux-bg.mjs"),
-    "-e", join(repoRoot, "dist", "extensions", "dispatch", "index.js"), "--model", "epi-faux/tools", "go",
+    "-e", join(repoRoot, "dist", "extensions", "dispatch", "index.js"), "--model", "paco-faux/tools", "go",
   ], { cwd: home, encoding: "utf8", timeout: 30_000, env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: join(home, "agent"), PI_OFFLINE: "1" } });
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /SAW-BG-EXIT/);
@@ -223,20 +223,20 @@ function registerDaemonCleanup(t) {
   };
 }
 
-test("epi -p keeps mode: 'daemon' servers alive across exit, logging without SIGPIPE, and subsequent startup reconcile", async (t) => {
+test("paco -p keeps mode: 'daemon' servers alive across exit, logging without SIGPIPE, and subsequent startup reconcile", async (t) => {
   const cleanup = registerDaemonCleanup(t);
-  const root = tempDir(t, "dispatch-epi-daemon-");
+  const root = tempDir(t, "dispatch-paco-daemon-");
   const home = join(root, "home");
-  const epiHome = join(home, ".epi");
+  const pacoHome = join(home, ".paco");
   const work = join(root, "work");
   const infoPath = cleanup.watchFile(join(work, "daemon-info.json"));
-  mkdirSync(epiHome, { recursive: true });
+  mkdirSync(pacoHome, { recursive: true });
   mkdirSync(work, { recursive: true });
-  writeFileSync(join(epiHome, "epi.json"), JSON.stringify({ version: 1, extensions: [fauxDaemonPath] }));
+  writeFileSync(join(pacoHome, "paco.json"), JSON.stringify({ version: 1, extensions: [fauxDaemonPath] }));
   const specPath = writeDaemonFixture(work, infoPath);
-  const env = { PATH: process.env.PATH, HOME: home, EPI_HOME: epiHome, EPI_OFFLINE: "1" };
+  const env = { PATH: process.env.PATH, HOME: home, PACO_HOME: pacoHome, PACO_OFFLINE: "1" };
 
-  const first = spawnSync(process.execPath, [cliPath, "--no-project", "--model", "epi-faux/daemon", "-p", `start-daemon ${specPath}`], {
+  const first = spawnSync(process.execPath, [cliPath, "--no-project", "--model", "paco-faux/daemon", "-p", `start-daemon ${specPath}`], {
     cwd: work, encoding: "utf8", timeout: 25_000, env,
   });
   assert.equal(first.status, 0, first.stderr);
@@ -245,7 +245,7 @@ test("epi -p keeps mode: 'daemon' servers alive across exit, logging without SIG
 
   const { pid, port } = JSON.parse(readFileSync(infoPath, "utf8"));
   cleanup.trackPid(pid);
-  assert.equal(isPidAlive(pid), true, "daemon must survive epi -p clean exit");
+  assert.equal(isPidAlive(pid), true, "daemon must survive paco -p clean exit");
 
   for (let i = 2; i <= 5; i += 1) {
     const res = await fetch(`http://127.0.0.1:${port}/after-exit-${i}`);
@@ -253,18 +253,18 @@ test("epi -p keeps mode: 'daemon' servers alive across exit, logging without SIG
     assert.equal(await res.text(), `ok:${i}`);
   }
 
-  // Second epi invocation in the SAME EPI_HOME (new session) runs reconcile() and must NOT reap the detached daemon:
-  const second = spawnSync(process.execPath, [cliPath, "--no-project", "--no-session", "--model", "epi-faux/daemon", "-p", "noop"], {
+  // Second paco invocation in the SAME PACO_HOME (new session) runs reconcile() and must NOT reap the detached daemon:
+  const second = spawnSync(process.execPath, [cliPath, "--no-project", "--no-session", "--model", "paco-faux/daemon", "-p", "noop"], {
     cwd: work, encoding: "utf8", timeout: 25_000, env,
   });
   assert.equal(second.status, 0, second.stderr);
   assert.match(second.stdout, /NOOP-OK/);
-  assert.equal(isPidAlive(pid), true, "subsequent epi startup must not reap detached daemon");
+  assert.equal(isPidAlive(pid), true, "subsequent paco startup must not reap detached daemon");
   const afterSecond = await fetch(`http://127.0.0.1:${port}/after-reconcile`);
   assert.equal(await afterSecond.text(), "ok:6");
 
   // Resuming the original session can still inspect post-exit logs and explicitly task_cancel the detached daemon:
-  const third = spawnSync(process.execPath, [cliPath, "--no-project", "--continue", "--model", "epi-faux/daemon", "-p", `resume-cancel ${bgId}`], {
+  const third = spawnSync(process.execPath, [cliPath, "--no-project", "--continue", "--model", "paco-faux/daemon", "-p", `resume-cancel ${bgId}`], {
     cwd: work, encoding: "utf8", timeout: 25_000, env,
   });
   assert.equal(third.status, 0, third.stderr);
@@ -281,7 +281,7 @@ test("pi -p -e dispatch exits without event-loop hang while detaching a running 
 
   const run = spawnSync(join(repoRoot, "node_modules", ".bin", "pi"), [
     "-p", "--no-session", "-ne", "-e", fauxDaemonPath,
-    "-e", join(repoRoot, "dist", "extensions", "dispatch", "index.js"), "--model", "epi-faux/daemon", `start-daemon ${specPath}`,
+    "-e", join(repoRoot, "dist", "extensions", "dispatch", "index.js"), "--model", "paco-faux/daemon", `start-daemon ${specPath}`,
   ], {
     cwd: home, encoding: "utf8", timeout: 15_000,
     env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: join(home, "agent"), PI_OFFLINE: "1" },

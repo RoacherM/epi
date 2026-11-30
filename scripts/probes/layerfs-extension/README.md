@@ -8,11 +8,11 @@
 node scripts/probes/layerfs-extension/run.mjs
 ```
 
-需要仓库已有 Node/Pi 依赖。无需 Docker、LayerFS、模型密钥或联网；打印 JSON 检查结果，断言失败以非零退出。临时 HOME/EPI_HOME、项目目录和 guard 日志运行结束后删除。
+需要仓库已有 Node/Pi 依赖。无需 Docker、LayerFS、模型密钥或联网；打印 JSON 检查结果，断言失败以非零退出。临时 HOME/PACO_HOME、项目目录和 guard 日志运行结束后删除。
 
 ## 组成
 
-- `extension.mjs`：只依赖 Pi 公共导出；注入 backend，覆盖 `read/write/edit/bash`，路由 `user_bash`，通过 `appendEntry` 记 checkpoint，监听 shutdown。不 import Epi 实现。
+- `extension.mjs`：只依赖 Pi 公共导出；注入 backend，覆盖 `read/write/edit/bash`，路由 `user_bash`，通过 `appendEntry` 记 checkpoint，监听 shutdown。不 import Paco 实现。
 - `run.mjs`：真实 Pi AgentSession + 本仓库的脚本化 faux provider + 内存文件 backend。通过正常 prompt/tool pipeline 执行预定调用，不调用真实模型。
 - shell 是固定几个测试命令的模拟器，绝不执行输入的真实命令。network guard 拒绝并记录主线程 fetch/TCP；此探针不启动子进程。
 
@@ -47,7 +47,7 @@ node scripts/probes/layerfs-extension/run.mjs
 
 - 真正的 LayerFS SDK、native addon、Store、FUSE、Docker 或崩溃持久性。
 - 容器内进程树终止、TERM→KILL、超时、二进制和图片传输、symlink/hardlink。
-- Epi Manifest 安装加载、真正的 Task worker 子进程、Review/Trace TUI 接入。
+- Paco Manifest 安装加载、真正的 Task worker 子进程、Review/Trace TUI 接入。
 - 重启恢复、磁盘回执持久性、加载失败与未知结果恢复。
 - 自动触发的宿主 shutdown/reload 流程：这里只显式派发事件验证 handler，不能据此承诺退出时一定回收。
 - 通用文件安全沙箱：fake backend 的词法路径检查不是软链接或容器权限实现。
@@ -56,11 +56,11 @@ node scripts/probes/layerfs-extension/run.mjs
 
 **单会话工具路由与检查点逻辑可以放在独立 Pi extension 中，Pi 内核不需要改。**
 
-但独立扩展不会自动接管 Epi 的 Task、Review 或 Trace：
+但独立扩展不会自动接管 Paco 的 Task、Review 或 Trace：
 
 - 当前 worker 自己装配扩展，必须显式接入；不能只在父会话装包。
-- Review 当前数据来源是写死的枚举；需要新的来源接入点，或扩展先提供自己的 `/layerfs` 子命令。不能抢注册 `/review`，Epi 会拒绝重名命令。
-- 自定义 checkpoint entry 可以先持久化，但专门的 Trace 展示和跳转仍需 Epi 消费它。
+- Review 当前数据来源是写死的枚举；需要新的来源接入点，或扩展先提供自己的 `/layerfs` 子命令。不能抢注册 `/review`，Paco 会拒绝重名命令。
+- 自定义 checkpoint entry 可以先持久化，但专门的 Trace 展示和跳转仍需 Paco 消费它。
 
 下一步优先验证真实 LayerFS 的取消/输出/二进制路径，再决定采用独立命名工具还是透明覆盖。不要因本 probe 通过而宣布 LayerFS runtime 已可用。
 

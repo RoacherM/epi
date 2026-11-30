@@ -1,11 +1,11 @@
 {
-  "name": "epi",
+  "name": "paco",
   "version": "0.2.10",
   "private": true,
   "description": "A customizable terminal coding agent built on Pi, with a focused TUI, skills, MCP, hooks, and isolated subagents.",
   "type": "module",
   "bin": {
-    "epi": "./dist/cli.js"
+    "paco": "./dist/cli.js"
   },
   "files": [
     "dist",

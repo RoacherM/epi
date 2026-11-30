@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>agy 双模型审查门禁 · Monitor/Task 收口 · 现存 Bug 修复 —— Epi 交互原型</title>
+<title>agy 双模型审查门禁 · Monitor/Task 收口 · 现存 Bug 修复 —— Paco 交互原型</title>
 <style>
 :root{
   color-scheme:dark;
@@ -57,7 +57,7 @@ textarea.notes{width:100%;min-height:74px;background:#0e0f11;color:#d4d4d8;borde
 </style></head><body><main>
 
 <h1>agy (Carbon + Argon) 审查门禁 · Monitor/Task 收口 · 现存 Bug 修复</h1>
-<p class="sub">Epi 交互与流程原型（决策 WF6）。先在下面点按试过、右边拍板选项，你明确同意后我们再动代码（<code>src/</code> 当前零改动）。</p>
+<p class="sub">Paco 交互与流程原型（决策 WF6）。先在下面点按试过、右边拍板选项，你明确同意后我们再动代码（<code>src/</code> 当前零改动）。</p>
 
 <div class="layout">
 <div>
@@ -84,7 +84,7 @@ textarea.notes{width:100%;min-height:74px;background:#0e0f11;color:#d4d4d8;borde
     <tr><th>环节</th><th>现状漏洞（0.2.4–HEAD 事故根因）</th><th>新设计（机器门禁）</th></tr>
     <tr>
       <td><b>审查 Harness</b></td>
-      <td><code>epi -p --provider magpie</code> 单模型审；作者在 <code>agy</code> 里用 Argon 写完又调 Argon 审，同模型盲区叠加。</td>
+      <td><code>paco -p --provider magpie</code> 单模型审；作者在 <code>agy</code> 里用 Argon 写完又调 Argon 审，同模型盲区叠加。</td>
       <td>改用 <code>agy --model &lt;id&gt; --dangerously-skip-permissions --disable-slash-commands --print-timeout 1200s -p "$prompt"</code>（已实测参数顺序），固定跑 <b><code>gemini-4-carbon-high</code> + <code>gemini-4-argon-high</code></b> 独立盲审。</td>
     </tr>
     <tr>
@@ -95,7 +95,7 @@ textarea.notes{width:100%;min-height:74px;background:#0e0f11;color:#d4d4d8;borde
     <tr>
       <td><b>分支与行数门禁</b></td>
       <td><code>dff2603</code> 直接绑在 <code>main</code> 裸提交；<code>7db3dd0</code> 单包 1,130 行靠环境变量绕过；<code>eslint.config.mjs</code> 全是 <code>warn</code>。</td>
-      <td><code>.githooks/pre-commit</code> 拦截 <code>main</code> 分支直接提交 <code>src/**</code> 并检查 <code>dist/</code> 同步；移除 <code>EPI_ALLOW_LARGE_DIFF</code> 后门；ESLint 复杂度规则升为 <code>error</code>。</td>
+      <td><code>.githooks/pre-commit</code> 拦截 <code>main</code> 分支直接提交 <code>src/**</code> 并检查 <code>dist/</code> 同步；移除 <code>PACO_ALLOW_LARGE_DIFF</code> 后门；ESLint 复杂度规则升为 <code>error</code>。</td>
     </tr>
   </table>
 
@@ -112,7 +112,7 @@ textarea.notes{width:100%;min-height:74px;background:#0e0f11;color:#d4d4d8;borde
       <td><b>第 2 包</b></td>
       <td><code>dev/fix-cli-magpie-paste</code></td>
       <td><code>src/providers/magpie.ts</code>、<code>src/host.ts</code>、<code>src/commands/mcp-cli.ts</code>、<code>src/update.ts</code>、<code>src/tui/paste-chips.ts</code> + <code>docs/pi-internals.md</code>（<b><code>src/</code> 约 170 行</b>）</td>
-      <td>① 修 Claude Turn-2 Prompt Cache 100% 失效；② 修 <code>epi --approve mcp list</code> 报错、<code>--no-project list/update</code> 误进聊天、<code>--approve --no-approve</code> 冲突放行；③ 修粘贴受限非图片路径偷发旧剪贴板截图；④ 补登记 <code>provider-startup.ts</code> 内部钩子（硬规则 ⑥）。</td>
+      <td>① 修 Claude Turn-2 Prompt Cache 100% 失效；② 修 <code>paco --approve mcp list</code> 报错、<code>--no-project list/update</code> 误进聊天、<code>--approve --no-approve</code> 冲突放行；③ 修粘贴受限非图片路径偷发旧剪贴板截图；④ 补登记 <code>provider-startup.ts</code> 内部钩子（硬规则 ⑥）。</td>
     </tr>
     <tr>
       <td><b>第 3 包</b></td>
@@ -300,11 +300,11 @@ function renderReviewScreen() {
   }
 
   if (state.reviewCase === "large_diff") {
-    legend.textContent = "复现 11-06 7db3dd0 事故：单包改动 1,130 行试图用 EPI_ALLOW_LARGE_DIFF=1 绕过。新 precheck 移除该环境变量后门，硬卡 ≤800 行，且 ESLint 复杂度升为 error。";
+    legend.textContent = "复现 11-06 7db3dd0 事故：单包改动 1,130 行试图用 PACO_ALLOW_LARGE_DIFF=1 绕过。新 precheck 移除该环境变量后门，硬卡 ≤800 行，且 ESLint 复杂度升为 error。";
     return [
-      `<span class="m">$ EPI_ALLOW_LARGE_DIFF=1 scripts/dev/run-review.sh precheck subagents-core main HEAD</span>`,
+      `<span class="m">$ PACO_ALLOW_LARGE_DIFF=1 scripts/dev/run-review.sh precheck subagents-core main HEAD</span>`,
       `<span class="e">✗ run-review.sh: src/**/*.ts 改动 1130 行，超过单次送审上限 800 行（硬规则 ③）。</span>`,
-      `<span class="o">  已移除 EPI_ALLOW_LARGE_DIFF 绕过开关；请按职责拆成 ≤800 行的独立提交包后再跑 precheck。</span>`,
+      `<span class="o">  已移除 PACO_ALLOW_LARGE_DIFF 绕过开关；请按职责拆成 ≤800 行的独立提交包后再跑 precheck。</span>`,
       ``,
       `<span class="m"># 同时在 ≤800 行包里，若新增/修改函数圈复杂度 &gt; 15 或单函数 &gt; 80 行：</span>`,
       `<span class="e">  src/extensions/task.ts:696:1  error  Function 'createTaskInlineExtension' has complexity 231 (max 15)</span>`,
@@ -366,7 +366,7 @@ function renderMonitorScreen() {
   const toolName = "monitor";
   const aliasNote = state.opts.d2 === "alias" ? "（兼容旧会话 Monitor 别名）" : "（仅小写 monitor）";
 
-  title.textContent = `epi · TUI 原型（${cols} 列）${aliasNote}`;
+  title.textContent = `paco · TUI 原型（${cols} 列）${aliasNote}`;
   right.innerHTML = `<span class="click bl" data-mc="tasks">[点此打开 /tasks]</span>`;
 
   if (state.monCase === "tasks") {
@@ -403,7 +403,7 @@ function renderMonitorScreen() {
         ].join("\n")
       : [
           padLine(`<span class="r">╭─</span> <span class="t">t1 · task (coder)</span> <span class="c">◐ turn 3 · running</span>`, "[← 返回 /tasks]", cols, 'data-mc="tasks"'),
-          `<span class="r">│</span>  <span class="m">Worktree: .epi/worktrees/t1 (+96 -114) · 300s 前台转后台已挂接 wakeOnSettle ✓</span>`,
+          `<span class="r">│</span>  <span class="m">Worktree: .paco/worktrees/t1 (+96 -114) · 300s 前台转后台已挂接 wakeOnSettle ✓</span>`,
           `<span class="r">│</span>  <span class="o">├─✓ read src/extensions/task.ts</span>`,
           `<span class="r">│</span>  <span class="o">├─✓ write src/extensions/task-notify.ts</span>`,
           `<span class="r">│</span>  <span class="c">╰─◐ bash node --test test/task-inline.test.mjs</span>`,
@@ -524,29 +524,29 @@ function renderBugfixScreen() {
 
   if (state.bugCase === "cli") {
     title.textContent = "3B · src/host.ts · 全局前置参数归一化分发";
-    legend.textContent = "复现 dff2603 只修了一半的前置 flag：alias epi='epi --approve' 下跑 epi mcp list 直接报错退出，--no-project list 误进 TUI 聊天。";
+    legend.textContent = "复现 dff2603 只修了一半的前置 flag：alias paco='paco --approve' 下跑 paco mcp list 直接报错退出，--no-project list 误进 TUI 聊天。";
     if (!after) {
       return [
-        `<span class="m">$ epi --approve mcp list</span>`,
-        `<span class="e">epi: Unknown mcp command "--approve".</span>   <span class="d"># exit 2！matchSubcommand 把 --approve 原样塞给了 argv[0]</span>`,
+        `<span class="m">$ paco --approve mcp list</span>`,
+        `<span class="e">paco: Unknown mcp command "--approve".</span>   <span class="d"># exit 2！matchSubcommand 把 --approve 原样塞给了 argv[0]</span>`,
         ``,
-        `<span class="m">$ epi --no-project list</span>`,
+        `<span class="m">$ paco --no-project list</span>`,
         `<span class="e">→ 未命中子命令，直接启动聊天把 "list" 当成 prompt 发给大模型！</span>`,
         ``,
-        `<span class="m">$ epi --approve --no-approve update</span>`,
+        `<span class="m">$ paco --approve --no-approve update</span>`,
         `<span class="e">→ parseUpdateArgs 静默放行互斥参数，未报冲突错误。</span>`,
       ].join("\n");
     }
     return [
       `<span class="m"># host.ts 在分发前统一提取并校验前置全局环境 flag（-a/--approve/-na/--no-approve/--no-project）：</span>`,
-      `<span class="m">$ epi --approve mcp list</span>`,
+      `<span class="m">$ paco --approve mcp list</span>`,
       `<span class="g">✓ 正常列出已配置的 MCP servers（exit 0）</span>`,
       ``,
-      `<span class="m">$ epi --no-project list</span>`,
-      `<span class="g">✓ 正常列出全局 extensions / skills / themes（忽略当前目录 .epi，exit 0）</span>`,
+      `<span class="m">$ paco --no-project list</span>`,
+      `<span class="g">✓ 正常列出全局 extensions / skills / themes（忽略当前目录 .paco，exit 0）</span>`,
       ``,
-      `<span class="m">$ epi --approve --no-approve update</span>`,
-      `<span class="a">epi: --approve and --no-approve cannot be used together</span>   <span class="d"># exit 2，与主 CLI 行为完全一致</span>`,
+      `<span class="m">$ paco --approve --no-approve update</span>`,
+      `<span class="a">paco: --approve and --no-approve cannot be used together</span>   <span class="d"># exit 2，与主 CLI 行为完全一致</span>`,
     ].join("\n");
   }
 
@@ -555,18 +555,18 @@ function renderBugfixScreen() {
   if (!after) {
     return [
       `<span class="m">Turn 1 Request (factory/claude-opus-5-5, tools=[bash, read, edit, ...]):</span>`,
-      `  system: [{ type: "text", text: "You are Epi...", cache_control: { type: "ephemeral" } }]`,
+      `  system: [{ type: "text", text: "You are Paco...", cache_control: { type: "ephemeral" } }]`,
       `  usage : cache_creation_input_tokens = <span class="o">18,420</span>`,
       ``,
       `<span class="m">Turn 2 Request (messages 里首次出现 assistant tool_use):</span>`,
-      `  system: [{ type: "text", text: "You are Epi...", cache_control: { type: "ephemeral" } },`,
+      `  system: [{ type: "text", text: "You are Paco...", cache_control: { type: "ephemeral" } },`,
       `           <span class="e">{ type: "text", text: "Values written like {{NAME_ab23cd45}}..." }</span>]  <span class="e">← Turn 2 突变！</span>`,
       `  usage : cache_read_input_tokens = <span class="e">0 (CACHE MISS! 整段 System + 全部 Tools 定义重新计费与首包延迟)</span>`,
     ].join("\n");
   }
   return [
     `<span class="m">Turn 1 Request (只要 payload.tools 非空或历史含 tool_use，第 1 轮起即稳定合入最后一个 text 块):</span>`,
-    `  system: [{ type: "text", text: "You are Epi...\\n\\nValues written like {{NAME_ab23cd45}}...",`,
+    `  system: [{ type: "text", text: "You are Paco...\\n\\nValues written like {{NAME_ab23cd45}}...",`,
     `             cache_control: { type: "ephemeral" } }]`,
     `  usage : cache_creation_input_tokens = <span class="o">18,442</span>`,
     ``,

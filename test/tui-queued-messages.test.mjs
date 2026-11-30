@@ -46,8 +46,8 @@ test("a string-content message is matched and claimed like any other, so the sec
 // after Alt+Up took the message back: the row held a raw "\n", so pi-tui's diff renderer lost track.
 test("queued bar: a multi-line message takes one row, its first line, and no row holds a newline", async () => {
   const { queuedMessagesBar } = await import("../dist/tui/chrome.js");
-  const { createEpiTheme } = await import("../dist/tui/theme.js");
-  const theme = createEpiTheme("dark");
+  const { createPacoTheme } = await import("../dist/tui/theme.js");
+  const theme = createPacoTheme("dark");
   const bar = queuedMessagesBar(theme, () => ({ steering: [], followUp: ["哦扣扣\n1. 我这边需要什么\n2. 还有什么"] }));
   for (const width of [40, 80, 120]) {
     const rows = bar.render(width);
