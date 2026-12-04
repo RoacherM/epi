@@ -14,7 +14,6 @@
 | 执行子代理 | 内置 `task` 工具 + `runner`（flash，只跑 `bash` 不改文件） | 跑全套测试、构建、基准，只回报结果与失败项 |
 | 审查子代理 | `agy` 并行盲审（`gemini-4-carbon-high` + `gemini-4-argon-high`），由 `scripts/review.sh` 转调全局评审执行器驱动 | 功能或重构完成（或触及高风险路径）合入 `main` 前盲审一次冻结副本 |
 
-- **本地 Git 钩子（`.githooks/pre-commit` 与 `.githooks/pre-merge-commit`，`core.hooksPath=.githooks`）**：转调 `scripts/review.sh hook-pre-commit`（读取 `.review.json`）：① 不允许在 `main` 直接提交 `src/**`；② 在 `main` 执行 `git merge --no-ff`（无论有无冲突）时均运行 `check-gate`，只改文档或测试直接放行，触及高风险路径或属功能/重构分支凭 `verified.sha` 放行，带 `test/**` 改动且未碰高风险路径的修复分支凭 `fix.sha` 放行；③ 提交 `src/**` 时检查无半暂存且 `dist/` 与构建产物一致。
 - **子代理（WF5）**：用内置 `task` 工具并发派发互不依赖的阅读或长命令，不再装 `npm:pi-subagents`。子代理默认 `rules: false`、`skills: false`（`src/assembly.ts`）；需要注入仓内开发规范与预加载技能时，在 `.paco/agents/<name>.md` 预设中声明 `rules: true`、`skills: vibe-coding,ub-mode` 并传 `agent: "<name>"`（通用裁剪参数 `tools`/`excludeTools`/`workspace`/`verifyCommand` 可直接随 `task` 调用传入）。
 
 ## 2. 任务闭环（合并原 N3 逐包评审与 N6 阶段终审）
@@ -26,17 +25,9 @@
 3. **一次全量评审**：带 `fix.sha` 的非高风险修复、纯文档或测试改动直接进合并；功能、重构及高风险改动跑 `scripts/review.sh start <id> HEAD` → `scripts/review.sh wait <id>` → `scripts/review.sh verify <id> HEAD` 签发 `verified.sha`（可按需先写自定义 `.dev/reviews/<id>/pack.md`，未写时由统一脚本自动生成）。
 4. **合并与实测**：`git merge --no-ff dev/<id>` 合入 `main`；界面改动在 Herdr 跑 [e2e-acceptance.md](e2e-acceptance.md) ★ 条目。
 
-## 3. 本仓评审参数（遵循 `vibe-coding` 统一评审规则）
+## 3. 本仓评审参数
 
-评审流程由 `vibe-coding` Skill 的「统一评审规则」和全局执行器 `~/.agents/skills/vibe-coding/scripts/review.sh` 统一规定，本仓不另立流程，参数均配在 `.review.json`：
-
-1. **预检命令（`precheck`）**：`scripts/dev/precheck.sh` 在冻结副本内依次执行 `npm run build`、`git diff --exit-code -- dist`、`tsc --noEmit --noUnusedLocals --noUnusedParameters`、`model-snapshot.mjs --diff`、改动 `src/**/*.ts` 的 ESLint + `sonarjs` 检查，以及禁网沙箱全套测试。
-2. **高风险路径（`highRisk`，触及任一路径时再小也审）**：
-   - **线协议 / IPC / MCP**：`src/noninteractive.ts`、`src/dispatch-paco-worker.ts`、`src/extensions/dispatch/**`、`src/extensions/dispatch-*`、`src/monitor-stream.ts`、`src/extensions/mcp.ts`、`src/commands/mcp-cli.ts`
-   - **凭证与环境隔离**：`src/commands/auth-cli.ts`、`src/providers/**`、`src/provider-startup.ts`、`src/provider-validation.ts`、`src/web/config.ts`、`src/isolate-pi-env.ts`、`src/pi-env.ts`
-   - **权限白名单、信任与门禁边界**：`src/bash-guard.ts`、`src/trust-prompt.ts`、`src/tui/project-guard.ts`、`src/manifest.ts`、`src/commands/manifest-cli.ts`、`src/skill-discovery.ts`、`src/hooks-config.ts`、`src/hooks-runtime.ts`、`src/extensions/hooks.ts`、`src/extensions/runtime.ts`、`.review.json`、`.githooks/**`、`scripts/review.sh`、`scripts/dev/{run-review.sh,precheck.sh,eslint.config.mjs}`
-   - **持久化、装配与自更新发版**：`src/paths.ts`、`src/project.ts`、`src/assembly.ts`、`src/host.ts`、`src/update.ts`、`scripts/release.mjs`、`install.sh`
-3. **分片、目录与修复确认**：非生成文件全量 diff 超过 2000 行时按 `.review.json` 的 `shards`（`tui`、`extensions`、`task`、`core`）自动切分并行双审；评审产物写 `.dev/reviews/<id>/`；非阻塞意见（P2/P3）记入 `docs/dogfood-issues.md`；阻塞修复跑过 `precheck <id>-r2 <fix-base> HEAD` 后，用 `scripts/review.sh confirm <id>-r2 <carbon|argon> <fix-base> HEAD` 由原阻塞模型单审修复 diff 与碰到的文件。
+评审流程由 `vibe-coding` Skill 的「统一评审规则」规定；本仓的预检命令、高风险路径、分片与评审目录都在 `.review.json`（`test/repo-hygiene.test.mjs` 校验其中每条路径仍然存在），不在这里重复。
 
 ## 4. 交接物与目录
 
@@ -44,15 +35,23 @@
 
 ## 5. 不可违反的约定
 
-- **硬规则（一票否决）**：① **配置不与 Pi 共享**（状态只在 `~/.paco/state`，不读写 `~/.pi/agent`、项目 `.pi/` 或用户 `PI_*`，固定传 `--no-approve`；skills 只走 `~/.agents/skills`、`~/.paco/skills`、受信 `.paco/skills` 和 Manifest；MCP 只走 Paco 的 `mcp.json`）；② **项目配置先信任后读取**；③ **不泄露密钥**；④ **失败可见**（不吞错、不静默兜底）；⑤ **对外只有 `paco`**（参数、子命令、帮助、报错全归 `paco`）；⑥ **Pi 内部接口**登记在 [pi-internals.md](pi-internals.md) 并配测试；⑦ **版本号唯一来源**是 `package.json`。
-- **扩展位置**：不做自动发现，只认 Manifest 声明（用户 `~/.paco/extensions/<名>/`、受信项目 `.paco/extensions/<名>/`）；不读取 Pi 自己的扩展目录（由 `test/ambient-isolation.test.mjs` 守卫）。
-- **Issue 账本（`docs/dogfood-issues.md`）**：编号 `D1…`，含级别、现象、复现、状态。P0 立刻修；P1 插到下一任务；P2 攒几条修；P3 空闲批量修。
+每条都由检查守着，改动碰到时看对应的测试：
+
+| 约定 | 守卫 |
+|---|---|
+| 配置不与 Pi 共享；扩展只认 Manifest，不自动发现 | `test/ambient-isolation.test.mjs`、`test/pi-env.test.mjs`、`test/skill-discovery.test.mjs` |
+| 项目配置先信任后读取 | `test/project-trust.test.mjs`、`test/trust-prompt.test.mjs` |
+| 不泄露密钥 | `test/hooks.test.mjs`（报错不复述密钥）、`test/magpie.test.mjs`、`test/mcp-cli.test.mjs` |
+| 失败可见（不吞错、不静默兜底） | `scripts/dev/ub-gate.mjs` |
+| 对外只有 `paco` | `test/foundation.test.mjs`、`test/naming.test.mjs` |
+| Pi 内部接口登记在 [pi-internals.md](pi-internals.md) | `test/pi-internals.test.mjs`、`test/pi-interface-inventory.test.mjs` |
+| 版本号唯一来源是 `package.json` | `test/repo-hygiene.test.mjs` |
+
+Issue 账本（`docs/dogfood-issues.md`）：编号 `D1…`，含级别、现象、复现、状态。P0 立刻修；P1 插到下一任务；P2 攒几条修；P3 空闲批量修。
 
 ## 6. Herdr 实测
 
-- 开/关分屏：按 `herdr` Skill 先用 `$HC_TERMINAL_ID` 从 `herdr-app ls` 反查自身 `pane`，调 `herdr-app do pane.split --direction right --pane <my-pane>` 开同 Tab 测试分屏（记下返回的 `pane` 与 `terminal`，不开新窗口/新 Tab、不碰用户正在用的终端），测完 `herdr-app do pane.close --pane <test-pane>` 关闭。
-- 启动与按键：对纯 shell 分屏加 `env -u HC_TERMINAL_ID hc send <term> "node dist/cli.js"` 启动；交互按键走 `hc keys <term> ctrl+o`、`hc keys <term> esc`、`hc keys <term> ctrl+d`（退出后等清理完成）。
-- 读屏与剪贴板：`hc read --lines 80 <term>` 读当前画面与回滚；粘贴图片用 `PACO_TEST_CLIPBOARD_FILE=<png>` 启动，不碰真实剪贴板（必须测系统剪贴板时先 `pbpaste` 备份、测完恢复）。
+分屏、按键与读屏操作按 `herdr` Skill。本仓特有的只有一条：粘贴图片用 `PACO_TEST_CLIPBOARD_FILE=<png>` 启动，不碰真实剪贴板。
 
 ## 7. 发版清单
 
