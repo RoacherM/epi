@@ -20,6 +20,10 @@ import { resolvePacoPaths } from "../dist/paths.js";
 const projectRoot = new URL("../", import.meta.url);
 const cliPath = new URL("../dist/cli.js", import.meta.url);
 
+// In-process preparePacoRun calls resolve skill roots from HOME; give them one that is not the user's.
+const isolatedHome = mkdtempSync(join(tmpdir(), "paco-foundation-isolated-"));
+test.after(() => rmSync(isolatedHome, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+
 test("Paco consumes only its own flags and preserves Pi arguments", () => {
   const parsed = parsePacoArgs([
     "--dry-run",
@@ -104,7 +108,7 @@ test("Pi arguments always disable ambient resources", () => {
 test("prepared run keeps Paco flags out of Pi argv", () => {
   const prepared = preparePacoRun(
     ["--dry-run", "--no-project", "--print", "hello"],
-    { PACO_HOME: "/tmp/paco-foundation" },
+    { PACO_HOME: "/tmp/paco-foundation", HOME: isolatedHome },
   );
 
   assert.equal(prepared.args.dryRun, true);
@@ -243,7 +247,7 @@ test("--use-theme and --tui-mode are rejected with Paco's reason, not forwarded 
 test("the benchmark entry's flags all parse and forward byte-for-byte (docs/development.md §20)", () => {
   const prepared = preparePacoRun(
     ["--mode", "json", "--no-session", "--no-approve", "-p", "hello"],
-    { PACO_HOME: "/tmp/paco-foundation" },
+    { PACO_HOME: "/tmp/paco-foundation", HOME: isolatedHome },
   );
   assert.deepEqual(prepared.piArgs, [
     ...BASE_PI_RESOURCE_ARGS,
