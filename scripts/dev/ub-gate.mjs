@@ -27,8 +27,9 @@ function findings(cwd, paths) {
   const run = spawnSync(ub, ["check", "--json", ...paths], { cwd, encoding: "utf8" });
   if (run.error !== undefined || (run.status !== 0 && run.status !== 1)) {
     console.error(`ub-gate: \`${ub} check\` did not run in ${cwd} (${run.error?.message ?? `exit ${run.status}`}).`);
-    console.error("  Install the ub-mode skill so `ub` is on PATH, or point UB_BIN at its scripts/ub.");
-    if (run.stderr) console.error(run.stderr.trim());
+    if (run.error !== undefined) console.error("  Install the ub-mode skill so `ub` is on PATH, or point UB_BIN at its scripts/ub.");
+    // `ub` reports its own failures ({"ok": false, "error": ...}) on stdout, tracebacks on stderr.
+    for (const output of [run.stdout, run.stderr]) if (output?.trim()) console.error(output.trim());
     process.exit(2);
   }
   try {

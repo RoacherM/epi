@@ -3,14 +3,14 @@
   "commitCheck": "bash scripts/dev/precheck.sh --commit-check",
   "forbidDirectMainCommit": false,
   "reviewDir": ".dev/reviews",
-  "issueFile": "docs/dogfood-issues.md",
+  "issueFile": ".dev/issues.md",
   "redactFiles": [
     ".env*",
     "**/.env*"
   ],
   "models": {
     "carbon": "gemini-4-carbon-high",
-    "argon": "gemini-4-argon-high"
+    "hydrogen": "gemini-4-hydrogen-high"
   },
   "highRisk": [
     "src/noninteractive.ts",
@@ -44,6 +44,8 @@
     "src/update.ts",
     "scripts/dev/run-review.sh",
     "scripts/dev/precheck.sh",
+    "scripts/dev/ub-gate.mjs",
+    "scripts/dev/test-sandbox.sb",
     "scripts/dev/eslint.config.mjs",
     "scripts/release.mjs",
     "install.sh"

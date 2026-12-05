@@ -35,6 +35,13 @@ test("ub-gate stops as 'did not run' when ub exits without a JSON report", (t) =
   assert.doesNotMatch(run.stderr, /SyntaxError/);
 });
 
+test("ub-gate shows the reason ub gives on stdout when it exits as an error", (t) => {
+  const run = fixture(t, `echo '{"ok": false, "error": "not a git repository"}'\nexit 2`)();
+  assert.equal(run.status, 2, run.stderr);
+  assert.match(run.stderr, /not a git repository/);
+  assert.doesNotMatch(run.stderr, /Install the ub-mode skill/);
+});
+
 test("ub-gate passes when ub reports the same findings as the base", (t) => {
   const run = fixture(t, `echo '{"errors": 0, "findings": []}'\nexit 0`)();
   assert.equal(run.status, 0, run.stderr);

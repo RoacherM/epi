@@ -62,16 +62,25 @@ run_with_timeout() {
 }
 
 if [[ -d ../before/.git ]]; then
-  base_tree=$(git -C ../before write-tree)
-  head_tree=$(git write-tree)
-  changed() { git diff --diff-filter=d --name-only "$base_tree" "$head_tree" -- "$@" || true; }
+  # Review layout with an exported base next to the frozen head.
+  base_ref=$(git -C ../before write-tree)
+  head_ref=$(git write-tree)
   ub_base=(--base-dir ../before)
+elif ! git rev-parse -q --verify HEAD >/dev/null && [[ -f $(git rev-parse --git-dir)/objects/info/alternates ]]; then
+  # Review snapshot (.dev/reviews/<id>/repo): no branches and an unborn HEAD; the index holds the
+  # frozen head and the objects come from the parent repository, where the base ref resolves.
+  parent_git=$(dirname "$(head -n 1 "$(git rev-parse --git-dir)/objects/info/alternates")")
+  base_ref=$(git --git-dir="$parent_git" rev-parse --verify "${1:-main}^{commit}")
+  head_ref=$(git write-tree)
+  ub_base=(--base-ref "$base_ref")
 else
   base_ref=${1:-main}
   head_ref=${2:-HEAD}
-  changed() { git diff --diff-filter=d --name-only "$base_ref" "$head_ref" -- "$@" || true; }
   ub_base=(--base-ref "$base_ref")
 fi
+# No `|| true`: a base or head git cannot resolve stops the precheck instead of reading as "no
+# changed files", which would skip the complexity lint and the ub gate.
+changed() { git diff --diff-filter=d --name-only "$base_ref" "$head_ref" -- "$@"; }
 changed_ts=$(changed ':(glob)src/**/*.ts')
 changed_checked=$(changed ':(glob)src/**/*.ts' ':(glob)test/**/*.mjs')
 
