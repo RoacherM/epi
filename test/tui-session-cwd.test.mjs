@@ -31,7 +31,7 @@ function fixture(t) {
   // Realpath immediately: macOS's tmpdir() is under a symlink, and the session header's cwd is
   // compared against SessionManager's own (realpath'd) reads of it.
   const root = realpathSync(mkdtempSync(join(tmpdir(), "paco-session-cwd-")));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const launchCwd = join(root, "launch");
   const sub = join(launchCwd, "sub");

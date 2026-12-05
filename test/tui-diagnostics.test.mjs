@@ -20,7 +20,7 @@ const fauxEcho = fileURLToPath(new URL("./fixtures/faux-echo.mjs", import.meta.u
 
 function runHarness(t, args, steps) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-diagnostics-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fauxEcho] }));
@@ -73,7 +73,7 @@ test("a --models scope warning also shows in the transcript on /new, not on stde
 // that trips all four, so a reordering shows up as a different first line.
 test("the TUI startup error lists services, extension and model diagnostics in that order, then the hint", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-diagnostics-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   const broken = join(root, "broken-extension.mjs");

@@ -14,7 +14,7 @@ const fauxMany = fileURLToPath(new URL("./fixtures/faux-many-files.mjs", import.
 
 function tempDir(t) {
   const dir = mkdtempSync(join(tmpdir(), "paco-review-page-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return dir;
 }
 

@@ -38,14 +38,21 @@ run_with_timeout() {
   return "$rc"
 }
 
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 eslint_dir=${PACO_ESLINT_DIR:-$HOME/.cache/paco-eslint}
 if [[ -d ../before/.git ]]; then
   base_tree=$(git -C ../before write-tree)
   head_tree=$(git write-tree)
-  changed_ts=$(git diff --diff-filter=d --name-only "$base_tree" "$head_tree" -- ':(glob)src/**/*.ts' || true)
+  changed() { git diff --diff-filter=d --name-only "$base_tree" "$head_tree" -- "$@" || true; }
+  ub_base=(--base-dir ../before)
 else
-  changed_ts=$(git diff --diff-filter=d --name-only "${1:-main}" "${2:-HEAD}" -- ':(glob)src/**/*.ts' || true)
+  base_ref=${1:-main}
+  head_ref=${2:-HEAD}
+  changed() { git diff --diff-filter=d --name-only "$base_ref" "$head_ref" -- "$@" || true; }
+  ub_base=(--base-ref "$base_ref")
 fi
+changed_ts=$(changed ':(glob)src/**/*.ts')
+changed_checked=$(changed ':(glob)src/**/*.ts' ':(glob)test/**/*.mjs')
 
 npm run build
 git diff --exit-code -- dist
@@ -64,10 +71,16 @@ if [[ -n $changed_ts ]]; then
   "$eslint_dir/node_modules/.bin/eslint" --config "$eslint_dir/eslint.config.mjs" $changed_ts
 fi
 
+if [[ -n $changed_checked ]]; then
+  # shellcheck disable=SC2086
+  node "$script_dir/ub-gate.mjs" "${ub_base[@]}" $changed_checked
+fi
+
 t0=$(date +%s)
+# The profile takes the real HOME with symlinks resolved; sandbox rules match resolved paths only.
 # shellcheck disable=SC2086
 ( unset PI_OFFLINE && run_with_timeout "${PACO_TEST_SUITE_TIMEOUT:-600}" \
-  sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip))(allow network-outbound (remote ip "localhost:*"))' \
+  sandbox-exec -D REAL_HOME="$(cd "$HOME" && pwd -P)" -f "$script_dir/test-sandbox.sb" \
   node --test --test-timeout="${PACO_TEST_TIMEOUT:-60000}" ${PACO_TEST_GLOB:-test/*.test.mjs} )
 elapsed=$(( $(date +%s) - t0 ))
 echo "full suite elapsed: ${elapsed}s"

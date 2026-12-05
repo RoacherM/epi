@@ -16,6 +16,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test test/*.test.mjs",
+    "precheck": "bash scripts/dev/precheck.sh",
     "benchmark": "node scripts/benchmark-adapter.mjs",
     "model-snapshot": "node scripts/model-snapshot.mjs",
     "pi:upgrade": "node scripts/pi-upgrade.mjs",

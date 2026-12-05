@@ -19,7 +19,7 @@ const harness = fileURLToPath(new URL("./fixtures/tui-harness.mjs", import.meta.
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "paco-skill-discovery-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   const pacoHome = join(home, ".paco");
@@ -167,7 +167,7 @@ test("paco list reports no discovered skill roots when none exist", (t) => {
 
 test("/reload picks up a skill created after startup", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-skill-reload-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const pacoHome = join(home, ".paco");
   mkdirSync(pacoHome, { recursive: true });

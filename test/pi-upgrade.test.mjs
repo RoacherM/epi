@@ -160,7 +160,7 @@ test("runPiUpgrade: already on the latest version exits 0 without touching packa
     assert.match(result.report, /already on 0\.87\.1/);
     assert.equal(readFileSync(join(cwd, "package.json"), "utf8"), before);
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -179,7 +179,7 @@ test("runPiUpgrade: a version published inside the safety window is not adopted 
     assert.match(result.report, /waiting for the 3-day/);
     assert.equal(readFileSync(join(cwd, "package.json"), "utf8"), before);
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -200,7 +200,7 @@ test("runPiUpgrade: --version bypasses the publish-age safety window", () => {
     assert.equal(result.exitCode, 0);
     assert.equal(result.upgraded, true);
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -214,7 +214,7 @@ test("runPiUpgrade: rejects a 'v'-prefixed --version before writing package.json
     );
     assert.equal(readFileSync(join(cwd, "package.json"), "utf8"), before);
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -249,7 +249,7 @@ test("runPiUpgrade: newer version, gate passes -> bumps Paco patch version", () 
     const installCall = calls[0];
     assert.ok(installCall.args.includes("--ignore-scripts"));
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -273,7 +273,7 @@ test("runPiUpgrade: runs cleanly against a package.json with no pi-mcp-adapter, 
     assert.equal(pkg.dependencies["pi-mcp-adapter"], undefined, "runPiUpgrade must never reintroduce pi-mcp-adapter");
     assert.equal(pkg.overrides, undefined, "no overrides entry should exist without an adapter to override");
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -305,7 +305,7 @@ test("runPiUpgrade: gate failure -> exit 1, report lists failing tests, no Paco 
     // ...but the Paco version itself is untouched, since the gate didn't pass.
     assert.equal(pkg.version, "0.1.4");
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -324,7 +324,7 @@ test("runPiUpgrade: --version pins to an exact requested version instead of the 
     const pkg = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
     assert.equal(pkg.dependencies["@earendil-works/pi-coding-agent"], "0.88.0");
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -341,7 +341,7 @@ test("runPiUpgrade: reads CHANGELOG.md entries between the two versions when the
     assert.match(result.report, /new thing/);
     assert.doesNotMatch(result.report, /old thing/);
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -352,7 +352,7 @@ test("runPiUpgrade: missing model-snapshot.mjs is reported, not fatal", () => {
     const result = runPiUpgrade({ cwd, registry, exec: fakeExec(true).exec, now: () => NOW });
     assert.match(result.report, /model-snapshot\.mjs does not exist yet/);
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -363,7 +363,7 @@ test("runPiUpgrade: a large minor-version jump is flagged in the report as notab
     const result = runPiUpgrade({ cwd, registry, exec: fakeExec(true).exec, now: () => NOW });
     assert.match(result.report, /12 minor versions at once/);
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -390,6 +390,6 @@ test("runPiUpgrade: a major-version bump (0.99.1 -> 1.0.0) says so instead of '9
     assert.match(result.report, /\*\*Major version upgrade \(0\.99\.1 → 1\.0\.0\)\*\*/);
     assert.doesNotMatch(result.report, /minor versions/);
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });

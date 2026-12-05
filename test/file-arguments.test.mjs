@@ -17,7 +17,7 @@ const ONE_PIXEL_PNG = Buffer.from(
 
 function tempDir(t) {
   const dir = mkdtempSync(join(tmpdir(), "paco-file-args-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return dir;
 }
 

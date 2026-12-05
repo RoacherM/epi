@@ -14,7 +14,7 @@ const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.met
 
 function runApp(t, extensions, steps, { env: extraEnv = {}, inspect } = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-keys-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions }));
@@ -174,7 +174,7 @@ const ONE_PIXEL_PNG = Buffer.from(
 
 test("Ctrl+G opening $EDITOR shows a notice for an image chip it drops from the prompt", (t) => {
   const clipboardDir = mkdtempSync(join(tmpdir(), "paco-editor-image-"));
-  t.after(() => rmSync(clipboardDir, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboardFile = join(clipboardDir, "clipboard.png");
   writeFileSync(clipboardFile, ONE_PIXEL_PNG);
   const { marks } = runApp(t, [fixture("faux-two-models.mjs")], [
@@ -204,7 +204,7 @@ test("a kitty-protocol key release does not run the shortcut a second time (one 
   // Ghostty/kitty/WezTerm send press and release for each key when the kitty keyboard protocol's
   // event-type flag is on (pi-tui asks for it). Ctrl+V here is CSI 118;5u; the release adds :3.
   const clipboardDir = mkdtempSync(join(tmpdir(), "paco-kitty-release-"));
-  t.after(() => rmSync(clipboardDir, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboardFile = join(clipboardDir, "clipboard.png");
   writeFileSync(clipboardFile, ONE_PIXEL_PNG);
   const { marks } = runApp(t, [fixture("faux-two-models.mjs")], [

@@ -83,7 +83,7 @@ function taskCapsule(fixture, overrides = {}) {
 
 function setup(t, baseUrl) {
   const home = mkdtempSync(join(tmpdir(), "paco-magpie-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const pacoHome = join(home, ".paco");
   mkdirSync(join(pacoHome, "state"), { recursive: true });
   return {

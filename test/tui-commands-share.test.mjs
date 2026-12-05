@@ -16,7 +16,7 @@ const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.met
 
 function runApp(t, extensions, steps, { path } = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-share-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions }));
@@ -42,7 +42,7 @@ function runApp(t, extensions, steps, { path } = {}) {
 /** A fake `gh` on its own PATH dir: real `gh` (if installed on the dev machine) never runs. */
 function fakeGh(t, script) {
   const dir = mkdtempSync(join(tmpdir(), "paco-fake-gh-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const path = join(dir, "gh");
   writeFileSync(path, script);
   chmodSync(path, 0o755);

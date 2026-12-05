@@ -58,7 +58,7 @@ function assertLinesFitWidth(lines, width) {
 
 test("read renderer fits widths 40, 80, 120 and follows grok-build content rules", async (t) => {
   const tempDir = mkdtempSync(join(tmpdir(), "paco-test-read-"));
-  t.after(() => rmSync(tempDir, { recursive: true, force: true }));
+  t.after(() => rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
   // CJK path with 15 lines of TypeScript code
   mkdirSync(join(tempDir, "项目"), { recursive: true });
@@ -130,7 +130,7 @@ test("read renderer: offset=1 (a common model default) does not make the collaps
   // Reproduces a real-terminal observation: the model called read with offset:1, and the
   // collapsed result echoed "path:1" -- identical to the call line -- instead of a line count.
   const tempDir = mkdtempSync(join(tmpdir(), "paco-test-read-offset1-"));
-  t.after(() => rmSync(tempDir, { recursive: true, force: true }));
+  t.after(() => rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   // Trailing newline on purpose: highlightCode wraps the resulting blank line in color codes,
   // which must still be trimmed as an empty line (see trimTrailingEmptyLines).
   writeFileSync(join(tempDir, "notes.md"), "line one\nline two\nline three\n");
@@ -149,7 +149,7 @@ test("read renderer: offset=1 (a common model default) does not make the collaps
 
 test("grep renderer fits widths 40, 80, 120 and follows grok-build content rules", async (t) => {
   const tempDir = mkdtempSync(join(tmpdir(), "paco-test-grep-"));
-  t.after(() => rmSync(tempDir, { recursive: true, force: true }));
+  t.after(() => rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
   mkdirSync(join(tempDir, "项目"), { recursive: true });
   writeFileSync(join(tempDir, "项目/测试.ts"), Array.from({ length: 12 }, (_, i) => `match_${i}_target`).join("\n"));
@@ -182,7 +182,7 @@ test("grep renderer fits widths 40, 80, 120 and follows grok-build content rules
 
 test("find renderer fits widths 40, 80, 120 and follows grok-build content rules", async (t) => {
   const tempDir = mkdtempSync(join(tmpdir(), "paco-test-find-"));
-  t.after(() => rmSync(tempDir, { recursive: true, force: true }));
+  t.after(() => rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
   mkdirSync(join(tempDir, "项目"), { recursive: true });
   for (let i = 0; i < 14; i++) {
@@ -216,7 +216,7 @@ test("find renderer fits widths 40, 80, 120 and follows grok-build content rules
 
 test("ls renderer fits widths 40, 80, 120 and follows grok-build content rules", async (t) => {
   const tempDir = mkdtempSync(join(tmpdir(), "paco-test-ls-"));
-  t.after(() => rmSync(tempDir, { recursive: true, force: true }));
+  t.after(() => rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
   mkdirSync(join(tempDir, "项目"), { recursive: true });
   for (let i = 0; i < 12; i++) {

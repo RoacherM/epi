@@ -29,7 +29,7 @@ function createProjectFixture(t) {
   mkdirSync(nestedCwd, { recursive: true });
   mkdirSync(projectPaco, { recursive: true });
   mkdirSync(realHome, { recursive: true });
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return { root, projectRoot, nestedCwd, projectPaco, pacoHome, realHome };
 }
 

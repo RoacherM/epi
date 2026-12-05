@@ -179,7 +179,7 @@ for (const [kind, value, opts = {}] of steps) {
     writeFileSync(value.path, value.content);
   }
   // Deletes a file or folder between steps, for views that must notice it is gone.
-  else if (kind === "rm") rmSync(value, { recursive: true, force: true });
+  else if (kind === "rm") rmSync(value, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   // Counts live processes matching `value.pattern` (a `pgrep -f` argument) mid-run, from outside
   // the app -- e.g. exactly one MCP stdio child surviving a /new or /reload (docs/mcp-design.md's
   // state checklist: connections must not leak or duplicate across a session-replacement path).

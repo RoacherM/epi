@@ -461,7 +461,7 @@ const registry = [
         assert.equal(await showsAfter(false), true, "a debounced autocomplete request no longer outlives later keystrokes (the D18 premise); re-check ChipEditor.removeChipFragments");
         assert.equal(await showsAfter(true), false, "Editor.setAutocompleteProvider() no longer cancels a pending autocomplete request");
       } finally {
-        rmSync(cwd, { recursive: true, force: true });
+        rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
       }
     },
   },
@@ -534,7 +534,7 @@ const registry = [
         assert.equal(added, false, "addMcpServerConfig no longer returns false for a brand-new entry");
         assert.equal(removeMcpServerConfig(path.join(dir, "written.json"), "wrote"), true, "removeMcpServerConfig no longer returns true after removing an entry it just added");
       } finally {
-        fs.rmSync(dir, { recursive: true, force: true });
+        fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
       }
     },
   },
@@ -895,7 +895,7 @@ const registry = [
         assert.equal(JSON.parse(readFile(join(agentDir, "settings.json"), "utf8")).deviceId, id);
         assert.equal(SettingsManager.create(dir, agentDir, { projectTrusted: false }).getOrCreateDeviceId(), id);
       } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
       }
     },
   },
@@ -924,7 +924,7 @@ const registry = [
         }
         assert.equal(splitReadNotice(await run({ path: "many.txt", offset: 2990 })).notice, undefined, "a complete read has no notice");
       } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
       }
     },
   },
@@ -1078,7 +1078,7 @@ function resolvePackageFromPi(name) {
 // module over two stand-in layouts: one copy loads, two copies throw.
 test("pi-tui.ts refuses to start when Pi and Paco resolve different pi-tui copies", async (t) => {
   const fixture = mkdtempSync(join(tmpdir(), "paco-pi-tui-copies-"));
-  t.after(() => rmSync(fixture, { recursive: true, force: true }));
+  t.after(() => rmSync(fixture, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const writePackage = (dir, name, body) => {
     mkdirSync(join(dir, "dist"), { recursive: true });
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name, type: "module", main: "dist/index.js" }));

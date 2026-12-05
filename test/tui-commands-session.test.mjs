@@ -12,7 +12,7 @@ const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.met
 
 function runApp(t, extensions, steps, { settings, inspect, env: extraEnv = {} } = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-session-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions }));
@@ -95,7 +95,7 @@ test("/copy and Ctrl+X refuse an empty last reply, as Pi's `!text` check does, a
   t.after(() => {
     if (previous === undefined) delete process.env.PACO_TEST_CLIPBOARD_FILE;
     else process.env.PACO_TEST_CLIPBOARD_FILE = previous;
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
   const shown = [];
   const host = {
@@ -145,7 +145,7 @@ test("/resume lists sessions from Paco's own agent dir and replays a previous on
 
 test("paco --resume opens the same selector at startup, without typing /resume, and replays the picked session", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-resume-flag-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fixture("faux-echo.mjs")] }));
@@ -191,7 +191,7 @@ test("paco --resume opens the same selector at startup, without typing /resume, 
 // "cancelled" (session-commands.ts's ResumeOutcome).
 test("paco --resume, given Esc at the selector, prints \"No session selected\" and exits, like Pi", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-resume-flag-esc-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fixture("faux-echo.mjs")] }));

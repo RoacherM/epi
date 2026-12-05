@@ -16,7 +16,7 @@ const fixtureServerPath = fileURLToPath(new URL("./fixtures/mcp-server.mjs", imp
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "paco-mcp-cli-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(home, { recursive: true });

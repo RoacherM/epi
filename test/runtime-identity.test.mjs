@@ -90,7 +90,7 @@ test("Paco runtime identity is always installed, with the prompt-forcing extensi
 test("the prompt-forcing extension is last in the inline list with every built-in extension declared", (t) => {
   const { assembly, identity } = fixture();
   const pacoHome = mkdtempSync(join(tmpdir(), "paco-inline-order-"));
-  t.after(() => rmSync(pacoHome, { recursive: true, force: true }));
+  t.after(() => rmSync(pacoHome, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const declared = Object.keys(BUILT_IN_EXTENSIONS);
   const extensions = buildInlineExtensions(
     {

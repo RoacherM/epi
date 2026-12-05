@@ -19,7 +19,7 @@ const cliPath = new URL("../dist/cli.js", import.meta.url);
 
 function createFixture(t) {
   const root = mkdtempSync(join(tmpdir(), "paco-manifest-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return root;
 }
 
@@ -140,7 +140,7 @@ test("dry-run exposes provenance without rule contents", (t) => {
   // Isolated HOME: a real ~/.agents/skills (docs/decisions.md S1 auto-discovery) must not affect
   // this run's exit status or output.
   const home = mkdtempSync(join(tmpdir(), "paco-manifest-home-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const secretRule = "PRIVATE_RULE_TEXT_MUST_NOT_APPEAR";
   writeFileSync(join(root, "RULES.md"), `${secretRule}\n`);
   writeFileSync(

@@ -1,0 +1,22 @@
+; Sandbox for the offline test suite (scripts/dev/precheck.sh). A test that breaks one of these
+; rules fails here with EPERM instead of quietly touching the machine it runs on.
+;   sandbox-exec -D REAL_HOME="$HOME" -f scripts/dev/test-sandbox.sb node --test ...
+(version 1)
+(allow default)
+
+; Offline: loopback only.
+(deny network-outbound (remote ip))
+(allow network-outbound (remote ip "localhost:*"))
+
+; Tests run against a temporary HOME / PACO_HOME. The real agent state is out of reach: no reads
+; (credentials, sessions) and no writes.
+(deny file-read* file-write*
+  (subpath (string-append (param "REAL_HOME") "/.paco"))
+  (subpath (string-append (param "REAL_HOME") "/.pi")))
+(deny file-write*
+  (subpath (string-append (param "REAL_HOME") "/.agents")))
+
+; The system clipboard belongs to the user; tests use PACO_TEST_CLIPBOARD_FILE.
+(deny process-exec
+  (literal "/usr/bin/pbcopy")
+  (literal "/usr/bin/pbpaste"))

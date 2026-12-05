@@ -51,7 +51,7 @@ function fixture(t) {
   // headers and findNearestProjectManifest both store/resolve realpaths, so comparisons below must
   // use the same canonical form the rest of the fixture is built from.
   const root = realpathSync(mkdtempSync(join(tmpdir(), "paco-project-guard-")));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const projectA = join(root, "projectA");
   const projectASub = join(projectA, "sub");
@@ -237,7 +237,7 @@ test("rpc switch_session and startup --session in print/rpc refuse another proje
   const server = await startMagpieServer();
   t.after(() => server.close());
   const root = realpathSync(mkdtempSync(join(tmpdir(), "paco-rpc-guard-")));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const pacoHome = join(root, ".paco");
   mkdirSync(join(pacoHome, "state"), { recursive: true });
   writeFileSync(join(pacoHome, "state", "models.json"), JSON.stringify({ providers: { other: { baseUrl: server.baseUrl + "/v1", api: "openai-completions", apiKey: "x", models: [{ id: "echo" }] } } }));

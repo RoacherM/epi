@@ -57,8 +57,6 @@
       "src/extensions/dispatch/**",
       "src/extensions/dispatch-*",
       "src/dispatch-*",
-      "src/task-*",
-      "src/worker*",
       "src/bash-guard*",
       "src/monitor-stream*",
       "test/dispatch*",

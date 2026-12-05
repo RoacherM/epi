@@ -18,7 +18,7 @@ const MODEL = ["--no-project", "--model", "paco-faux/echo"];
 
 function fixture(t, extensions = [fauxEcho]) {
   const root = mkdtempSync(join(tmpdir(), "paco-noninteractive-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(join(home, ".paco"), { recursive: true });

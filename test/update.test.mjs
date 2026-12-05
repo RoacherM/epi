@@ -28,7 +28,7 @@ function isolated(env) {
 
 function tempHome(t) {
   const home = mkdtempSync(join(tmpdir(), "paco-update-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return home;
 }
 

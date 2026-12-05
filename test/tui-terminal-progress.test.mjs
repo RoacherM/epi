@@ -15,7 +15,7 @@ const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.met
 
 function run(t, steps, { extension = "faux-echo.mjs", settings } = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-terminal-progress-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(join(home, ".paco", "state"), { recursive: true });

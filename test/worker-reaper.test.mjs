@@ -26,6 +26,12 @@ function isPidAlive(pid) {
   }
 }
 
+// An agent session that runs this suite exports its own dispatch cookie and ledgers; the guards
+// below must start from an empty chain, whatever shell launched the tests.
+for (const ambient of ["PI_DISPATCH_COOKIE", "PI_DISPATCH_PGID_LEDGER", "PI_DISPATCH_PARENT_PGID_LEDGER"]) {
+  delete process.env[ambient];
+}
+
 test(
   "prepareWorkerExecutionGuard records top-level bash PGID on /bin/bash, chains user BASH_ENV, and fast-fails GIT_EDITOR",
   { skip: process.platform === "win32" || !existsSync("/bin/bash") },
