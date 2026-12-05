@@ -3,6 +3,18 @@
 # Review orchestration, sharding, and merge gates live in vibe-coding/scripts/review.sh.
 set -euo pipefail
 
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+eslint_dir=${PACO_ESLINT_DIR:-$HOME/.cache/paco-eslint}
+eslint_install="mkdir -p \"$eslint_dir\" && (cd \"$eslint_dir\" && npm i eslint@9 typescript-eslint eslint-plugin-sonarjs)"
+
+# Complexity limits (scripts/dev/eslint.config.mjs) on the given src/ files.
+lint_complexity() {
+  local eslint_cfg="scripts/dev/eslint.config.mjs"
+  [[ -f $eslint_cfg ]] || eslint_cfg="../../../../scripts/dev/eslint.config.mjs"
+  cp -f "$eslint_cfg" "$eslint_dir/eslint.config.mjs"
+  "$eslint_dir/node_modules/.bin/eslint" --config "$eslint_dir/eslint.config.mjs" "$@"
+}
+
 if [[ ${1:-} == "--commit-check" ]]; then
   branch=$(git symbolic-ref --short -q HEAD || true)
   staged_src=$(git diff --cached --name-only -- 'src/**' || true)
@@ -25,6 +37,17 @@ if [[ ${1:-} == "--commit-check" ]]; then
     echo "  Stage updated build artifacts with: git add dist" >&2
     exit 1
   fi
+  # The complexity lint used to run only in the full precheck, which agents often skip before
+  # committing; run it on the staged .ts files here too.
+  staged_ts=$(git diff --cached --diff-filter=d --name-only -- ':(glob)src/**/*.ts')
+  if [[ -n $staged_ts ]]; then
+    if [[ -f $eslint_dir/node_modules/eslint/bin/eslint.js ]]; then
+      # shellcheck disable=SC2086
+      lint_complexity $staged_ts || { echo "[pre-commit] complexity lint failed: split the flagged functions." >&2; exit 1; }
+    else
+      echo "[pre-commit] complexity lint skipped: eslint not installed in $eslint_dir (npm run precheck requires it; install with: $eslint_install)" >&2
+    fi
+  fi
   exit 0
 fi
 
@@ -38,8 +61,6 @@ run_with_timeout() {
   return "$rc"
 }
 
-script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
-eslint_dir=${PACO_ESLINT_DIR:-$HOME/.cache/paco-eslint}
 if [[ -d ../before/.git ]]; then
   base_tree=$(git -C ../before write-tree)
   head_tree=$(git write-tree)
@@ -61,14 +82,11 @@ node scripts/model-snapshot.mjs --diff test/snapshots/model-visible.json
 
 if [[ -n $changed_ts ]]; then
   if [[ ! -f $eslint_dir/node_modules/eslint/bin/eslint.js ]]; then
-    echo "precheck.sh: eslint not found in $eslint_dir; install with: mkdir -p \"$eslint_dir\" && (cd \"$eslint_dir\" && npm i eslint@9 typescript-eslint eslint-plugin-sonarjs)" >&2
+    echo "precheck.sh: eslint not found in $eslint_dir; install with: $eslint_install" >&2
     exit 1
   fi
-  eslint_cfg="scripts/dev/eslint.config.mjs"
-  [[ -f $eslint_cfg ]] || eslint_cfg="../../../../scripts/dev/eslint.config.mjs"
-  cp -f "$eslint_cfg" "$eslint_dir/eslint.config.mjs"
   # shellcheck disable=SC2086
-  "$eslint_dir/node_modules/.bin/eslint" --config "$eslint_dir/eslint.config.mjs" $changed_ts
+  lint_complexity $changed_ts
 fi
 
 if [[ -n $changed_checked ]]; then

@@ -31,7 +31,15 @@ function findings(cwd, paths) {
     if (run.stderr) console.error(run.stderr.trim());
     process.exit(2);
   }
-  return JSON.parse(run.stdout).findings;
+  try {
+    return JSON.parse(run.stdout).findings;
+  } catch {
+    // `ub` exits 1 with a traceback and no JSON when it cannot start (e.g. its tree-sitter grammars
+    // are not cached and the download fails): that is "did not run", not a parse bug in this gate.
+    console.error(`ub-gate: \`${ub} check\` did not run in ${cwd} (no JSON report on stdout).`);
+    console.error((run.stderr ?? "").trim().split("\n").slice(-4).join("\n"));
+    process.exit(2);
+  }
 }
 
 function exportBase(ref) {

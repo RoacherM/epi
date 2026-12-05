@@ -50,6 +50,13 @@ test("src never spawns through an implicit shell", () => {
   assert.deepEqual(offenders, [], "spawn with an argv array (spawn/execFile), not a shell string");
 });
 
+test("AGENTS.md stays within its size budget", () => {
+  // 704 B when the ablation eval (.dev/tasks/prose-audit) found extra agent-facing text did not
+  // change outcomes; the budget leaves ~25% headroom.
+  const bytes = Buffer.byteLength(read("AGENTS.md"));
+  assert.ok(bytes <= 880, `AGENTS.md is ${bytes} B (budget 880 B): turn the rule into a check instead (a test, lint or precheck step)`);
+});
+
 test("local agent state (.paco/, .dev/, .pi/) is never tracked", () => {
   assert.deepEqual(tracked.filter((file) => /^\.(paco|dev|pi)\//.test(file)), []);
 });
