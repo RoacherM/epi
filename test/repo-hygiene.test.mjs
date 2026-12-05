@@ -57,7 +57,7 @@ test("local agent state (.paco/, .dev/, .pi/) is never tracked", () => {
 // Paths cited in current docs, source comments and tests must exist. KNOWN_DEAD is a ratchet:
 // it lists the references that were already dead when this check was added, and may only shrink.
 const CITING = /^(AGENTS\.md|README\.md|docs\/[^/]+\.md|docs\/guide\/.*\.md|src\/.*\.ts|test\/[^/]+\.mjs|scripts\/[^/]+\.(mjs|sh)|scripts\/dev\/.*)$/;
-const NOT_CITING = /^docs\/(amp-tui|grok-build-tui|sol-pi)-research\.md$|^docs\/pi-community-extensions\.md$|^test\/repo-hygiene\.test\.mjs$/;
+const NOT_CITING = /^test\/repo-hygiene\.test\.mjs$/;
 const CITED = /(?<![\w/.@-])((?:docs|src|test|scripts)\/[A-Za-z0-9_./-]+\.(?:md|ts|mjs|sh|json|html))(?![\w/-])/g;
 const ILLUSTRATIVE = new Set(["src/a.ts", "src/b.ts", "src/big.ts", "src/index.ts", "src/app.ts", "src/foo.ts", "docs/project.ts"]);
 const KNOWN_DEAD = JSON.parse(read("test/snapshots/dead-references.json"));

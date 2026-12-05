@@ -7,7 +7,7 @@
 - **改动**：这次会话里 agent 改过的文件，每个文件的 diff。
 - **文件**：三栏文件浏览，查看代码、渲染后的 Markdown、图片和视频。
 
-它是内置扩展 `paco:preview`，只在交互界面里加载，模型看不到它。设计见 [preview-design.md](../preview-design.md)。
+它是内置扩展 `paco:preview`，只在交互界面里加载，模型看不到它。设计见 [preview-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/preview-design.md)。
 
 当前版本：**0.4.0**（扩展有自己的版本号，和 Paco 的版本分开，见文末的更新记录）。0.4.0 起同一扩展也提供 `/review`，见 [Review](review.md)。
 
@@ -122,7 +122,7 @@
 
 ## 给其他扩展用：播放器
 
-你自己的扩展可以借用 `/preview` 的视频播放器，在自己的界面里放视频。preview 给的是一个画好的面板：你给视频地址，它给你画好的行；按键和鼠标交给它。设计见 [preview-design.md](../preview-design.md) 第 5 节。
+你自己的扩展可以借用 `/preview` 的视频播放器，在自己的界面里放视频。preview 给的是一个画好的面板：你给视频地址，它给你画好的行；按键和鼠标交给它。设计见 [preview-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/preview-design.md) 第 5 节。
 
 ### 怎么拿到
 
