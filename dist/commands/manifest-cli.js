@@ -567,15 +567,16 @@ export async function runConfigCommand(argv) {
     if (local)
         assertProjectTrustedFor(process.cwd(), approveOverride);
     const target = local ? projectTarget(process.cwd()) : globalTarget();
+    // Checked before the file is created: a usage error leaves the Manifest as it was.
+    const editorCommand = process.env.VISUAL || process.env.EDITOR;
+    if (!editorCommand) {
+        throw new PacoConfigError("Set $VISUAL or $EDITOR to edit the Manifest with `paco config`");
+    }
     if (!existsSync(target.path)) {
         mkdirSync(dirname(target.path), { recursive: true });
         writeFileSync(target.path, `${JSON.stringify({ version: 1 }, null, 2)}\n`);
     }
     const before = readFileSync(target.path, "utf8");
-    const editorCommand = process.env.VISUAL || process.env.EDITOR;
-    if (!editorCommand) {
-        throw new PacoConfigError("Set $VISUAL or $EDITOR to edit the Manifest with `paco config`");
-    }
     const [editor, ...editorArgs] = editorCommand.split(" ");
     const exitCode = await new Promise((resolvePromise) => {
         const child = spawn(editor, [...editorArgs, target.path], { stdio: "inherit" });
