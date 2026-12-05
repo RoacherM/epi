@@ -31,7 +31,7 @@ function writeSessionFile(path, cwd) {
 
 test("header, /trust's cwd, and !pwd all agree after switching to a session in a different cwd", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-cwd-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fixture("switch-cwd-extension.mjs")] }));

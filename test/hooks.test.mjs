@@ -30,7 +30,7 @@ const fakeWorker = fileURLToPath(
 
 function createFixture(t) {
   const root = mkdtempSync(join(tmpdir(), "paco-hooks-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return root;
 }
 

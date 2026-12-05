@@ -24,7 +24,7 @@ const longPrompt = "word ".repeat(8000);
 
 function makeHome(t) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-quit-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco", "state"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [hangingCompact] }));

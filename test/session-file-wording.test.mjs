@@ -18,7 +18,7 @@ const echoExtension = fileURLToPath(new URL("./fixtures/faux-echo.mjs", import.m
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "paco-session-wording-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const cwd = join(root, "work");
   mkdirSync(join(home, ".paco"), { recursive: true });

@@ -3,6 +3,18 @@
 # Review orchestration, sharding, and merge gates live in vibe-coding/scripts/review.sh.
 set -euo pipefail
 
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+eslint_dir=${PACO_ESLINT_DIR:-$HOME/.cache/paco-eslint}
+eslint_install="mkdir -p \"$eslint_dir\" && (cd \"$eslint_dir\" && npm i eslint@9 typescript-eslint eslint-plugin-sonarjs)"
+
+# Complexity limits (scripts/dev/eslint.config.mjs) on the given src/ files.
+lint_complexity() {
+  local eslint_cfg="scripts/dev/eslint.config.mjs"
+  [[ -f $eslint_cfg ]] || eslint_cfg="../../../../scripts/dev/eslint.config.mjs"
+  cp -f "$eslint_cfg" "$eslint_dir/eslint.config.mjs"
+  "$eslint_dir/node_modules/.bin/eslint" --config "$eslint_dir/eslint.config.mjs" "$@"
+}
+
 if [[ ${1:-} == "--commit-check" ]]; then
   branch=$(git symbolic-ref --short -q HEAD || true)
   staged_src=$(git diff --cached --name-only -- 'src/**' || true)
@@ -25,6 +37,17 @@ if [[ ${1:-} == "--commit-check" ]]; then
     echo "  Stage updated build artifacts with: git add dist" >&2
     exit 1
   fi
+  # The complexity lint used to run only in the full precheck, which agents often skip before
+  # committing; run it on the staged .ts files here too.
+  staged_ts=$(git diff --cached --diff-filter=d --name-only -- ':(glob)src/**/*.ts')
+  if [[ -n $staged_ts ]]; then
+    if [[ -f $eslint_dir/node_modules/eslint/bin/eslint.js ]]; then
+      # shellcheck disable=SC2086
+      lint_complexity $staged_ts || { echo "[pre-commit] complexity lint failed: split the flagged functions." >&2; exit 1; }
+    else
+      echo "[pre-commit] complexity lint skipped: eslint not installed in $eslint_dir (npm run precheck requires it; install with: $eslint_install)" >&2
+    fi
+  fi
   exit 0
 fi
 
@@ -38,14 +61,28 @@ run_with_timeout() {
   return "$rc"
 }
 
-eslint_dir=${PACO_ESLINT_DIR:-$HOME/.cache/paco-eslint}
 if [[ -d ../before/.git ]]; then
-  base_tree=$(git -C ../before write-tree)
-  head_tree=$(git write-tree)
-  changed_ts=$(git diff --diff-filter=d --name-only "$base_tree" "$head_tree" -- ':(glob)src/**/*.ts' || true)
+  # Review layout with an exported base next to the frozen head.
+  base_ref=$(git -C ../before write-tree)
+  head_ref=$(git write-tree)
+  ub_base=(--base-dir ../before)
+elif ! git rev-parse -q --verify HEAD >/dev/null && [[ -f $(git rev-parse --git-dir)/objects/info/alternates ]]; then
+  # Review snapshot (.dev/reviews/<id>/repo): no branches and an unborn HEAD; the index holds the
+  # frozen head and the objects come from the parent repository, where the base ref resolves.
+  parent_git=$(dirname "$(head -n 1 "$(git rev-parse --git-dir)/objects/info/alternates")")
+  base_ref=$(git --git-dir="$parent_git" rev-parse --verify "${1:-main}^{commit}")
+  head_ref=$(git write-tree)
+  ub_base=(--base-ref "$base_ref")
 else
-  changed_ts=$(git diff --diff-filter=d --name-only "${1:-main}" "${2:-HEAD}" -- ':(glob)src/**/*.ts' || true)
+  base_ref=${1:-main}
+  head_ref=${2:-HEAD}
+  ub_base=(--base-ref "$base_ref")
 fi
+# No `|| true`: a base or head git cannot resolve stops the precheck instead of reading as "no
+# changed files", which would skip the complexity lint and the ub gate.
+changed() { git diff --diff-filter=d --name-only "$base_ref" "$head_ref" -- "$@"; }
+changed_ts=$(changed ':(glob)src/**/*.ts')
+changed_checked=$(changed ':(glob)src/**/*.ts' ':(glob)test/**/*.mjs')
 
 npm run build
 git diff --exit-code -- dist
@@ -54,20 +91,23 @@ node scripts/model-snapshot.mjs --diff test/snapshots/model-visible.json
 
 if [[ -n $changed_ts ]]; then
   if [[ ! -f $eslint_dir/node_modules/eslint/bin/eslint.js ]]; then
-    echo "precheck.sh: eslint not found in $eslint_dir; install with: mkdir -p \"$eslint_dir\" && (cd \"$eslint_dir\" && npm i eslint@9 typescript-eslint eslint-plugin-sonarjs)" >&2
+    echo "precheck.sh: eslint not found in $eslint_dir; install with: $eslint_install" >&2
     exit 1
   fi
-  eslint_cfg="scripts/dev/eslint.config.mjs"
-  [[ -f $eslint_cfg ]] || eslint_cfg="../../../../scripts/dev/eslint.config.mjs"
-  cp -f "$eslint_cfg" "$eslint_dir/eslint.config.mjs"
   # shellcheck disable=SC2086
-  "$eslint_dir/node_modules/.bin/eslint" --config "$eslint_dir/eslint.config.mjs" $changed_ts
+  lint_complexity $changed_ts
+fi
+
+if [[ -n $changed_checked ]]; then
+  # shellcheck disable=SC2086
+  node "$script_dir/ub-gate.mjs" "${ub_base[@]}" $changed_checked
 fi
 
 t0=$(date +%s)
+# The profile takes the real HOME with symlinks resolved; sandbox rules match resolved paths only.
 # shellcheck disable=SC2086
 ( unset PI_OFFLINE && run_with_timeout "${PACO_TEST_SUITE_TIMEOUT:-600}" \
-  sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip))(allow network-outbound (remote ip "localhost:*"))' \
+  sandbox-exec -D REAL_HOME="$(cd "$HOME" && pwd -P)" -f "$script_dir/test-sandbox.sb" \
   node --test --test-timeout="${PACO_TEST_TIMEOUT:-60000}" ${PACO_TEST_GLOB:-test/*.test.mjs} )
 elapsed=$(( $(date +%s) - t0 ))
 echo "full suite elapsed: ${elapsed}s"

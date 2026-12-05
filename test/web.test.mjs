@@ -23,7 +23,7 @@ const NOW = new Date(2026, 9, 22, 15, 40).getTime();
 
 function home(t) {
   const dir = mkdtempSync(join(tmpdir(), "paco-web-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return dir;
 }
 

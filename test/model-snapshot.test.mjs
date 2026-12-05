@@ -51,7 +51,7 @@ test("--out writes exactly what stdout would print", () => {
     assert.equal(toStdout.status, 0, toStdout.stderr);
     assert.equal(readFileSync(outPath, "utf8"), toStdout.stdout);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -65,7 +65,7 @@ test("--diff against a snapshot of itself prints NO MODEL-VISIBLE CHANGES and ex
     assert.equal(diffed.status, 0, diffed.stderr);
     assert.equal(diffed.stdout, "NO MODEL-VISIBLE CHANGES\n");
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -82,7 +82,7 @@ test("--diff against a changed baseline reports a diff and still exits 0 (report
     assert.match(diffed.stdout, /systemPrompt \(baseline\)/);
     assert.match(diffed.stdout, /tools \(baseline\)/);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -107,7 +107,7 @@ test("--diff names an unchanged section instead of printing an empty patch for i
     assert.match(toolsOnly.stdout, /^systemPrompt: unchanged$/m);
     assert.doesNotMatch(toolsOnly.stdout, /systemPrompt \(baseline\)/);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 

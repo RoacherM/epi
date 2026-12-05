@@ -13,7 +13,7 @@ const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.met
 
 function runApp(t, steps, env = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-ext-dialogs-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({
@@ -80,7 +80,7 @@ test("a dialog's timeout and abort signal close it with the fallback; an already
 
 test("a dialog closed by its timeout gives the prompt its keys back (e2e K1: Shift+Tab, Ctrl+V)", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-ext-dialogs-clip-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboard = join(root, "clipboard.txt");
   writeFileSync(clipboard, "PASTED-AFTER-DIALOG");
   const { marks } = runApp(t, [

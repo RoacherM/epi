@@ -22,7 +22,7 @@ const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.met
 
 test("/new failing after teardown is fatal: the alt screen is left cleanly and the process exits non-zero, naming the failure", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-fatal-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   const result = spawnSync(process.execPath, ["--import", fixture("second-session-throws.mjs"), harnessPath], {
@@ -69,7 +69,7 @@ function writeSessionFile(path, cwd) {
 // interactive-mode.js ~5271-5311, and handleFatalRuntimeError, ~1557); passes after.
 test("/import failing after teardown is fatal: the alt screen is left cleanly and the process exits non-zero, naming the failure", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-fatal-import-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   const sessionFile = join(root, "imported.jsonl");
@@ -106,14 +106,14 @@ test("/import failing after teardown is fatal: the alt screen is left cleanly an
 
 test("/switchto a session whose cwd no longer exists offers to continue in the current cwd instead of failing", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-fatal-missing-cwd-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const gone = join(root, "gone");
   mkdirSync(join(home, ".paco"), { recursive: true });
   mkdirSync(gone, { recursive: true });
   const sessionFile = join(root, "gone-session.jsonl");
   writeSessionFile(sessionFile, gone);
-  rmSync(gone, { recursive: true, force: true });
+  rmSync(gone, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fixture("switchto-extension.mjs")] }));
 
   const result = spawnSync(process.execPath, [harnessPath], {
@@ -149,14 +149,14 @@ test("/switchto a session whose cwd no longer exists offers to continue in the c
 
 test("/switchto a session whose cwd no longer exists, cancelled, leaves the current session usable", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-fatal-missing-cwd-cancel-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const gone = join(root, "gone");
   mkdirSync(join(home, ".paco"), { recursive: true });
   mkdirSync(gone, { recursive: true });
   const sessionFile = join(root, "gone-session.jsonl");
   writeSessionFile(sessionFile, gone);
-  rmSync(gone, { recursive: true, force: true });
+  rmSync(gone, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fixture("switchto-extension.mjs")] }));
 
   const result = spawnSync(process.execPath, [harnessPath], {

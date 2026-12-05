@@ -17,7 +17,7 @@ const fauxTwoModels = fileURLToPath(new URL("./fixtures/faux-two-models.mjs", im
 
 function fixture(t, settings) {
   const root = mkdtempSync(join(tmpdir(), "paco-model-scope-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(join(home, ".paco"), { recursive: true });

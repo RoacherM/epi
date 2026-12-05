@@ -16,7 +16,7 @@ const hasGit = spawnSync("git", ["--version"]).status === 0;
 
 function repo(t) {
   const dir = mkdtempSync(join(tmpdir(), "paco-review-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const git = (...args) => execFileSync("git", ["-C", dir, ...args], { stdio: "pipe", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } });
   git("init", "-q");
   git("config", "user.email", "t@example.com");
@@ -84,7 +84,7 @@ test("status parsing keeps paths with spaces and dots", { skip: !hasGit }, (t) =
 
 test("the ledger source compares the recorded before against disk, and a format-only change stays listed", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "paco-review-ledger-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const ledger = new ChangeLedger();
   writeFileSync(join(dir, "f.txt"), "one\ntwo\n");
   ledger.onAgentStart();

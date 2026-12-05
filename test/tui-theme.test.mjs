@@ -24,7 +24,7 @@ test("appearance follows COLORFGBG and defaults to dark", () => {
 test("Pi's components and Paco's own Theme instance draw identical colors", (t) => {
   // Pi components read the global theme that initTheme loads from the JSON files Paco writes.
   const agentDir = mkdtempSync(join(tmpdir(), "paco-theme-"));
-  t.after(() => rmSync(agentDir, { recursive: true, force: true }));
+  t.after(() => rmSync(agentDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const script = `
     import { getMarkdownTheme } from "@earendil-works/pi-coding-agent";
     import { installPacoTheme } from "./dist/tui/theme.js";

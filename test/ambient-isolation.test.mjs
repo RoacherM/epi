@@ -14,7 +14,7 @@ const fauxDriver = fileURLToPath(new URL("./fixtures/faux-echo.mjs", import.meta
 
 function runProbe(t, extraArgs, { withMcp = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-ambient-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   const marks = join(root, "marks");
@@ -79,7 +79,7 @@ for (const [name, extraArgs] of [
   test(`a project .pi/mcp.json override does not enable a Paco MCP server ${name}`, (t) => {
     const run = (enabledByPaco) => {
       const root = mkdtempSync(join(tmpdir(), "paco-mcp-override-"));
-      t.after(() => rmSync(root, { recursive: true, force: true }));
+      t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
       const home = join(root, "home");
       const project = join(root, "project");
       const mark = join(root, "started");
@@ -121,7 +121,7 @@ for (const [name, extraArgs] of [
 // the system prompt it received back as the reply.
 test("a skill discovered from ~/.agents/skills is visible to the model on the piMain path", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-ambient-skill-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(join(home, ".paco"), { recursive: true });
@@ -153,7 +153,7 @@ for (const [name, extraArgs] of [
 ]) {
   test(`project .pi/settings.json does not apply at runtime ${name}`, (t) => {
     const root = mkdtempSync(join(tmpdir(), "paco-pi-settings-"));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
+    t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
     const home = join(root, "home");
     const project = join(root, "project");
     mkdirSync(join(home, ".paco"), { recursive: true });

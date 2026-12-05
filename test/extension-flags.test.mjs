@@ -17,7 +17,7 @@ const flagExtension = fileURLToPath(new URL("./fixtures/flag-extension.mjs", imp
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "paco-extension-flags-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(join(home, ".paco"), { recursive: true });
@@ -113,7 +113,7 @@ test("paco --help lists a Manifest extension's registered flags under Extension 
 
 test("paco --help has no Extension options section when nothing registers a flag", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-extension-flags-none-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   const result = spawnSync(process.execPath, [cliPath, "--help"], {

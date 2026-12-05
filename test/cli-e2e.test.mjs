@@ -13,7 +13,7 @@ const cliPath = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "paco-cli-e2e-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(home, { recursive: true });
@@ -264,7 +264,7 @@ test("paco install --offline skips the npm/git existence check, honouring the fl
 test("paco install's git ref parsing splits on @ (not #), matching Pi's splitRef", async (t) => {
   const { runInstallCommand } = await import("../dist/commands/manifest-cli.js");
   const home = mkdtempSync(join(tmpdir(), "paco-git-ref-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const cases = [
     ["git:github.com/earendil-works/pi-mono@main", { type: "git", url: "https://github.com/earendil-works/pi-mono" }],
     ["git:https://github.com/earendil-works/pi-mono@v1.2.3", { type: "git", url: "https://github.com/earendil-works/pi-mono" }],
@@ -349,7 +349,7 @@ test("paco install succeeds when the (fake) git command reports success", (t) =>
 test("paco install distinguishes git/npm missing from PATH from a failed lookup", (t) => {
   const f = fixture(t);
   const emptyBin = mkdtempSync(join(tmpdir(), "paco-empty-bin-"));
-  t.after(() => rmSync(emptyBin, { recursive: true, force: true }));
+  t.after(() => rmSync(emptyBin, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const result = runNoOffline(f, ["install", "git:github.com/user/repo"], { PATH: emptyBin });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /git is not on PATH/);

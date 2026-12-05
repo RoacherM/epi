@@ -24,7 +24,7 @@ function decodedSessionData(htmlPath) {
 
 function runApp(t, extensions, steps, { cwd, home: providedHome, args } = {}) {
   const root = cwd === undefined ? mkdtempSync(join(tmpdir(), "paco-tui-export-")) : undefined;
-  if (root !== undefined) t.after(() => rmSync(root, { recursive: true, force: true }));
+  if (root !== undefined) t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const launchCwd = cwd ?? root;
   const home = providedHome ?? join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
@@ -98,7 +98,7 @@ test("/import with no path shows usage instead of throwing", (t) => {
 
 test("/import refuses a session file whose cwd belongs to a different project", (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "paco-tui-import-guard-")));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const projectA = join(root, "projectA");
   const projectB = join(root, "projectB");

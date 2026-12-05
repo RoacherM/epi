@@ -80,7 +80,7 @@ const SYSTEM_ONLY_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
 
 function createFixture(t, version = pacoVersion) {
   const root = mkdtempSync(join(tmpdir(), "paco-installer-test-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const binDir = join(root, "bin");
   const installDir = join(root, "paco-install");

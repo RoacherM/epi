@@ -21,7 +21,7 @@ const theme = createPacoTheme("dark");
 /** Loads the real extension and returns its registered tools, keyed by name. */
 function loadTools(t) {
   const pacoHome = mkdtempSync(join(tmpdir(), "paco-task-ext-"));
-  t.after(() => rmSync(pacoHome, { recursive: true, force: true }));
+  t.after(() => rmSync(pacoHome, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const extension = createPacoDispatchExtension({
     pacoHome,
     projectAgentsDir: undefined,

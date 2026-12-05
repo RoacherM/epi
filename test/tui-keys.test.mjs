@@ -19,7 +19,7 @@ const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.met
 
 function runApp(t, extensions, steps, settings) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-keys-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions }));
@@ -39,7 +39,7 @@ function runApp(t, extensions, steps, settings) {
 
 test("Pi's key map loads from its package file and becomes pi-tui's global map", (t) => {
   const agentDir = mkdtempSync(join(tmpdir(), "paco-keys-"));
-  t.after(() => rmSync(agentDir, { recursive: true, force: true }));
+  t.after(() => rmSync(agentDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const keybindings = installKeybindings(agentDir);
   assert.equal(keybindings.matches(CTRL_L, "app.model.select"), true);
   assert.equal(keybindings.matches("\x1b", "app.interrupt"), true);
@@ -48,7 +48,7 @@ test("Pi's key map loads from its package file and becomes pi-tui's global map",
 
 test("keybindings.json is read from Paco's agent dir", (t) => {
   const agentDir = mkdtempSync(join(tmpdir(), "paco-keys-"));
-  t.after(() => rmSync(agentDir, { recursive: true, force: true }));
+  t.after(() => rmSync(agentDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   writeFileSync(join(agentDir, "keybindings.json"), JSON.stringify({ "app.model.select": "ctrl+q" }));
   const keybindings = installKeybindings(agentDir);
   assert.equal(keybindings.matches(CTRL_Q, "app.model.select"), true);
@@ -58,7 +58,7 @@ test("keybindings.json is read from Paco's agent dir", (t) => {
 // Decision K1 keeps Ctrl+P for the command palette, so Paco ships Pi's model-cycle ids unbound.
 test("model cycling is unbound by default, bindable in keybindings.json, and stays unbound after reload", (t) => {
   const agentDir = mkdtempSync(join(tmpdir(), "paco-keys-"));
-  t.after(() => rmSync(agentDir, { recursive: true, force: true }));
+  t.after(() => rmSync(agentDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const keybindings = installKeybindings(agentDir);
   assert.deepEqual(keybindings.getKeys("app.model.cycleForward"), []);
   assert.deepEqual(keybindings.getKeys("app.model.cycleBackward"), []);

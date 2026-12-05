@@ -100,4 +100,4 @@ npm test
 
 需要让 Paco 加载本仓库开发规则时，可将 [开发配置模板](../../examples/development/paco.json) 复制到本地 `.paco/paco.json` 后显式信任项目；已有配置请手动合并，勿覆盖。模板路径以目标 `.paco/` 为基准，只引用 `AGENTS.md`（其余文档按需读取）；运行时 `.paco/` 不提交。
 
-开发文档：[产品与架构](../development.md) · [开发流程](../dev-workflow.md) · [设计决策](../decisions.md) · [端到端验收](../e2e-acceptance.md)。根目录 [AGENTS.md](../../AGENTS.md) 是给开发代理的简短入口，不是自动生效的 Paco 运行配置。
+开发文档：[产品与架构](https://github.com/RoacherM/epi/blob/v0.3.1/docs/development.md) · [开发流程](https://github.com/RoacherM/epi/blob/v0.3.1/docs/dev-workflow.md) · [设计决策](https://github.com/RoacherM/epi/blob/v0.3.1/docs/decisions.md) · [端到端验收](https://github.com/RoacherM/epi/blob/v0.3.1/docs/e2e-acceptance.md)。根目录 [AGENTS.md](../../AGENTS.md) 是给开发代理的简短入口，不是自动生效的 Paco 运行配置。

@@ -17,7 +17,7 @@ const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.met
 // `setup(root, home)` plants files before the run; `args` replaces `--list-models` (e.g. with `-p`).
 function runPacoIn(t, extensions, { args = ["--list-models"], setup, timeout = 30_000 } = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-list-models-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const pacoHome = join(home, ".paco");
   mkdirSync(pacoHome, { recursive: true });
@@ -38,7 +38,7 @@ function listModels(t, extensions, extraArgs = [], options = {}) {
 
 function holdLoopExtension(t) {
   const dir = mkdtempSync(join(tmpdir(), "paco-list-models-hold-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const extension = join(dir, "hold.mjs");
   writeFileSync(extension, "export default function () { setInterval(() => {}, 1000); }\n");
   return extension;
@@ -74,7 +74,7 @@ test("--list-models reports a failed provider registration on stderr and exits 1
 
 test("--list-models reports an extension that fails to load and exits 1, like -p (D48)", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-list-models-ext-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const extension = join(root, "throws.mjs");
   writeFileSync(extension, 'export default function () { throw new Error("boom at load"); }\n');
   const result = listModels(t, [extension]);
@@ -90,7 +90,7 @@ test("--list-models reports an extension that fails to load and exits 1, like -p
 // as the built-in failing; Pi's raw error alone does not say how to turn the built-in off.
 test("--list-models says how to turn off a built-in that a third-party tool clashes with (D61)", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-list-models-clash-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const extension = join(root, "todo.mjs");
   writeFileSync(
     extension,
@@ -110,7 +110,7 @@ test("--list-models says how to turn off a built-in that a third-party tool clas
 // D61: Pi applies the settings' httpProxy in every mode (main.js), before any extension loads.
 test("--list-models applies the httpProxy from Paco's settings.json, like -p and the TUI (D61)", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-list-models-proxy-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const extension = join(root, "proxy-probe.mjs");
   writeFileSync(
     extension,

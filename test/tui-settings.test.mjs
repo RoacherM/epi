@@ -14,7 +14,7 @@ const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.met
  * the same settings.json. */
 function makeEnv(t, { extension = "faux-echo.mjs", settings } = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-settings-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(join(home, ".paco", "state"), { recursive: true });
@@ -484,7 +484,7 @@ test("Fullscreen wheel scrolling sets lines per wheel event at once and at start
 test("Paco's items match Pi's SettingsSelectorComponent: same order, labels, descriptions and values", async (t) => {
   // Pi's modules find their theme files under PI_CODING_AGENT_DIR; never let them look in ~/.pi.
   const agentDir = mkdtempSync(join(tmpdir(), "paco-settings-drift-"));
-  t.after(() => rmSync(agentDir, { recursive: true, force: true }));
+  t.after(() => rmSync(agentDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   process.env.PI_CODING_AGENT_DIR = agentDir;
   // Pi's getShowHardwareCursor reads PI_HARDWARE_CURSOR, Paco's value never does; compare the two
   // with it unset so the developer's environment can't make them differ.

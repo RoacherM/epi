@@ -26,7 +26,7 @@ function filesUnder(dir) {
 
 function run(t, env = {}, { mcp = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-prompt-identity-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const pacoHome = join(home, ".paco");
   const project = join(root, "project");

@@ -110,7 +110,7 @@ test("projectTrustOptions: no parent-folder option at the filesystem root", () =
 
 function tempAgentDir(t) {
   const dir = mkdtempSync(join(tmpdir(), "paco-trust-store-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return dir;
 }
 

@@ -24,7 +24,7 @@ const fauxEdit = fileURLToPath(new URL("./fixtures/faux-edit-tool.mjs", import.m
 
 function tempDir(t) {
   const dir = mkdtempSync(join(tmpdir(), "paco-preview-changes-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return dir;
 }
 

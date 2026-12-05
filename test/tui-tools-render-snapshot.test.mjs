@@ -19,7 +19,7 @@ import { findRenderers, grepRenderers, lsRenderers, readRenderers } from "../dis
 
 // read highlights through Pi's global theme; install Paco's into a throwaway agent dir so both agree.
 const agentDir = mkdtempSync(join(tmpdir(), "paco-render-snapshot-"));
-process.on("exit", () => rmSync(agentDir, { recursive: true, force: true }));
+process.on("exit", () => rmSync(agentDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 const theme = installPacoTheme(agentDir, "dark");
 
 const fg = (color, text) => theme.fg(color, text);

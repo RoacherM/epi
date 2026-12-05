@@ -24,7 +24,7 @@ test("Rules and Skills stay in Paco assembly instead of fixed Pi arguments", (t)
   // Isolated HOME: this run's assembly.skills is asserted to have exactly the one declared root
   // below, which the real ~/.agents/skills (docs/decisions.md S1 auto-discovery) would break.
   const home = mkdtempSync(join(tmpdir(), "paco-rules-skills-home-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const prepared = preparePacoRun(
     ["--no-project", "--print", "acceptance"],
     { HOME: home, PACO_HOME: fixtureRoot },
@@ -45,7 +45,7 @@ test("Rules and Skills stay in Paco assembly instead of fixed Pi arguments", (t)
 test("dry-run reports resource paths but never Rules content", (t) => {
   // Isolated HOME (same reason as the test above).
   const home = mkdtempSync(join(tmpdir(), "paco-rules-skills-home-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const result = spawnSync(process.execPath, [cliPath, "--no-project", "--dry-run"], {
     cwd: dirname(packageRoot),
     encoding: "utf8",
@@ -65,7 +65,7 @@ test("dry-run reports resource paths but never Rules content", (t) => {
  * skill, `probe-skill-two`) and R3.md are there for a later Manifest to switch to. */
 function failedRefreshFixture(t) {
   const root = mkdtempSync(join(tmpdir(), "paco-failed-reload-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const pacoHome = join(home, ".paco");
   mkdirSync(join(pacoHome, "skills-two", "probe-skill-two"), { recursive: true });

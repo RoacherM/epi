@@ -18,7 +18,7 @@ const fauxEcho = fileURLToPath(new URL("./fixtures/faux-echo.mjs", import.meta.u
 
 function brokenExtensionHome(t) {
   const root = mkdtempSync(join(tmpdir(), "paco-ext-load-failure-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   const broken = join(root, "broken-extension.mjs");
@@ -103,7 +103,7 @@ async function newSessionKeepsRunning(tui, marker) {
 // /new it shows the error in the transcript and keeps running, and so does Paco (review F1 of B5).
 test("an extension that fails to load on /new is shown in the transcript and the TUI keeps running", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-ext-load-failure-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const flag = join(root, "BREAK");
   const flaky = join(root, "flaky.mjs");
   writeFileSync(flaky, `import { existsSync } from "node:fs";
@@ -123,7 +123,7 @@ export default function () { if (existsSync(${JSON.stringify(flag)})) throw new 
 // fatal at startup only, like Pi's; on /new they are notices and the TUI keeps running.
 test("--model and --api-key errors caused by a provider failing on /new are shown and the TUI keeps running", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-ext-load-failure-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const flag = join(root, "BREAK");
   const provider = join(root, "flaky-provider.mjs");
   writeFileSync(provider, `import { existsSync } from "node:fs";

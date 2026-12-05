@@ -34,7 +34,7 @@ async function fakeExa(t) {
 /** The harness, run async so the fake API in this process can answer. */
 function runApp(t, { steps, env = {}, setup }) {
   const root = mkdtempSync(join(tmpdir(), "paco-web-tui-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fauxWeb] }));

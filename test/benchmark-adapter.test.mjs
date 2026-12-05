@@ -137,7 +137,7 @@ test("benchmark adapter emits reproducible isolated trial artifacts without glob
       .map((line) => JSON.parse(line));
     assert.equal(events.at(-1).type, "agent_settled");
   } finally {
-    rmSync(fixture.fixtureRoot, { recursive: true, force: true });
+    rmSync(fixture.fixtureRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -199,7 +199,7 @@ test("benchmark adapter maps Harness, model, infra, and grader failures", () => 
     assert.equal(grader.metadata.result.failureCategory, "grader");
     assert.equal(grader.metadata.grader.exitCode, 9);
   } finally {
-    rmSync(fixture.fixtureRoot, { recursive: true, force: true });
+    rmSync(fixture.fixtureRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -226,7 +226,7 @@ test("D86: a settled cancellation is neither success nor harness failure, for bo
       if (category === "cancelled") assert.deepEqual(run.metadata.grader, { status: "not-run" }, "cancelled trials must not be graded");
     }
   } finally {
-    rmSync(fixture.fixtureRoot, { recursive: true, force: true });
+    rmSync(fixture.fixtureRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -251,7 +251,7 @@ test("D86: real Paco and Pi cancellation streams receive the same benchmark clas
       assert.match(readFileSync(join(trial.outputDir, "events.jsonl"), "utf8"), /"stopReason":"aborted"/);
     }
   } finally {
-    rmSync(fixture.fixtureRoot, { recursive: true, force: true });
+    rmSync(fixture.fixtureRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -267,6 +267,6 @@ test("benchmark adapter ignores the operator's PI_PACKAGE_DIR", () => {
     assert.equal(trial.result.status, 0, trial.result.stderr);
     assert.equal(trial.metadata.versions.pi, PI_VERSION);
   } finally {
-    rmSync(fixture.fixtureRoot, { recursive: true, force: true });
+    rmSync(fixture.fixtureRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });

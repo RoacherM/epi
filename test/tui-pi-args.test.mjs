@@ -17,7 +17,7 @@ const slowSessionStart = fileURLToPath(new URL("./fixtures/slow-session-start-ex
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "paco-pi-args-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(join(home, ".paco"), { recursive: true });
@@ -154,7 +154,7 @@ test("--fork --session-id naming an existing local session is refused, like Pi",
 
 function runHarness(t, extensions, args, steps) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-initial-msg-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions }));
@@ -186,7 +186,7 @@ test('paco "hello" sends it as the first prompt without any typing', (t) => {
 
 test('paco @file.txt inlines the file into the first prompt (docs/cli-design.md §2)', (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-file-arg-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fauxEcho] }));

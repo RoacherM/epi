@@ -19,7 +19,7 @@ const PI_PACKAGES = Object.keys(pkg.dependencies).filter((name) => name.startsWi
 test("npm-shrinkwrap.json is Paco's only lock file, and npm pack ships it", (t) => {
   assert.equal(existsSync(join(root, "package-lock.json")), false, "package-lock.json is back: npm would use the shrinkwrap and let it drift");
   const home = mkdtempSync(join(tmpdir(), "paco-pack-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const result = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts", "--offline"], {
     cwd: root,
     env: { PATH: process.env.PATH, HOME: home, npm_config_cache: join(home, "cache"), npm_config_update_notifier: "false" },

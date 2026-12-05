@@ -34,7 +34,7 @@ const sentMessage = (...numbers) => new RegExp(`❯ ${numbers.map((n) => `\\[Ima
 
 function setup(t, extensions, settings, clipboardBytes = ONE_PIXEL_PNG) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-image-numbering-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions }));

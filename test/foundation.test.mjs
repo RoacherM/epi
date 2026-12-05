@@ -20,6 +20,10 @@ import { resolvePacoPaths } from "../dist/paths.js";
 const projectRoot = new URL("../", import.meta.url);
 const cliPath = new URL("../dist/cli.js", import.meta.url);
 
+// In-process preparePacoRun calls resolve skill roots from HOME; give them one that is not the user's.
+const isolatedHome = mkdtempSync(join(tmpdir(), "paco-foundation-isolated-"));
+test.after(() => rmSync(isolatedHome, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+
 test("Paco consumes only its own flags and preserves Pi arguments", () => {
   const parsed = parsePacoArgs([
     "--dry-run",
@@ -104,7 +108,7 @@ test("Pi arguments always disable ambient resources", () => {
 test("prepared run keeps Paco flags out of Pi argv", () => {
   const prepared = preparePacoRun(
     ["--dry-run", "--no-project", "--print", "hello"],
-    { PACO_HOME: "/tmp/paco-foundation" },
+    { PACO_HOME: "/tmp/paco-foundation", HOME: isolatedHome },
   );
 
   assert.equal(prepared.args.dryRun, true);
@@ -152,7 +156,7 @@ test("paco --help documents every flag in the PACO_FLAG_TABLE", async (t) => {
   // Isolated HOME/PACO_HOME: --help now loads extensions to build its "Extension options" section
   // (collectExtensionHelpFlags, host.ts), so it must not touch the developer's real ~/.paco.
   const home = mkdtempSync(join(tmpdir(), "paco-foundation-help-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const result = spawnSync(process.execPath, [cliPath.pathname, "--help"], {
     cwd: projectRoot,
     encoding: "utf8",
@@ -181,7 +185,7 @@ test("passthroughHasFlag only matches a flag before a `--` separator, not after 
 
 test("paco -- --help sends \"--help\" as a message instead of printing help", (t) => {
   const home = mkdtempSync(join(tmpdir(), "paco-foundation-dashdash-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const fauxEcho = new URL("./fixtures/faux-echo.mjs", import.meta.url).pathname;
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fauxEcho] }));
@@ -203,7 +207,7 @@ test("a long unknown flag with no extension to claim it fails by name, not forwa
   // (agent-session-services.js's applyExtensionFlagValues) -- a real ~/.paco manifest must not
   // change the outcome.
   const home = mkdtempSync(join(tmpdir(), "paco-foundation-home-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const result = spawnSync(process.execPath, [cliPath.pathname, "--totally-unknown-flag"], {
     cwd: projectRoot,
     encoding: "utf8",
@@ -243,7 +247,7 @@ test("--use-theme and --tui-mode are rejected with Paco's reason, not forwarded 
 test("the benchmark entry's flags all parse and forward byte-for-byte (docs/development.md §20)", () => {
   const prepared = preparePacoRun(
     ["--mode", "json", "--no-session", "--no-approve", "-p", "hello"],
-    { PACO_HOME: "/tmp/paco-foundation" },
+    { PACO_HOME: "/tmp/paco-foundation", HOME: isolatedHome },
   );
   assert.deepEqual(prepared.piArgs, [
     ...BASE_PI_RESOURCE_ARGS,
@@ -260,7 +264,7 @@ test("dry-run is JSON-only and does not create PACO_HOME", (t) => {
   // Isolated HOME: skills[] below asserts no auto-discovered skill roots (docs/decisions.md S1),
   // which the real ~/.agents/skills would otherwise leak in as.
   const home = mkdtempSync(join(tmpdir(), "paco-dry-home-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const result = spawnSync(
     process.execPath,
     [cliPath.pathname, "--dry-run", "--no-project"],

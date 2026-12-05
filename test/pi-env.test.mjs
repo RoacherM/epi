@@ -19,7 +19,7 @@ const networkGuard = fileURLToPath(new URL("./fixtures/network-guard.mjs", impor
 
 function fixture(t, extensions) {
   const root = mkdtempSync(join(tmpdir(), "paco-pi-env-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(join(home, ".paco"), { recursive: true });
@@ -69,7 +69,7 @@ function runProbe(t, env) {
 // 192.0.2.1 is TEST-NET-1: no DNS lookup, and nothing answers if the guard lets it through.
 test("network-guard refuses http.get and https.get, and still allows a Unix socket", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-network-guard-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const guardOut = join(root, "network.txt");
   const script = `
     import http from "node:http";
@@ -146,7 +146,7 @@ test("no PI_* value from the user's environment reaches Pi; each PACO_* knob doe
 // any of Paco's run code: only a bridge that runs first keeps the user's value out.
 test("PI_PACKAGE_DIR, read by Pi at import time, does not change paco's Pi", (t) => {
   const fakePackage = mkdtempSync(join(tmpdir(), "paco-pi-package-"));
-  t.after(() => rmSync(fakePackage, { recursive: true, force: true }));
+  t.after(() => rmSync(fakePackage, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   writeFileSync(join(fakePackage, "package.json"), JSON.stringify({ name: "@earendil-works/pi-coding-agent", version: "999.0.0" }));
   const piPackageJson = fileURLToPath(new URL("../node_modules/@earendil-works/pi-coding-agent/package.json", import.meta.url));
   const piVersion = JSON.parse(readFileSync(piPackageJson, "utf8")).version;

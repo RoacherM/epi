@@ -88,8 +88,8 @@ test("packBundle refuses to pack when dist/cli.js is missing", () => {
       /dist\/cli\.js not found/,
     );
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
-    rmSync(out, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -97,14 +97,14 @@ test("packBundle refuses to pack without the codemode reference the app points t
   const cwd = makeCwd("1.0.0");
   const out = mkdtempSync(join(tmpdir(), "paco-release-out-"));
   try {
-    rmSync(join(cwd, "docs"), { recursive: true });
+    rmSync(join(cwd, "docs"), { recursive: true, maxRetries: 5, retryDelay: 50 });
     assert.throws(
       () => packBundle({ cwd, version: "1.0.0", outputDir: out, exec: () => { throw new Error("should not exec"); } }),
       /docs\/model\/codemode\.md not found/,
     );
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
-    rmSync(out, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -143,10 +143,10 @@ test("packBundle surfaces bun/tar failures and cleans up staging directory", () 
     );
     assert.equal(existsSync(stageB), false, "staging dir cleaned up after tar failure");
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
-    rmSync(out, { recursive: true, force: true });
-    rmSync(stageA, { recursive: true, force: true });
-    rmSync(stageB, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    rmSync(stageA, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    rmSync(stageB, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -160,7 +160,7 @@ test("runRelease skips when the tag already exists, without bundling or calling 
     assert.deepEqual(result, { skipped: true, version: "1.0.0", tag: "v1.0.0" });
     assert.deepEqual(calls.map((call) => call.command), ["git"]);
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -230,8 +230,8 @@ test("runRelease builds a Bun bundle, hashes it, renders install.sh, and publish
     assert.deepEqual(calls.map((call) => call.command), ["git", "bun", "tar", "gh"]);
     assert.equal(existsSync(stageDirSeen), false, "staging directory must be cleaned up after packing");
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
-    rmSync(releaseOut, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    rmSync(releaseOut, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -243,6 +243,6 @@ test("computeSha256 matches node:crypto on a real file", () => {
     writeFileSync(filePath, content);
     assert.equal(computeSha256(filePath), createHash("sha256").update(content).digest("hex"));
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });

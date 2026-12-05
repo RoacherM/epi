@@ -123,7 +123,7 @@ test("Pi's main.js only builds its InteractiveMode when resolveAppMode said inte
 // Pi's InteractiveMode stays on the normal screen and prints its `[Extensions]` listing.
 async function startOnFakeTerminal(t, args) {
   const root = mkdtempSync(join(tmpdir(), "paco-mode-text-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco", "state"), { recursive: true });
   const child = spawn(process.execPath, ["--import", fakeTty, cli, "--no-project", ...args], {

@@ -248,7 +248,7 @@ test("/tasks and /board open the dual-tab 88% overlay, support Tab/Enter/Esc and
 
 test("createDispatchExtension validates agentsDirs eagerly and default renderers render cleanly", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "dispatch-eager-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const agentsDir = join(dir, "agents");
   mkdirSync(agentsDir);
   writeFileSync(join(agentsDir, "bad.md"), "---\nname: bad\ndescription: x\nunknownField: 123\n---\nprompt\n");

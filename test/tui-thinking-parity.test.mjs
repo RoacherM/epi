@@ -38,7 +38,7 @@ test("expanded thinking renders byte-for-byte like Pi's AssistantMessageComponen
     if (previousAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
     else process.env.PI_CODING_AGENT_DIR = previousAgentDir;
     initTheme("dark");
-    rmSync(agentDir, { recursive: true, force: true });
+    rmSync(agentDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
   const theme = installPacoTheme(agentDir, "dark");
   piChalk.level = 1;

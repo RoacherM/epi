@@ -196,7 +196,7 @@ const harness = fileURLToPath(new URL("./fixtures/tui-harness.mjs", import.meta.
 
 test("real app: click the bash block's ellipsis, scroll the overlay, Esc back to the editor", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-inspector-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   const extension = fileURLToPath(new URL("./fixtures/faux-long-bash.mjs", import.meta.url));

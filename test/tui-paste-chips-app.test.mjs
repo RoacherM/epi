@@ -20,7 +20,7 @@ const ONE_PIXEL_PNG = Buffer.from(
 
 function runApp(t, extensions, steps, { env: extraEnv = {}, args, columns, rows } = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-paste-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions }));
@@ -196,7 +196,7 @@ test("a chip pasted into the draft survives Alt+Up restoring a queued follow-up 
 
 test("Ctrl+V with a big block of text on the clipboard folds into a chip too, same as a terminal paste", (t) => {
   const clipboardFile = join(mkdtempSync(join(tmpdir(), "paco-clipboard-text-")), "clipboard.txt");
-  t.after(() => rmSync(clipboardFile, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardFile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   writeFileSync(clipboardFile, PASTE_LINES.join("\n"));
   const { marks } = runApp(t, [fixture("faux-echo.mjs")], [
     ["waitReady"], ["key", "ctrl+v"], chipDrawn, ["mark", "afterPaste"],
@@ -223,7 +223,7 @@ test("a paste ending with a newline shows the real line count, not one more", (t
 // possible for the session's own queue, unlike compactionQueue which was always Paco's own data).
 test("Alt+Up restores an image queued as a follow-up while streaming, not just the text", (t) => {
   const clipboardDir = mkdtempSync(join(tmpdir(), "paco-clipboard-queue-image-"));
-  t.after(() => rmSync(clipboardDir, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboardFile = join(clipboardDir, "clipboard.png");
   writeFileSync(clipboardFile, ONE_PIXEL_PNG);
   const { marks } = runApp(t, [fixture("faux-queue.mjs")], [
@@ -245,7 +245,7 @@ test("Alt+Up restores an image queued as a follow-up while streaming, not just t
 // just the first one (covered by the single-message test above).
 test("Alt+Up restores a second queued follow-up's image too, not just the first message's", (t) => {
   const clipboardDir = mkdtempSync(join(tmpdir(), "paco-clipboard-second-queued-"));
-  t.after(() => rmSync(clipboardDir, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboardFile = join(clipboardDir, "clipboard.png");
   writeFileSync(clipboardFile, ONE_PIXEL_PNG);
   const { marks } = runApp(t, [fixture("faux-queue.mjs")], [
@@ -272,7 +272,7 @@ test("Alt+Up restores a second queued follow-up's image too, not just the first 
 // message's own text equal this queued text) finds the real message correctly regardless of order.
 test("a queued follow-up's image isn't lost or misattributed to an extension's injected followUp custom message", (t) => {
   const clipboardDir = mkdtempSync(join(tmpdir(), "paco-clipboard-inject-"));
-  t.after(() => rmSync(clipboardDir, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboardFile = join(clipboardDir, "clipboard.png");
   writeFileSync(clipboardFile, ONE_PIXEL_PNG);
   const { marks } = runApp(t, [fixture("faux-queue.mjs"), fixture("inject-custom-queue-message.mjs")], [
@@ -300,7 +300,7 @@ test("a queued follow-up's image isn't lost or misattributed to an extension's i
 // through the fix's own new gate rather than the original positional-pairing bug.
 test("a queued follow-up's image survives an injected custom message using the default (steer) delivery", (t) => {
   const clipboardDir = mkdtempSync(join(tmpdir(), "paco-clipboard-inject-default-"));
-  t.after(() => rmSync(clipboardDir, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboardFile = join(clipboardDir, "clipboard.png");
   writeFileSync(clipboardFile, ONE_PIXEL_PNG);
   const { marks } = runApp(t, [fixture("faux-queue.mjs"), fixture("inject-custom-queue-message.mjs")], [
@@ -320,7 +320,7 @@ test("a queued follow-up's image survives an injected custom message using the d
 
 test("Ctrl+V with an image on the clipboard (via the test seam) becomes an [Image #1] chip with a dimensioned preview, and is sent as an attachment", (t) => {
   const clipboardDir = mkdtempSync(join(tmpdir(), "paco-clipboard-image-"));
-  t.after(() => rmSync(clipboardDir, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboardFile = join(clipboardDir, "clipboard.png");
   writeFileSync(clipboardFile, ONE_PIXEL_PNG);
   const { marks } = runApp(t, [fixture("faux-echo-images.mjs")], [
@@ -334,7 +334,7 @@ test("Ctrl+V with an image on the clipboard (via the test seam) becomes an [Imag
 
 test("an @image argument is attached as an image to the initial message", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-image-arg-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fixture("faux-echo-images.mjs")] }));
@@ -391,7 +391,7 @@ test("double-click on the chip through the real mouse-dispatch path expands it (
 test("shortcuts still work after clicking a chip (Ctrl+V pastes again)", (t) => {
   const rows = 40;
   const clipboardDir = mkdtempSync(join(tmpdir(), "paco-click-then-paste-"));
-  t.after(() => rmSync(clipboardDir, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboardFile = join(clipboardDir, "clipboard.png");
   writeFileSync(clipboardFile, ONE_PIXEL_PNG);
   const { marks } = runApp(t, [fixture("faux-echo.mjs")], [
@@ -449,7 +449,7 @@ for (const columns of [40, 80, 120]) {
 // Enter picked `home/` instead of sending. Each removal key that reached that state gets a test.
 function chipRemovalSends(t, removeKeyStep) {
   const clipboardDir = mkdtempSync(join(tmpdir(), "paco-clipboard-chip-removal-"));
-  t.after(() => rmSync(clipboardDir, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboardFile = join(clipboardDir, "clipboard.png");
   writeFileSync(clipboardFile, ONE_PIXEL_PNG);
   const { marks } = runApp(t, [fixture("faux-echo.mjs")], [
@@ -479,7 +479,7 @@ test("Alt+Backspace deleting an image chip, then Enter, sends the message", (t) 
 // undo snapshot, so Ctrl+- brought the label back one character at a time.
 test("one Ctrl+- after Backspace deleted an image chip brings the whole chip back, attached", (t) => {
   const clipboardDir = mkdtempSync(join(tmpdir(), "paco-clipboard-chip-undo-"));
-  t.after(() => rmSync(clipboardDir, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboardFile = join(clipboardDir, "clipboard.png");
   writeFileSync(clipboardFile, ONE_PIXEL_PNG);
   const { marks } = runApp(t, [fixture("faux-echo-images.mjs")], [
@@ -494,7 +494,7 @@ test("one Ctrl+- after Backspace deleted an image chip brings the whole chip bac
 
 test("Tab still completes a path right after an image chip was deleted", (t) => {
   const clipboardDir = mkdtempSync(join(tmpdir(), "paco-clipboard-chip-tab-"));
-  t.after(() => rmSync(clipboardDir, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboardFile = join(clipboardDir, "clipboard.png");
   writeFileSync(clipboardFile, ONE_PIXEL_PNG);
   const { marks } = runApp(t, [fixture("faux-echo.mjs")], [

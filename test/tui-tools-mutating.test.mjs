@@ -430,7 +430,7 @@ test("write: new file collapsed shows line count, expanded shows first 10 lines"
 
 test("real tools execution against temporary files fed to mutating renderers", async (t) => {
   const tmp = mkdtempSync(join(tmpdir(), "paco-mutating-test-"));
-  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  t.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
   const context = { cwd: tmp };
 
@@ -515,7 +515,7 @@ test("real tools execution against temporary files fed to mutating renderers", a
 // row names its own old line number. Returns the stripped rows.
 async function renderRealEdit(t, edits, lineCount = 40) {
   const tmp = mkdtempSync(join(tmpdir(), "paco-multi-hunk-"));
-  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  t.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const content = Array.from({ length: lineCount }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
   await createWriteTool(tmp).execute("w", { path: "f.txt", content });
   const result = await createEditTool(tmp).execute("e", { path: "f.txt", edits });

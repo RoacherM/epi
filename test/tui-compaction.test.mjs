@@ -20,7 +20,7 @@ const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.met
 
 function runApp(t, extensions, steps, { settings, env: extraEnv } = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-compaction-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions }));
@@ -146,7 +146,7 @@ const ONE_PIXEL_PNG = Buffer.from(
 
 test("Alt+Up restores an image queued during compaction, not just the text", (t) => {
   const clipboardDir = mkdtempSync(join(tmpdir(), "paco-compact-image-"));
-  t.after(() => rmSync(clipboardDir, { recursive: true, force: true }));
+  t.after(() => rmSync(clipboardDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const clipboardFile = join(clipboardDir, "clipboard.png");
   writeFileSync(clipboardFile, ONE_PIXEL_PNG);
   const { marks } = runApp(t, [fixture("faux-slow-compact.mjs")], [
@@ -197,7 +197,7 @@ test("Esc during compaction cancels it and still sends the message queued during
 test("/new during compaction drops the queued message instead of flushing it into the disposed session", (t) => {
   const logDir = mkdtempSync(join(tmpdir(), "paco-compact-log-"));
   const logPath = join(logDir, "log.txt");
-  t.after(() => rmSync(logDir, { recursive: true, force: true }));
+  t.after(() => rmSync(logDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const { marks, text: out } = runApp(t, [fixture("faux-compact-marker.mjs")], [
     ["waitReady"], ...firstTurn, ...startCompact,
     ["type", "queued-msg"], ["key", "enter"],
@@ -236,9 +236,9 @@ test("/new during compaction drops the queued message instead of flushing it int
 test("/import during compaction does not send the queued message into the outgoing session", (t) => {
   const logDir = mkdtempSync(join(tmpdir(), "paco-compact-log-"));
   const logPath = join(logDir, "log.txt");
-  t.after(() => rmSync(logDir, { recursive: true, force: true }));
+  t.after(() => rmSync(logDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const root = realpathSync(mkdtempSync(join(tmpdir(), "paco-tui-compaction-import-")));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeFileSync(join(home, ".paco", "paco.json"), JSON.stringify({ version: 1, extensions: [fixture("faux-compact-marker.mjs")] }));

@@ -24,7 +24,7 @@ const BUILT_INS = ["paco:task", "paco:mcp", "paco:hooks", "paco:web"];
 
 function createFixture(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "paco-builtin-defaults-")));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const pacoHome = join(root, "paco");
   const projectRoot = join(root, "project");

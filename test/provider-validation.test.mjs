@@ -17,7 +17,7 @@ const noCostExtension = fileURLToPath(new URL("./fixtures/faux-no-cost.mjs", imp
 
 test("-p with a provider extension whose model has no cost names the extension, provider/model and field (D1)", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-provider-cost-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const pacoHome = join(root, "home", ".paco");
   mkdirSync(pacoHome, { recursive: true });
   writeFileSync(join(pacoHome, "paco.json"), JSON.stringify({ version: 1, extensions: [noCostExtension] }));

@@ -23,7 +23,7 @@
 
 ## 约定
 
-每次发版都要有这里的一个目录，是发版清单的一项（[dev-workflow.md](../dev-workflow.md) §7），`test/showcase.test.mjs` 会检查。
+每次发版都要有这里的一个目录，是发版清单的一项（[dev-workflow.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/dev-workflow.md) §7），`test/showcase.test.mjs` 会检查。
 
 - **目录**：`docs/showcase/<版本>/`，里面一个 `README.md` 说明每个文件展示了什么；宣发文案放同目录的 `announce.md`。
 - **场景脚本**：`scripts/docs/showcase/<版本>.mjs`，同时是一个 Paco 扩展（默认导出注册离线脚本模型）和录制剧本（`files` 演示项目、`play` 输入步骤、`clips` 剪哪几段、`stills` 截哪几张）。新版本复制上一版改。

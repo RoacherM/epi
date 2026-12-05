@@ -40,7 +40,7 @@ const ENTER = "\r";
 
 function tempDir(t) {
   const dir = mkdtempSync(join(tmpdir(), "paco-paste-chips-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return dir;
 }
 

@@ -12,7 +12,7 @@ const harness = fileURLToPath(new URL("./fixtures/tui-harness.mjs", import.meta.
 
 function runAppInProject(t, steps) {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-trust-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(join(home, ".paco"), { recursive: true });
@@ -90,7 +90,7 @@ test("/trust: Do not trust persists root=false", (t) => {
 
 test("/trust: no project found from the current directory", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-trust-none-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   const project = join(root, "project");
   mkdirSync(join(home, ".paco"), { recursive: true });

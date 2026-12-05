@@ -203,7 +203,7 @@ test("the file viewer takes Vim motions: NG, 5j, gg, and a lone g does nothing",
 // change must be drawn, not left on screen until the next key.
 test("the file list redraws when a count or g clears its message", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "paco-preview-redraw-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   writeFileSync(join(dir, "a.txt"), "a\n");
   let renders = 0;
   const tui = { requestRender: () => { renders += 1; }, terminal: { rows: 30, columns: 100 } };

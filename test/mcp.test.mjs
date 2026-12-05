@@ -40,7 +40,7 @@ function fixtureServerArgs() {
 
 function createFixture(t) {
   const root = mkdtempSync(join(tmpdir(), "paco-mcp-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   return root;
 }
 
@@ -522,7 +522,7 @@ for (const [label, mcpConfig, loaded] of [
 ]) {
   test(`paco:mcp with ${label} ${loaded ? "loads" : "never loads"} Pi's MCP runtime (D42)`, (t) => {
     const log = join(mkdtempSync(join(tmpdir(), "paco-d42-")), "loads.log");
-    t.after(() => rmSync(dirname(log), { recursive: true, force: true }));
+    t.after(() => rmSync(dirname(log), { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
     writeFileSync(log, "");
     let marker;
     let config = mcpConfig;
@@ -922,7 +922,7 @@ test("rpc mode: a later-registered server still connecting is not reported (D40)
 
 test("declared MCP servers: codemode call, direct call, env expansion, and child-process cleanup on exit", (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-mcp-e2e-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const pacoHome = join(root, "home", ".paco");
   mkdirSync(pacoHome, { recursive: true });
   const driver = fileURLToPath(new URL("./fixtures/faux-mcp-driver.mjs", import.meta.url));
@@ -995,7 +995,7 @@ const tuiHarness = fileURLToPath(new URL("./fixtures/tui-harness.mjs", import.me
 
 function runTuiApp(t, extensions, steps, mcpConfig) {
   const root = mkdtempSync(join(tmpdir(), "paco-mcp-lifecycle-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeJson(join(home, ".paco", "paco.json"), { version: 1, extensions });
@@ -1061,7 +1061,7 @@ test("the duplicate-/mcp error stops Paco's own TUI before it starts, with the s
   const rogue = fileURLToPath(new URL("./fixtures/mcp-duplicate-rogue.mjs", import.meta.url));
   const driver = fileURLToPath(new URL("./fixtures/faux-echo.mjs", import.meta.url));
   const root = mkdtempSync(join(tmpdir(), "paco-mcp-duplicate-tui-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
   mkdirSync(join(home, ".paco"), { recursive: true });
   writeJson(join(home, ".paco", "paco.json"), { version: 1, extensions: ["paco:mcp", rogue, driver] });

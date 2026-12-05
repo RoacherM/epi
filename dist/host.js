@@ -1,4 +1,5 @@
-import { createAgentSessionServices, SettingsManager, main as piMain, parseArgs, } from "@earendil-works/pi-coding-agent";
+import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
+import { createAgentSessionServices, ModelRuntime, SettingsManager, main as piMain, parseArgs, } from "@earendil-works/pi-coding-agent";
 import { resolveAssembly, } from "./assembly.js";
 import { parsePacoArgs, passthroughHasFlag, renderHelp } from "./args.js";
 import { guardClosedStdout } from "./closed-stdout.js";
@@ -124,7 +125,13 @@ async function collectExtensionHelpFlags(args, environment, cwd) {
             cwd,
             agentDir: prepared.agentDir,
             settingsManager: SettingsManager.create(cwd, prepared.agentDir, { projectTrusted: false }),
-            modelRuntimeSignal: AbortSignal.timeout(15_000),
+            // Help only lists extension flags: an in-memory model runtime, so `--help` never creates
+            // <stateDir>/auth.json or models-store.json (Pi's file-backed default writes both).
+            modelRuntime: await ModelRuntime.create({
+                credentials: new InMemoryCredentialStore(),
+                modelsPath: null,
+                refreshOnCreate: false,
+            }),
             resourceLoaderOptions: {
                 // Same isolation as BASE_PI_RESOURCE_ARGS: only the Manifest's own extensions load.
                 noExtensions: true,
