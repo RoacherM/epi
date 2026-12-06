@@ -43,7 +43,7 @@ function canonicalDirectory(dir: string): string | undefined {
  * realpath'd candidate against a literal path would miss a match. `.native` (here and in
  * canonicalDirectory) returns the on-disk case: plain realpathSync keeps the caller's case, so on a
  * case-insensitive filesystem `~/.PACO/state` would not compare equal to `~/.paco/state`. */
-function canonicalPath(path: string): string {
+export function canonicalPath(path: string): string {
   const suffix: string[] = [];
   let current = resolve(path);
   while (!existsSync(current)) {
@@ -63,7 +63,7 @@ interface DiscoveryCandidate {
   source: ResolvedResource["source"];
 }
 
-function isUnderOrEqual(canonicalPath: string, ancestor: string): boolean {
+export function isUnderOrEqual(canonicalPath: string, ancestor: string): boolean {
   // The filesystem root already ends in a separator; appending another would never match.
   const prefix = ancestor.endsWith(sep) ? ancestor : `${ancestor}${sep}`;
   return canonicalPath === ancestor || canonicalPath.startsWith(prefix);

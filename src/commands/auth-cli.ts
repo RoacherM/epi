@@ -6,6 +6,7 @@
 // models paths already resolve under `~/.paco/state`, never `~/.pi/agent`.
 import { ModelRuntime, resolveCliModel } from "@earendil-works/pi-coding-agent";
 
+import { parseTrustFlags } from "../args.js";
 import { PacoArgumentError } from "../errors.js";
 
 const AUTH_KINDS = ["print-api-key", "print-bearer-token", "check"] as const;
@@ -58,16 +59,7 @@ function parseMinExpiry(value: string | undefined): number {
   return Number(match[1]) * DURATION_UNIT_MS[match[2]!.toLowerCase()]!;
 }
 
-const AUTH_PREFIX_FLAGS = new Set(["-a", "--approve", "-na", "--no-approve", "--no-project"]);
 const CHECK_ONLY_FLAGS = new Set(["--json", "--credentials", "--no-refresh"]);
-
-function assertNoConflictingTrustFlags(rawArgv: readonly string[]): void {
-  const sawApprove = rawArgv.includes("-a") || rawArgv.includes("--approve");
-  const sawNoApprove = rawArgv.includes("-na") || rawArgv.includes("--no-approve");
-  if (sawApprove && sawNoApprove) {
-    throw new PacoArgumentError("--approve and --no-approve cannot be used together");
-  }
-}
 
 function parseCheckFlag(
   kind: ParsedAuthArgs["kind"],
@@ -119,8 +111,8 @@ function parseAuthOptions(
 }
 
 function parseAuthArgv(rawArgv: readonly string[]): ParsedAuthArgs {
-  assertNoConflictingTrustFlags(rawArgv);
-  const argv = rawArgv.filter((arg) => !AUTH_PREFIX_FLAGS.has(arg));
+  const { rest } = parseTrustFlags(rawArgv);
+  const argv = rest.filter((arg) => arg !== "--no-project");
   const commandToken = argv[0];
   const kind = AUTH_KINDS.find((candidate) => candidate === commandToken);
   if (kind === undefined || commandToken === undefined) {

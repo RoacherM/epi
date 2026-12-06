@@ -129,16 +129,14 @@ test("paco install -l --no-approve refuses even though nothing else was decided 
   assert.equal(existsSync(projectManifestPath(f)), false);
 });
 
-test("paco install -l takes the last of --approve and --no-approve, like Pi", (t) => {
+test("paco install -l rejects using --approve and --no-approve together (F31)", (t) => {
   const f = fixture(t);
-  const refused = run(f, ["install", "npm:proj-extension", "-l", "--approve", "--no-approve"]);
-  assert.notEqual(refused.status, 0);
-  assert.match(refused.stderr, /refused by --no-approve/);
-  assert.equal(existsSync(projectManifestPath(f)), false);
-
-  const accepted = run(f, ["install", "npm:proj-extension", "-l", "--no-approve", "--approve"]);
-  assert.equal(accepted.status, 0, accepted.stderr);
-  assert.deepEqual(JSON.parse(readFileSync(projectManifestPath(f), "utf8")).extensions, ["npm:proj-extension"]);
+  for (const flags of [["--approve", "--no-approve"], ["--no-approve", "--approve"]]) {
+    const refused = run(f, ["install", "npm:proj-extension", "-l", ...flags]);
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /--approve and --no-approve cannot be used together/);
+    assert.equal(existsSync(projectManifestPath(f)), false);
+  }
 });
 
 test("paco remove -l and paco config -l also refuse an untrusted project without --approve", (t) => {
@@ -596,6 +594,40 @@ test("global prefix flags (--approve, --no-approve, --no-project, --offline) bef
   const conflictingAuth = run(f, ["auth", "--approve", "--no-approve", "check", "--provider", "openai"]);
   assert.notEqual(conflictingAuth.status, 0);
   assert.match(conflictingAuth.stderr, /--approve and --no-approve cannot be used together/);
+
+  // F31: --offline prefix works before list/mcp/auth/update/config and conflicting trust flags fail on install/remove/config
+  assert.equal(runNoOffline(f, ["--offline", "list"]).status, 0);
+  assert.equal(runNoOffline(f, ["--offline", "mcp", "list"]).status, 0);
+  const offlineAuth = runNoOffline(f, ["--offline", "auth", "check", "--provider", "openai", "--json"]);
+  assert.equal(offlineAuth.status, 1, offlineAuth.stderr);
+  assert.equal(JSON.parse(offlineAuth.stdout).reason, "credentials_not_configured");
+  for (const args of [
+    ["install", "npm:a", "--approve", "--no-approve"],
+    ["remove", "npm:a", "--approve", "--no-approve"],
+    ["config", "--approve", "--no-approve"],
+  ]) {
+    const res = run(f, args);
+    assert.notEqual(res.status, 0, args.join(" "));
+    assert.match(res.stderr, /--approve and --no-approve cannot be used together/, args.join(" "));
+  }
+});
+
+test("paco remove does not create a Manifest on miss and matches relative paths installed from cwd (F09)", (t) => {
+  const f = fixture(t);
+  const miss = run(f, ["remove", "npm:nope"]);
+  assert.equal(miss.status, 1);
+  assert.equal(existsSync(globalManifestPath(f)), false, "failed global remove must not create paco.json");
+
+  const localMiss = run(f, ["remove", "npm:nope", "-l", "--approve"]);
+  assert.equal(localMiss.status, 1);
+  assert.equal(existsSync(join(f.project, ".paco", "paco.json")), false, "failed -l remove must not turn dir into a project");
+
+  const extFile = join(f.project, "ext.mjs");
+  writeFileSync(extFile, "export default function () {}\n");
+  assert.equal(run(f, ["install", "./ext.mjs"]).status, 0);
+  const removed = run(f, ["remove", "./ext.mjs"]);
+  assert.equal(removed.status, 0, removed.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(globalManifestPath(f), "utf8")).extensions, []);
 });
 
 test("nothing in the subcommand paths reads or writes ~/.pi/agent", (t) => {

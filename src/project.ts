@@ -8,6 +8,7 @@ import {
   resolveManifest,
   type ResolvedManifest,
 } from "./manifest.js";
+import { canonicalPath, isUnderOrEqual } from "./skill-discovery.js";
 
 export type ProjectDiscovery = "disabled" | "none" | "ignored" | "loaded";
 
@@ -41,12 +42,12 @@ export function findNearestProjectManifest(
   cwd: string,
   globalManifestPath: string,
 ): ProjectManifestCandidate | undefined {
-  let current = realpathSync(cwd);
-  const excludedManifest = resolve(globalManifestPath);
+  let current = realpathSync.native(cwd);
+  const excludedManifest = canonicalPath(globalManifestPath);
 
   while (true) {
     const manifestPath = join(current, ".paco", "paco.json");
-    if (resolve(manifestPath) !== excludedManifest && existsSync(manifestPath)) {
+    if (canonicalPath(manifestPath) !== excludedManifest && existsSync(manifestPath)) {
       return { root: current, manifestPath };
     }
 
@@ -55,6 +56,27 @@ export function findNearestProjectManifest(
       return undefined;
     }
     current = parent;
+  }
+}
+
+export interface ProjectTrustEntry {
+  path: string;
+  decision: boolean;
+}
+
+export function readProjectTrustEntry(
+  agentDir: string,
+  cwd: string,
+): ProjectTrustEntry | null {
+  const trustPath = join(agentDir, "trust.json");
+  if (!existsSync(trustPath)) {
+    return null;
+  }
+  try {
+    return new ProjectTrustStore(agentDir).getEntry(cwd);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new PacoConfigError(`failed to resolve project trust: ${detail}`);
   }
 }
 
@@ -69,16 +91,41 @@ export function readProjectTrustDecision(
   agentDir: string,
   cwd: string,
 ): boolean | null {
-  const trustPath = join(agentDir, "trust.json");
-  if (!existsSync(trustPath)) {
+  return readProjectTrustEntry(agentDir, cwd)?.decision ?? null;
+}
+
+/**
+ * Trust decision for a specific discovered project Manifest at `projectRoot` (F22).
+ * Accepts:
+ * - an explicit decision for `projectRoot` itself or a subfolder inside it;
+ * - an inherited `true` from an ancestor folder that has NO `.paco/paco.json` of its own
+ *   ("Trust parent folder" subtree choice).
+ * Refuses to inherit `true` from an ancestor that is itself a different Paco project (has its own
+ * `.paco/paco.json`, excluding `globalManifestPath`), returning `null` (undecided) instead.
+ */
+export function readProjectTrustDecisionForManifest(
+  agentDir: string,
+  cwd: string,
+  projectRoot: string,
+  globalManifestPath: string,
+): boolean | null {
+  const entry = readProjectTrustEntry(agentDir, cwd);
+  if (entry === null || !entry.decision) {
+    return entry?.decision ?? null;
+  }
+  const canonicalEntry = canonicalPath(entry.path);
+  const canonicalRoot = canonicalPath(projectRoot);
+  if (isUnderOrEqual(canonicalEntry, canonicalRoot)) {
+    return true;
+  }
+  const ancestorManifest = join(canonicalEntry, ".paco", "paco.json");
+  if (
+    canonicalPath(ancestorManifest) !== canonicalPath(globalManifestPath) &&
+    existsSync(ancestorManifest)
+  ) {
     return null;
   }
-  try {
-    return new ProjectTrustStore(agentDir).get(cwd);
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new PacoConfigError(`failed to resolve project trust: ${detail}`);
-  }
+  return true;
 }
 
 /**
@@ -127,7 +174,12 @@ export function resolveProjectManifest(
   }
 
   const trusted = options.trustOverride ??
-    readProjectTrustDecision(options.agentDir, options.cwd) === true;
+    readProjectTrustDecisionForManifest(
+      options.agentDir,
+      options.cwd,
+      candidate.root,
+      options.globalManifestPath,
+    ) === true;
 
   if (!trusted) {
     return {

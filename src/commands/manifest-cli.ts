@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
+import { parseTrustFlags } from "../args.js";
 import { PacoArgumentError, PacoConfigError } from "../errors.js";
 import {
   BUILT_IN_EXTENSION_NAMES,
@@ -16,7 +17,7 @@ import {
   type ResourceSource,
 } from "../manifest.js";
 import { resolvePacoPaths } from "../paths.js";
-import { findNearestProjectManifest, readProjectTrustDecision } from "../project.js";
+import { findNearestProjectManifest, readProjectTrustDecisionForManifest } from "../project.js";
 import { discoverSkillRoots } from "../skill-discovery.js";
 
 interface ManifestTarget {
@@ -47,8 +48,9 @@ function projectTarget(cwd: string): ManifestTarget {
  * in project.ts); otherwise the last decision from `paco --approve`/`/trust` applies.
  */
 export function assertProjectTrustedFor(cwd: string, approveOverride: boolean | undefined): void {
-  const agentDir = resolvePacoPaths(process.env).agentDir;
-  const trusted = approveOverride ?? readProjectTrustDecision(agentDir, cwd) === true;
+  const paths = resolvePacoPaths(process.env);
+  const trusted = approveOverride ??
+    readProjectTrustDecisionForManifest(paths.agentDir, cwd, cwd, paths.globalManifest) === true;
   if (trusted) return;
   const manifestPath = projectTarget(cwd).path;
   if (approveOverride === false) {
@@ -425,21 +427,19 @@ Options:
 `;
 }
 
-/** Pulls out the flags install/remove/config share: `-l`/`--local`, and `-a`/`--approve` vs
- * `-na`/`--no-approve` (the last one wins). Same spellings as Pi's package-manager-cli.js parsers.
+/** Pulls out the flags install/remove/config share: `-l`/`--local`, `--no-project`, and
+ * `-a`/`--approve` vs `-na`/`--no-approve` via shared `parseTrustFlags` (conflicting pair errors).
  * Everything else is returned in order for the command to handle. */
 function parseScopeFlags(
   argv: readonly string[],
 ): { local: boolean; noProject: boolean; approveOverride: boolean | undefined; rest: string[] } {
+  const { override: approveOverride, rest: withoutTrust } = parseTrustFlags(argv);
   let local = false;
   let noProject = false;
-  let approveOverride: boolean | undefined;
   const rest: string[] = [];
-  for (const argument of argv) {
+  for (const argument of withoutTrust) {
     if (argument === "-l" || argument === "--local") local = true;
     else if (argument === "--no-project") noProject = true;
-    else if (argument === "-a" || argument === "--approve") approveOverride = true;
-    else if (argument === "-na" || argument === "--no-approve") approveOverride = false;
     else rest.push(argument);
   }
   if (local && noProject) {
@@ -499,6 +499,19 @@ export async function runInstallCommand(
   return 0;
 }
 
+function removeCandidateSet(source: string): Set<string> {
+  const candidates = new Set([source]);
+  if (
+    !source.startsWith("npm:") &&
+    !source.startsWith("git:") &&
+    !source.startsWith("paco:") &&
+    !isAbsolute(source)
+  ) {
+    candidates.add(resolve(process.cwd(), source));
+  }
+  return candidates;
+}
+
 export async function runRemoveCommand(argv: readonly string[], commandName: "remove" | "uninstall"): Promise<number> {
   if (isHelpRequested(argv)) {
     process.stdout.write(renderRemoveHelp(commandName));
@@ -507,16 +520,29 @@ export async function runRemoveCommand(argv: readonly string[], commandName: "re
   const { source, local, approveOverride } = parseSourceArgs(argv, commandName);
   if (local) assertProjectTrustedFor(process.cwd(), approveOverride);
   const target = local ? projectTarget(process.cwd()) : globalTarget();
-  let removed = false;
-  const written = writeManifest(target, (json) => {
-    const before = extensionsOf(json);
-    const extensions = before.filter((entry) => entry !== source);
-    removed = extensions.length !== before.length;
-    return { ...json, version: 1, extensions };
-  });
-  // Built-ins are on by default (decision H3/K4): removing the entry, or finding none, leaves it on.
+  const candidates = removeCandidateSet(source);
   const builtIn = BUILT_IN_EXTENSIONS[source as BuiltInExtensionName] === true;
-  const disableHint = written.disabledExtensions.some((extension) => extension.name === source)
+  let removed = false;
+  let manifestAfter: ResolvedManifest | undefined;
+
+  if (existsSync(target.path)) {
+    const { json } = readManifestJson(target.path);
+    const before = extensionsOf(json);
+    const remaining = before.filter((entry) => !candidates.has(entry));
+    removed = remaining.length !== before.length;
+    if (removed) {
+      manifestAfter = writeManifest(target, (current) => ({
+        ...current,
+        version: 1,
+        extensions: extensionsOf(current).filter((entry) => !candidates.has(entry)),
+      }));
+    } else if (builtIn) {
+      manifestAfter = resolveManifest(target.path, target.source);
+    }
+  }
+
+  // Built-ins are on by default (decision H3/K4): removing the entry, or finding none, leaves it on.
+  const disableHint = manifestAfter?.disabledExtensions.some((extension) => extension.name === source)
     ? `${source} is built in and already off: "disable" in ${target.path} lists it.`
     : `${source} is built in and stays on; to turn it off, add "disable": ["${source}"] to ${target.path}.`;
   if (!removed) {
@@ -568,7 +594,13 @@ export function runListCommand(argv: readonly string[]): number {
   } else {
     // Same rule as every real run (DEVELOPMENT.md §8.2 rule 1): before a trust decision, at most
     // check the Manifest exists -- never read its declared Rules/Skills/Extensions.
-    const trusted = approveOverride ?? readProjectTrustDecision(pacoPaths.agentDir, process.cwd()) === true;
+    const trusted = approveOverride ??
+      readProjectTrustDecisionForManifest(
+        pacoPaths.agentDir,
+        process.cwd(),
+        projectCandidate.root,
+        pacoPaths.globalManifest,
+      ) === true;
     if (!trusted) {
       lines.push(`Project (${projectCandidate.manifestPath}): not trusted -- not read (paco --approve or /trust)`);
     } else {

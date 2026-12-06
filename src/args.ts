@@ -1,5 +1,36 @@
 import { PacoArgumentError } from "./errors.js";
 
+/** Shared parser for `-a`/`--approve` and `-na`/`--no-approve` across subcommands (F31).
+ * Rejects using both together and returns the remaining arguments in order (preserving `--` and
+ * everything after it untouched). */
+export function parseTrustFlags(
+  argv: readonly string[],
+  conflictMessage = "--approve and --no-approve cannot be used together",
+): { override: boolean | undefined; rest: string[] } {
+  let sawApprove = false;
+  let sawNoApprove = false;
+  const rest: string[] = [];
+  for (let index = 0; index < argv.length; index += 1) {
+    const argument = argv[index]!;
+    if (argument === "--") {
+      rest.push(...argv.slice(index));
+      break;
+    }
+    if (argument === "-a" || argument === "--approve") {
+      sawApprove = true;
+    } else if (argument === "-na" || argument === "--no-approve") {
+      sawNoApprove = true;
+    } else {
+      rest.push(argument);
+    }
+  }
+  if (sawApprove && sawNoApprove) {
+    throw new PacoArgumentError(conflictMessage);
+  }
+  const override = sawApprove ? true : sawNoApprove ? false : undefined;
+  return { override, rest };
+}
+
 // ── Resource flags: only the Manifest may declare Rules/Skills/Extensions ──
 const RESERVED_RESOURCE_FLAGS: Readonly<Record<string, true>> = {
   "--extension": true,

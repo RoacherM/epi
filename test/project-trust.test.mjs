@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -209,4 +210,65 @@ test("conflicting project trust overrides fail before Pi", () => {
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /cannot be used together/);
+});
+
+test("symlinked HOME does not mistake the global Manifest for an untrusted project (F03)", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "paco-symlink-home-")));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const realHome = join(root, "real", "home");
+  const codeDir = join(realHome, "code");
+  const homeLink = join(root, "homelink");
+  mkdirSync(join(realHome, ".paco"), { recursive: true });
+  mkdirSync(codeDir, { recursive: true });
+  writeFileSync(join(realHome, ".paco", "paco.json"), JSON.stringify({ version: 1 }));
+  symlinkSync(realHome, homeLink);
+
+  const result = spawnSync(process.execPath, [cliPath.pathname, "--dry-run"], {
+    cwd: join(homeLink, "code"),
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, HOME: homeLink, PACO_OFFLINE: "1" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.projectDiscovery, "none");
+  assert.equal(output.projectManifest, null);
+});
+
+test("trusting project A does not automatically trust a nested project B, while trusting a plain parent folder still inherits (F22)", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "paco-nested-trust-")));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const workspace = join(root, "workspace");
+  const projectA = join(workspace, "A");
+  const projectB = join(projectA, "vendor", "B");
+  const pacoHome = join(root, "paco-home");
+  const realHome = join(root, "real-home");
+  mkdirSync(join(projectA, ".paco"), { recursive: true });
+  mkdirSync(join(projectB, ".paco"), { recursive: true });
+  mkdirSync(realHome, { recursive: true });
+  writeFileSync(join(projectA, ".paco", "paco.json"), JSON.stringify({ version: 1 }));
+  writeFileSync(join(projectB, ".paco", "paco.json"), JSON.stringify({ version: 1 }));
+
+  const trustStore = new ProjectTrustStore(join(pacoHome, "state"));
+  trustStore.set(projectA, true);
+
+  const inB = spawnSync(process.execPath, [cliPath.pathname, "--dry-run"], {
+    cwd: projectB,
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, HOME: realHome, PACO_HOME: pacoHome, PACO_OFFLINE: "1" },
+  });
+  assert.equal(inB.status, 0, inB.stderr);
+  assert.equal(JSON.parse(inB.stdout).projectDiscovery, "ignored", "trust on project A must not load nested project B");
+
+  // Trusting a plain parent folder (no .paco/paco.json of its own) still trusts projects beneath it.
+  const trustStore2 = new ProjectTrustStore(join(pacoHome, "state2"));
+  trustStore2.set(workspace, true);
+  const pacoHome2 = join(root, "paco-home-2");
+  new ProjectTrustStore(join(pacoHome2, "state")).set(workspace, true);
+  const inA = spawnSync(process.execPath, [cliPath.pathname, "--dry-run"], {
+    cwd: projectA,
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, HOME: realHome, PACO_HOME: pacoHome2, PACO_OFFLINE: "1" },
+  });
+  assert.equal(inA.status, 0, inA.stderr);
+  assert.equal(JSON.parse(inA.stdout).projectDiscovery, "loaded", "plain parent folder trust must still apply");
 });

@@ -341,3 +341,27 @@ test("paco:runtime detects dispatch bash schema (mode) and allows detached strea
   const vimHit = await toolCall({ type: "tool_call", toolName: "bash", toolCallId: "d5", input: { command: "vim foo.ts", mode: "daemon" } });
   assert.equal(vimHit?.block, true);
 });
+
+test("analyzeBashCommand handles control-flow prefixes, arithmetic/param expansions, unbuffer, and container subcommands (F33)", () => {
+  const opts = { placement: "attached", managedAlternative: "`monitor` or bounded steps (<=600s)" };
+  for (const cmd of [
+    "while true; do tail -f app.log; done",
+    "if ping example.com; then echo up; fi",
+    "cd app && { tail -f log.txt; }",
+    "! watch -n1 date",
+  ]) {
+    const res = analyzeBashCommand(cmd, opts);
+    assert.equal(res.blocked, true, `expected ${cmd} to be blocked`);
+  }
+  for (const safe of [
+    "if (( flags & 4 )); then echo set; fi",
+    "echo ${url//&/%26}",
+    "unbuffer make test | tee out.log",
+    "docker run --rm img logs -f",
+  ]) {
+    assert.deepEqual(analyzeBashCommand(safe, opts), { blocked: false }, `expected ${safe} to be allowed`);
+  }
+  // unbuffer wrapping a blocked command is still blocked; bare unbuffer is still blocked.
+  assert.equal(analyzeBashCommand("unbuffer tail -f app.log", opts).blocked, true);
+  assert.equal(analyzeBashCommand("unbuffer", opts).blocked, true);
+});

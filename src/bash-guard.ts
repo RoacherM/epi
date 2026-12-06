@@ -28,6 +28,8 @@ interface LexerState {
   cur: string;
   quote: "'" | '"' | null;
   substDepth: number;
+  arithDepth: number;
+  paramDepth: number;
 }
 interface SegmentContext {
   options: BashGuardOptions;
@@ -57,9 +59,28 @@ const TERMINAL_PROGRAMS = new Map<string, TerminalProgramRule>([
   ["expect", { info: ["-v"], headless: isScriptedExpect, alternative: "`expect script.exp` or `expect -c '...'`" }],
   ["emacs", { headless: (a) => !a.includes("-nw") && !a.includes("--no-window-system"), alternative: "`emacs --batch ...`" }],
   ["script", { alternative: READ_EDIT_WRITE }],
-  ["unbuffer", { alternative: READ_EDIT_WRITE }],
+  ["unbuffer", { headless: (a) => a.some((arg) => !arg.startsWith("-")), alternative: READ_EDIT_WRITE }],
 ]);
 const SHELL_BINS = new Set(["sh", "bash", "zsh", "dash"]);
+const SHELL_RESERVED_PREFIXES = new Set([
+  "!",
+  "{",
+  "if",
+  "then",
+  "elif",
+  "else",
+  "fi",
+  "while",
+  "until",
+  "do",
+  "done",
+  "coproc",
+]);
+const CONTAINER_GLOBAL_VALUE_FLAGS = new Set([
+  "-H", "--host", "-c", "--context", "-l", "--log-level", "--config",
+  "-n", "--namespace", "--kubeconfig", "--cluster", "--user", "-s", "--server",
+]);
+const COMPOSE_VALUE_FLAGS = new Set(["-f", "--file", "-p", "--project-name", "--profile", "--project-directory", "--env-file"]);
 const ENV_VALUE_FLAGS = new Set(["-u"]);
 const SUDO_VALUE_FLAGS = new Set(["-u", "-g", "-C"]);
 const EMPTY_FLAGS = new Set<string>();
@@ -68,6 +89,7 @@ const WRAPPER_FLAGS_BY_BIN = new Map<string, Set<string>>([
   ["nice", new Set(["-n"])],
   ["stdbuf", new Set(["-i", "-o", "-e"])],
   ["caffeinate", new Set(["-t", "-w"])],
+  ["unbuffer", new Set(["-p"])],
   ["time", EMPTY_FLAGS],
 ]);
 
@@ -173,12 +195,26 @@ function stepQuotedOrSubst(src: string, i: number, st: LexerState): number | und
   if (ch === "\\" && st.quote !== "'") { st.cur += src.slice(i, i + 2); return i + 2; }
   if (st.quote !== null) { if (ch === st.quote) st.quote = null; st.cur += ch; return i + 1; }
   if (ch === "'" || ch === '"') { st.quote = ch; st.cur += ch; return i + 1; }
-  if (ch === "$" && src[i + 1] === "(") { st.substDepth += 1; st.cur += "$("; return i + 2; }
+  if (st.arithDepth > 0) {
+    if (ch === "(" && src[i + 1] === "(") { st.arithDepth += 1; st.cur += "(("; return i + 2; }
+    if (ch === ")" && src[i + 1] === ")") { st.arithDepth -= 1; st.cur += "))"; return i + 2; }
+    st.cur += ch;
+    return i + 1;
+  }
+  if (st.paramDepth > 0) {
+    if (ch === "$" && src[i + 1] === "{") { st.paramDepth += 1; st.cur += "${"; return i + 2; }
+    if (ch === "}") st.paramDepth -= 1;
+    st.cur += ch;
+    return i + 1;
+  }
   if (st.substDepth > 0) {
     st.substDepth += ch === "(" ? 1 : ch === ")" ? -1 : 0;
     st.cur += ch;
     return i + 1;
   }
+  if (ch === "$" && src[i + 1] === "(") { st.substDepth += 1; st.cur += "$("; return i + 2; }
+  if (ch === "(" && src[i + 1] === "(") { st.arithDepth += 1; st.cur += "(("; return i + 2; }
+  if (ch === "$" && src[i + 1] === "{") { st.paramDepth += 1; st.cur += "${"; return i + 2; }
   return undefined;
 }
 
@@ -199,9 +235,9 @@ function stepUnquoted(src: string, i: number, st: LexerState): number {
 }
 
 function splitShellSegments(src: string): ShellSegment[] | null {
-  const st: LexerState = { segments: [], heredocs: [], cur: "", quote: null, substDepth: 0 };
+  const st: LexerState = { segments: [], heredocs: [], cur: "", quote: null, substDepth: 0, arithDepth: 0, paramDepth: 0 };
   for (let i = 0; i < src.length; ) i = stepQuotedOrSubst(src, i, st) ?? stepUnquoted(src, i, st);
-  if (st.quote !== null || st.substDepth > 0) return null;
+  if (st.quote !== null || st.substDepth > 0 || st.arithDepth > 0 || st.paramDepth > 0) return null;
   if (st.cur.trim().length > 0) st.segments.push({ text: st.cur.trim(), sep: "" });
   return st.segments;
 }
@@ -239,7 +275,8 @@ function stripEnvAndCommandPrefixes(tokens: string[]): string[] {
   while (idx < tokens.length) {
     const tok = tokens[idx]!;
     const bin = basename(tok);
-    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tok)) idx += 1;
+    if (SHELL_RESERVED_PREFIXES.has(tok)) idx += 1;
+    else if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tok)) idx += 1;
     else if (bin === "env") idx = advanceFlaggedPrefix(tokens, idx, ENV_VALUE_FLAGS, true);
     else if (bin === "sudo") idx = advanceFlaggedPrefix(tokens, idx, SUDO_VALUE_FLAGS, false);
     else if (bin === "command") {
@@ -283,7 +320,9 @@ function unwrapUtilityWrappers(argv: string[]): { argv: string[]; wrapperTimeout
       if (Number.isFinite(dur)) wrapperTimeoutSec = wrapperTimeoutSec === undefined ? dur : Math.min(wrapperTimeoutSec, dur);
       cur = stripEnvAndCommandPrefixes(cur.slice(durIdx + 1));
     } else if (wrapperFlags !== undefined) {
-      cur = stripEnvAndCommandPrefixes(cur.slice(advanceFlaggedPrefix(cur, 0, wrapperFlags, false)));
+      const nextIdx = advanceFlaggedPrefix(cur, 0, wrapperFlags, false);
+      if (bin === "unbuffer" && nextIdx >= cur.length) break;
+      cur = stripEnvAndCommandPrefixes(cur.slice(nextIdx));
     } else break;
   }
   return { argv: cur, wrapperTimeoutSec };
@@ -319,12 +358,24 @@ function hasShortOrLongFollow(tokens: string[], shortChars: string): boolean {
   return tokens.some((a) => a === "--follow" || a.startsWith("--follow=") || (!a.startsWith("--") && shortRe.test(a)));
 }
 
+function containerLogsArgIndex(bin: string, args: string[]): number {
+  const subIdx = advanceFlaggedPrefix(["", ...args], 0, CONTAINER_GLOBAL_VALUE_FLAGS, false) - 1;
+  if (subIdx >= args.length) return -1;
+  const sub = args[subIdx];
+  if (sub === "logs") return subIdx;
+  if ((bin === "docker" || bin === "podman") && sub === "compose") {
+    const composeSubIdx = advanceFlaggedPrefix(args, subIdx, COMPOSE_VALUE_FLAGS, false);
+    if (composeSubIdx < args.length && args[composeSubIdx] === "logs") return composeSubIdx;
+  }
+  return -1;
+}
+
 function streamFollowSnapshotAlt(bin: string, args: string[]): string | undefined {
   if (bin === "tail" && hasShortOrLongFollow(args, "fF")) return "`tail -n 200 <file>`";
   if (bin === "journalctl" && hasShortOrLongFollow(args, "f")) return "`journalctl -n 200 --no-pager`";
   if (bin === "dmesg" && hasShortOrLongFollow(args, "w")) return "`dmesg | tail -n 200`";
   if (bin === "docker" || bin === "kubectl" || bin === "podman") {
-    const logsIdx = args.indexOf("logs");
+    const logsIdx = containerLogsArgIndex(bin, args);
     if (logsIdx >= 0 && hasShortOrLongFollow(args.slice(logsIdx + 1), "f")) return "`logs --tail 200` (without `-f`)";
   }
   if (bin === "watch" || bin === "fswatch") return "a single snapshot command";

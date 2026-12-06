@@ -637,3 +637,40 @@ test("paco mcp login gives up after --timeout when the sign-in is not completed 
   assert.match(login.stderr, /Sign-in to MCP server "remote" was cancelled or not completed within 1 seconds\./, context);
   assert.deepEqual(oauth.issuedTokens, [], context);
 });
+
+test("paco mcp remove deletes stored OAuth tokens, and logout cleans stale tokens after removal or URL change (F25)", (t) => {
+  const f = fixture(t);
+  const authPath = join(f.home, ".paco", "state", "mcp-auth.json");
+  mkdirSync(join(f.home, ".paco", "state"), { recursive: true });
+
+  // Case 1: mcp remove deletes stored credentials for that server
+  assert.equal(run(f, ["add", "srv", "--url", "https://one.example/mcp"]).status, 0);
+  writeFileSync(authPath, JSON.stringify({
+    "mcp__srv|https://one.example/mcp": { tokens: { access_token: "tok-1", refresh_token: "ref-1" } },
+    "mcp__keep|https://other.example/mcp": { tokens: { access_token: "tok-keep" } },
+  }));
+  const removed = run(f, ["remove", "srv"]);
+  assert.equal(removed.status, 0, removed.stderr);
+  assert.match(removed.stdout, /Removed stored OAuth credentials for MCP server "srv"/);
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(authPath, "utf8"))), ["mcp__keep|https://other.example/mcp"]);
+
+  // Case 2: logout cleans leftover credentials even when server is no longer configured
+  writeFileSync(authPath, JSON.stringify({
+    "mcp__orphan|https://old.example/mcp": { tokens: { access_token: "tok-old" } },
+    "mcp__keep|https://other.example/mcp": { tokens: { access_token: "tok-keep" } },
+  }));
+  const orphanLogout = run(f, ["logout", "orphan"]);
+  assert.equal(orphanLogout.status, 0, orphanLogout.stderr);
+  assert.match(orphanLogout.stdout, /Signed out of MCP server "orphan"/);
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(authPath, "utf8"))), ["mcp__keep|https://other.example/mcp"]);
+
+  // Case 3: server re-added with a new URL; logout removes tokens stored under the old URL
+  assert.equal(run(f, ["add", "moved", "--url", "https://new.example/mcp"]).status, 0);
+  writeFileSync(authPath, JSON.stringify({
+    "mcp__moved|https://old.example/mcp": { tokens: { access_token: "tok-old-url" } },
+  }));
+  const movedLogout = run(f, ["logout", "moved"]);
+  assert.equal(movedLogout.status, 0, movedLogout.stderr);
+  assert.match(movedLogout.stdout, /Signed out of MCP server "moved"/);
+  assert.deepEqual(JSON.parse(readFileSync(authPath, "utf8")), {});
+});

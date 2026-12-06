@@ -7,18 +7,20 @@
 // registered in docs/pi-internals.md, extending the same "mcp-native-config-loader" row and a new
 // "mcp-native-runtime" row) -- so the file format, validation, and connection behavior stay
 // identical to Pi's and upgrade automatically.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { McpExposure, McpServerConfig, McpServerEntry } from "@earendil-works/pi-coding-agent";
+import { mcpNamespace } from "@earendil-works/pi-mcp";
 
+import { parseTrustFlags } from "../args.js";
 import { PacoArgumentError } from "../errors.js";
 import { assertProjectTrustedFor, isHelpRequested } from "./manifest-cli.js";
 import { emptyStateMessage, loadNativeMcpConfig } from "../extensions/mcp.js";
 import { manifestDisables } from "../manifest.js";
 import { pacoStateDir, resolvePacoPaths } from "../paths.js";
-import { findNearestProjectManifest, readProjectTrustDecision } from "../project.js";
+import { findNearestProjectManifest, readProjectTrustDecisionForManifest } from "../project.js";
 
 const piDist = dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")));
 
@@ -115,10 +117,10 @@ const APPROVE_OPTIONS: Record<string, OptionKind> = { approve: "flag", "no-appro
 /** `--approve`/`--no-approve` as a this-run-only override of the saved trust decision (decisions
  * U4, same as `paco install -l`): true, false, or undefined for "use the saved decision". */
 function approveOverrideOf(values: ParsedOptions["values"]): boolean | undefined {
-  if (values.has("approve") && values.has("no-approve")) {
-    throw new PacoArgumentError(`--approve and --no-approve can't be used together.\n${HELP_HINT}`);
-  }
-  return values.has("approve") ? true : values.has("no-approve") ? false : undefined;
+  const flags: string[] = [];
+  if (values.has("approve")) flags.push("--approve");
+  if (values.has("no-approve")) flags.push("--no-approve");
+  return parseTrustFlags(flags, `--approve and --no-approve can't be used together.\n${HELP_HINT}`).override;
 }
 
 /** Parses `--name value` options; throws on an unknown one. `--` ends the options, as does
@@ -196,10 +198,11 @@ function localConfigPath(ctx: McpCliContext): string {
  * project. Where there is no project Manifest and nothing overrides the trust check, the refusal
  * says there's no project rather than that it isn't trusted (dogfood D47). */
 function assertLocalAllowed(ctx: McpCliContext, approveOverride: boolean | undefined): void {
+  const paths = resolvePacoPaths(process.env);
   if (
     approveOverride === undefined &&
     !existsSync(join(ctx.cwd, ".paco", "paco.json")) &&
-    readProjectTrustDecision(resolvePacoPaths(process.env).agentDir, ctx.cwd) !== true
+    readProjectTrustDecisionForManifest(paths.agentDir, ctx.cwd, ctx.cwd, paths.globalManifest) !== true
   ) {
     throw new PacoArgumentError(
       `${ctx.cwd} has no .paco/paco.json, so it is not a Paco project -- -l has nothing to change here. ` +
@@ -218,7 +221,9 @@ function resolveListConfig(ctx: McpCliContext, approveOverride: boolean | undefi
   const paths = resolvePacoPaths(process.env);
   const candidate = findNearestProjectManifest(ctx.cwd, paths.globalManifest);
   const trusted =
-    candidate !== undefined && (approveOverride ?? readProjectTrustDecision(paths.agentDir, ctx.cwd) === true);
+    candidate !== undefined &&
+    (approveOverride ??
+      readProjectTrustDecisionForManifest(paths.agentDir, ctx.cwd, candidate.root, paths.globalManifest) === true);
   const ignoredPath = candidate === undefined ? undefined : join(candidate.root, ".paco", "mcp.json");
   const untrustedNote =
     candidate === undefined || trusted
@@ -347,10 +352,13 @@ function printAddFollowUp(ctx: McpCliContext, path: string, local: boolean, name
     // Manifest first, so only the trust half applies there) also exists to prevent.
     if (!existsSync(join(ctx.cwd, ".paco", "paco.json"))) {
       console.log(`${ctx.cwd} has no .paco/paco.json yet, so it is not a Paco project -- ${path} is ignored until you run \`paco install -l\` (or \`paco config -l\`) here.`);
-    } else if (readProjectTrustDecision(resolvePacoPaths(process.env).agentDir, ctx.cwd) !== true) {
-      console.log(`The project is not trusted, so ${path} is ignored until you start paco in the project and trust it (paco --approve or /trust).`);
-      // list and login read the file only with the same this-run override (dogfood D47).
-      approveHint = " --approve";
+    } else {
+      const paths = resolvePacoPaths(process.env);
+      if (readProjectTrustDecisionForManifest(paths.agentDir, ctx.cwd, ctx.cwd, paths.globalManifest) !== true) {
+        console.log(`The project is not trusted, so ${path} is ignored until you start paco in the project and trust it (paco --approve or /trust).`);
+        // list and login read the file only with the same this-run override (dogfood D47).
+        approveHint = " --approve";
+      }
     }
   }
   const mayNeedSignIn =
@@ -378,6 +386,47 @@ function addCommand(args: readonly string[], ctx: McpCliContext): number {
   return 0;
 }
 
+function readConfiguredServerUrl(configPath: string, name: string): string | undefined {
+  if (!existsSync(configPath)) return undefined;
+  try {
+    const parsed = JSON.parse(readFileSync(configPath, "utf8")) as { mcpServers?: Record<string, { url?: unknown }> };
+    const url = parsed?.mcpServers?.[name]?.url;
+    return typeof url === "string" ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Removes stored OAuth credentials in `<stateDir>/mcp-auth.json` keyed under `<namespace>|*`
+ * (and, when `removedUrl` is supplied, its legacy URL-only key). Returns true if any entry was
+ * deleted (F25). */
+function removeStoredOAuthCredentials(pacoHome: string, name: string, removedUrl?: string): boolean {
+  const authPath = join(pacoStateDir(pacoHome), "mcp-auth.json");
+  if (!existsSync(authPath)) return false;
+  let states: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(readFileSync(authPath, "utf8"));
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return false;
+    states = parsed as Record<string, unknown>;
+  } catch {
+    return false;
+  }
+  const prefix = `${mcpNamespace(name)}|`;
+  let legacyKey: string | undefined;
+  if (removedUrl) {
+    try { legacyKey = String(new URL(removedUrl)); } catch { legacyKey = undefined; }
+  }
+  let removed = false;
+  for (const key of Object.keys(states)) {
+    if (key.startsWith(prefix) || (legacyKey !== undefined && key === legacyKey)) {
+      delete states[key];
+      removed = true;
+    }
+  }
+  if (removed) writeFileSync(authPath, `${JSON.stringify(states, null, 2)}\n`);
+  return removed;
+}
+
 function removeCommand(args: readonly string[], ctx: McpCliContext): number {
   const parsed = parseOptions(args, { local: "flag", ...APPROVE_OPTIONS });
   const [name, ...extra] = parsed.positional;
@@ -390,6 +439,7 @@ function removeCommand(args: readonly string[], ctx: McpCliContext): number {
     assertLocalAllowed(ctx, approveOverride);
   }
   const path = local ? localConfigPath(ctx) : globalConfigPath(ctx);
+  const removedUrl = readConfiguredServerUrl(path, name);
   let removed: boolean;
   try {
     removed = removeMcpServerConfig(path, name);
@@ -397,7 +447,11 @@ function removeCommand(args: readonly string[], ctx: McpCliContext): number {
     throw new PacoArgumentError(`Could not update ${path}: ${errorMessage(removeError)}`);
   }
   if (removed) {
+    const removedCreds = removeStoredOAuthCredentials(ctx.pacoHome, name, removedUrl);
     console.log(`Removed ${local ? "project" : "global"} MCP server "${name}" from ${path}.`);
+    if (removedCreds) {
+      console.log(`Removed stored OAuth credentials for MCP server "${name}".`);
+    }
     return 0;
   }
   const scope = local ? "project" : "global";
@@ -596,6 +650,10 @@ async function loginOrLogoutCommand(command: "login" | "logout", args: readonly 
   const { loaded, untrustedNote } = resolveListConfig(ctx, approveOverrideOf(parsed.values), command);
   const entry = loaded.servers.find((server) => server.name === name);
   if (!entry) {
+    if (command === "logout" && removeStoredOAuthCredentials(ctx.pacoHome, name)) {
+      console.log(`Signed out of MCP server "${name}".`);
+      return 0;
+    }
     console.error(
       `No MCP server named "${name}".${untrustedNote ? ` ${untrustedNote}` : ""} Configured: ${loaded.servers.map((server) => server.name).join(", ") || "none"}.`,
     );
@@ -619,8 +677,9 @@ async function loginOrLogoutCommand(command: "login" | "logout", args: readonly 
   }
   try {
     if (command === "logout") {
-      const removed = credentials.remove(name, url);
-      console.log(removed ? `Signed out of MCP server "${name}".` : `No stored credentials for MCP server "${name}".`);
+      const removedCurrent = credentials.remove(name, url);
+      const removedStale = removeStoredOAuthCredentials(ctx.pacoHome, name);
+      console.log(removedCurrent || removedStale ? `Signed out of MCP server "${name}".` : `No stored credentials for MCP server "${name}".`);
       return 0;
     }
     const timeoutSeconds = Number(parsed.values.get("timeout") ?? DEFAULT_LOGIN_TIMEOUT_SECONDS);

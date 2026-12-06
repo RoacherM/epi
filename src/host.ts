@@ -12,7 +12,7 @@ import {
   resolveAssembly,
   type ResolvedAssembly,
 } from "./assembly.js";
-import { parsePacoArgs, passthroughHasFlag, renderHelp, type PacoArgs } from "./args.js";
+import { parsePacoArgs, parseTrustFlags, passthroughHasFlag, renderHelp, type PacoArgs } from "./args.js";
 import { guardClosedStdout } from "./closed-stdout.js";
 import { runAuthCommand } from "./commands/auth-cli.js";
 import { runConfigCommand, runInstallCommand, runListCommand, runRemoveCommand } from "./commands/manifest-cli.js";
@@ -23,7 +23,7 @@ import { isInteractivePiRun } from "./interactive.js";
 import { isListModelsRun, runListModels } from "./list-models.js";
 import { resolvePacoPaths } from "./paths.js";
 import { defaultExportPath, rewritePiDiagnostics, rewritePiOutput } from "./pi-output.js";
-import { findNearestProjectManifest, readProjectTrustDecision } from "./project.js";
+import { findNearestProjectManifest, readProjectTrustDecisionForManifest } from "./project.js";
 import { installProviderCostValidation } from "./provider-validation.js";
 import { createMagpieInlineExtension } from "./providers/magpie-extension.js";
 import {
@@ -234,7 +234,12 @@ async function maybeAskProjectTrust(
   if (candidate === undefined) {
     return;
   }
-  const savedDecision = readProjectTrustDecision(paths.agentDir, cwd);
+  const savedDecision = readProjectTrustDecisionForManifest(
+    paths.agentDir,
+    cwd,
+    candidate.root,
+    paths.globalManifest,
+  );
   if (!shouldAskProjectTrust({
     interactive,
     dryRun: args.dryRun,
@@ -263,28 +268,27 @@ function normalizeSubcommandArgv(
   subcommand: string,
   prefix: readonly string[],
   rest: readonly string[],
-): string[] {
-  const sawApprove = prefix.includes("-a") || prefix.includes("--approve");
-  const sawNoApprove = prefix.includes("-na") || prefix.includes("--no-approve");
-  if (sawApprove && sawNoApprove) {
-    throw new PacoArgumentError("--approve and --no-approve cannot be used together");
-  }
-  const forwarded = prefix.filter((flag) => flag === "--offline");
+): { argv: string[]; offline: boolean } {
+  const { override, rest: withoutTrust } = parseTrustFlags(prefix);
+  const offline = withoutTrust.includes("--offline");
+  const withoutOffline = withoutTrust.filter((flag) => flag !== "--offline");
+  const forwardOffline = offline && subcommand === "install" ? ["--offline"] : [];
   if (subcommand === "update" || subcommand === "auth") {
-    return [...rest, ...forwarded];
+    return { argv: [...rest], offline };
   }
   if (subcommand === "mcp") {
     if (rest.length === 0 || rest.includes("-h") || rest.includes("--help")) {
-      return [...rest];
+      return { argv: [...rest], offline };
     }
-    const noProject = prefix.includes("--no-project");
-    const effective = noProject ? ["--no-approve"] : sawApprove ? ["--approve"] : sawNoApprove ? ["--no-approve"] : [];
-    return [rest[0]!, ...effective, ...forwarded, ...rest.slice(1)];
+    const noProject = withoutOffline.includes("--no-project");
+    const effective = noProject ? ["--no-approve"] : override === true ? ["--approve"] : override === false ? ["--no-approve"] : [];
+    return { argv: [rest[0]!, ...effective, ...rest.slice(1)], offline };
   }
-  return [...prefix, ...rest];
+  const trustFlags = override === true ? ["--approve"] : override === false ? ["--no-approve"] : [];
+  return { argv: [...trustFlags, ...withoutOffline, ...forwardOffline, ...rest], offline };
 }
 
-function matchSubcommand(argv: readonly string[]): { subcommand: string; subcommandArgv: string[] } | undefined {
+function matchSubcommand(argv: readonly string[]): { subcommand: string; subcommandArgv: string[]; offline: boolean } | undefined {
   let index = 0;
   while (index < argv.length && SUBCOMMAND_PREFIX_FLAGS.has(argv[index]!)) {
     index += 1;
@@ -293,9 +297,11 @@ function matchSubcommand(argv: readonly string[]): { subcommand: string; subcomm
   if (subcommand === undefined || !PACO_SUBCOMMANDS.has(subcommand)) {
     return undefined;
   }
+  const normalized = normalizeSubcommandArgv(subcommand, argv.slice(0, index), argv.slice(index + 1));
   return {
     subcommand,
-    subcommandArgv: normalizeSubcommandArgv(subcommand, argv.slice(0, index), argv.slice(index + 1)),
+    subcommandArgv: normalized.argv,
+    offline: normalized.offline,
   };
 }
 
@@ -327,6 +333,9 @@ export async function runPaco(argv: readonly string[]): Promise<void> {
   if (matchedSubcommand !== undefined) {
     const agentDir = resolvePacoPaths(process.env).agentDir;
     process.env.PI_CODING_AGENT_DIR = agentDir;
+    if (matchedSubcommand.offline) {
+      process.env.PI_OFFLINE = "1";
+    }
     process.exitCode = await runSubcommand(
       matchedSubcommand.subcommand,
       matchedSubcommand.subcommandArgv,

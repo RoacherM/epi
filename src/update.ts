@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 
 import { passthroughHasFlag } from "./args.js";
+import { parseTrustFlags } from "./args.js";
 import { PacoArgumentError } from "./errors.js";
 
 // Shared with src/tui/share-commands.ts (/bug, /changelog): one place names Paco's GitHub repo.
@@ -209,16 +210,11 @@ Examples:
 `;
 }
 
-const UPDATE_PREFIX_FLAGS = new Set(["-a", "--approve", "-na", "--no-approve", "--no-project"]);
 const UPDATE_TARGET_FLAGS = new Set<string>(["--self", "--extensions", "--models", "--all"]);
 
 function stripUpdatePrefixFlags(argv: readonly string[]): string[] {
-  const sawApprove = argv.includes("-a") || argv.includes("--approve");
-  const sawNoApprove = argv.includes("-na") || argv.includes("--no-approve");
-  if (sawApprove && sawNoApprove) {
-    throw new PacoArgumentError("--approve and --no-approve cannot be used together");
-  }
-  return argv.filter((argument) => !UPDATE_PREFIX_FLAGS.has(argument));
+  const { rest } = parseTrustFlags(argv);
+  return rest.filter((argument) => argument !== "--no-project");
 }
 
 /** `paco update [--self|--extensions|--models|--all] [<source>]`. A bare
