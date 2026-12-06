@@ -4,6 +4,7 @@
 
 | 版本 | 内容 |
 |---|---|
+| [0.3.4](0.3.4/README.md) | Pi SDK 升级至 `1.8.0`：同步锁定全部 `@earendil-works/pi-*` 包，适配 `PI_BASH_COMMAND`（`commandTransport: "env"`）、移除已下线的 `PI_TELEMETRY`/`PACO_TELEMETRY`，对齐 `/settings` 与思考等级子菜单快捷键提示。无界面变化 |
 | [0.3.3](0.3.3/README.md) | 安全加固、TUI 生命周期状态机与弹窗栈、`/review` / `/trace` / 子任务 / 信任边界与性能全面修复（终端逃逸序列剥离、4.1 KB 图片头嗅探、已定稿轮次渲染缓存、子任务 600s 软超时与 resume 参数、停止跟踪 `dist/` 与基线增量复杂度门禁）。无界面变化 |
 | [0.3.2](0.3.2/README.md) | 更开阔的启动页：去掉外框，只留鹦鹉、名字和关键信息，下一步提示按需出现（决策 BR2）；`paco --help` 与未设编辑器的 `paco config` 不再往主目录写文件 |
 | [0.3.1](0.3.1/README.md) | 新 logo：蓝头金喙的像素鹦鹉，启动页和 README 都只放鹦鹉，去掉紫色横杠 + π 和 `paco` 字标（决策 BR1） |

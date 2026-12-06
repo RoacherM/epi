@@ -2,6 +2,14 @@
 
 记录 Paco（0.2.10 及以前叫 Epi）各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.zh-CN.md#benchmarkfrontierharness-eval-v11)。
 
+**0.3.4：Pi SDK 升级至 1.8.0**
+
+[→ 特性展示](docs/showcase/0.3.4/README.md)
+
+- **Pi SDK 升级（`1.6.1 → 1.8.0`）**：同步锁定全部 `@earendil-works/pi-*` 包至 `1.8.0`（关闭 #19）。
+- **Shell `env` 命令传输与环境变量收口**：`Monitor` 适配 Pi 1.8 的 `commandTransport: "env"`（`SHELL_COMMAND_ENV_VAR` / `PI_BASH_COMMAND`）；移除 Pi 1.7 已下线的 `PI_TELEMETRY` / `PACO_TELEMETRY` 桥接与相关设置项。
+- **`/settings` 快捷键展示对齐**：`/settings` 描述与每模型默认思考等级子菜单对齐 Pi 1.8 的快捷键格式化与分页/光标行为。
+
 **0.3.3：安全加固、TUI 生命周期与 `/review` / 子任务 / 性能全面修复（39 项代码体检闭环）**
 
 [→ 特性展示](docs/showcase/0.3.3/README.md)
