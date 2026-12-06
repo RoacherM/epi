@@ -2,6 +2,12 @@
 
 记录 Paco（0.2.10 及以前叫 Epi）各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.zh-CN.md#benchmarkfrontierharness-eval-v11)。
 
+**0.3.5：Magpie 路由身份识别修复（`pi` → `paco`）**
+
+[→ 特性展示](docs/showcase/0.3.5/README.md)
+
+- **Magpie 代理身份显式上报**：Magpie 内置 provider 在 `/v1/models` 目录发现与全部 4 种协议（Anthropic Messages、OpenAI Responses、OpenAI Completions、Google Generative AI）的流式请求中统一发送 `X-Magpie-Agent: paco` 与 `User-Agent: paco/<版本> (...)`，覆盖 Pi SDK 默认的 `pi/...` 客户端身份，使 Magpie 路由视图与用量账本正确归属到 `paco` 而非 `pi`。
+
 **0.3.4：Pi SDK 升级至 1.8.0**
 
 [→ 特性展示](docs/showcase/0.3.4/README.md)
