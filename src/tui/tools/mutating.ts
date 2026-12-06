@@ -1,5 +1,5 @@
 // grok-build-style tool renderers for Pi built-in mutating tools: bash, edit, write.
-// Renders tool invocations and results according to docs/tui-design.md and docs/tui-theme.md.
+// Renders tool invocations and results.
 import { relative, resolve } from "node:path";
 
 import type { AgentToolResult, Theme } from "@earendil-works/pi-coding-agent";
@@ -342,7 +342,7 @@ export const bashRenderers: ToolRenderers = {
     // soon as the result lands.
     if (options.isPartial) return new LinesComponent((options.expanded ? lines : lines.slice(-RUNNING_SLICE_ROWS)).map((l) => theme.fg("toolOutput", l)));
 
-    // Success is the normal case and takes no row (docs/tui-transcript-layout-design.md R4): the
+    // Success is the normal case and takes no row: the
     // call line's run time says it finished. Only a failure gets a row, collapsed or not.
     const failureRows = failure === undefined ? [] : [bashFailureRow(theme, failure, lines)];
     if (!options.expanded) return new LinesComponent(failureRows, undefined, failureRows.map((_, row) => row));

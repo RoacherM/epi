@@ -34,7 +34,7 @@ export declare function splitPromptZone(line: string): {
 };
 /** Full-width `userMessageBg` block with one row of padding, `❯ text` and the time on the right.
  * Collapses past `COLLAPSED_LINES` *logical* lines (not wrapped rows) to `… +N lines` -- observed in
- * grok 1.0.44 (docs/tui-design.md 4.2/4.3): a sent 12-line paste renders as its first 3 lines then
+ * grok 1.0.44: a sent 12-line paste renders as its first 3 lines then
  * `…`. Counting logical lines, not wrapped rows, means a single long line never collapses just
  * because a narrow terminal wraps it into more than 3 screen rows. A click on that row opens the
  * whole message in the inspector; the extensions' all-blocks toggle expands it in place. */
@@ -53,7 +53,7 @@ export declare class UserMessageBlock implements Component {
     invalidate(): void;
 }
 /** Pi's WorkingIndicatorOptions (ui.setWorkingIndicator): custom frames drawn verbatim, `[]` hides
- * the indicator. Undefined means Paco's built-in rotating x (docs/tui-glyphs-design.md §7). */
+ * the indicator. Undefined means Paco's built-in rotating x. */
 export interface WorkingIndicator {
     frames?: string[];
     intervalMs?: number;
@@ -163,7 +163,7 @@ export declare class PromptFrame implements Component {
     render(width: number): string[];
     handleInput(data: string): void;
     /** Forwards a click/double-click inside the content rows to the editor, translated into its own
-     * coordinate space (docs/tui-design.md 4.3: double-click on a chip expands it). Clicks on the
+     * coordinate space (double-click on a chip expands it). Clicks on the
      * border or the autocomplete dropdown below it are left unhandled, matching prior behavior. At the
      * ≤12-row cap (`maxContentRows`), a click's `y` is shifted by the same crop-window offset
      * `render()` used, so a double-click on a chip on a row *within the drawn window* still lands on

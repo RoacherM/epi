@@ -106,7 +106,7 @@ export declare class BgProcessRuntime {
     shutdown(): Promise<void>;
     private loadMetas;
     /** ① reap every dead host's non-detached `running` record and mark it `lost`; ② return this session's
-     * terminal, unnotified records for the ledger (docs/dispatch-design.md §3.3.2). */
+     * terminal, unnotified records for the ledger. */
     reconcile(sessionId: string | undefined): BgMeta[];
     private reconcileOne;
     private reconcileDetached;

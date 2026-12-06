@@ -1,4 +1,4 @@
-// /login, /logout, /model (docs/tui-design.md 4.6); registered in builtins.ts.
+// /login, /logout, /model; registered in builtins.ts.
 // The flows follow Pi's interactive mode, built from the components Pi exports.
 import {
   type AgentSession,

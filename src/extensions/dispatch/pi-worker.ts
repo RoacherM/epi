@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A dispatch worker process (docs/dispatch-design.md §2.2, §3.4). It reads its capsule, talks to
+// A dispatch worker process. It reads its capsule, talks to
 // the parent over fd 3 only, builds a session with the worker slice of dispatch mounted (async
 // bash, own task_* items, follow-up timers, and for a named peer the board), and runs it until
 // it settles: the shared drain keeps it alive while its own finite work runs, and a parent steer

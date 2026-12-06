@@ -1,5 +1,5 @@
 // print (`-p`, or no terminal), `--mode json` and `--mode rpc` on the SDK (decision N1,
-// docs/noninteractive-sdk-design.md): the same createPacoRuntime the TUI uses, handed to Pi's own
+//): the same createPacoRuntime the TUI uses, handed to Pi's own
 // runPrintMode / runRpcMode. What Pi's main() does around them for these modes is done here, in
 // main.js's order, so the output stays what piMain printed.
 import { dirname, join } from "node:path";

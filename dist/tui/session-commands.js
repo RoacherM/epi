@@ -1,5 +1,5 @@
 // /compact, /resume, /thinking, /copy (and the app.message.copy key), /reload
-// (docs/tui-design.md 4.6); registered in builtins.ts and keys.ts.
+// Registered in builtins.ts and keys.ts.
 // The flows follow Pi's interactive mode, built from the components Pi exports.
 import { SessionManager, SessionSelectorComponent, ThinkingSelectorComponent, } from "@earendil-works/pi-coding-agent";
 import { writeClipboardText } from "./clipboard.js";
@@ -73,7 +73,7 @@ export async function runResume(host) {
     });
 }
 async function resumeSession(host, sessionPath) {
-    // Check before the runtime tears down the current session (docs/tui-design.md §15): a refused
+    // Check before the runtime tears down the current session: a refused
     // switch must leave the running session exactly as it was. crossProjectRefusal itself can throw
     // (a malformed session file); the switch below cannot -- app.ts's runtime.switchSession wrapper
     // handles MissingSessionCwdError and any other failure itself (bug 7: fatal on teardown failure).
@@ -158,7 +158,7 @@ export async function runCopy(host, options = {}) {
     }
 }
 /** `/reload`: like Pi, refuse while a turn or compaction is running, then `session.reload()` and
- * rebuild the host state it doesn't cover (docs/tui-design.md 6.3) via `host.reloadSession`. */
+ * rebuild the host state it doesn't cover via `host.reloadSession`. */
 export async function runReload(host) {
     const session = host.session();
     if (session.isStreaming) {

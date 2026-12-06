@@ -4,7 +4,7 @@ export interface ResolveAssemblyOptions {
     agentDir: string;
     globalManifestPath: string;
     /** Paco's own home (parent of `state/` and `paco.json`); `<pacoHome>/skills` is one of the three fixed
-     * auto-discovery roots (docs/decisions.md S1). */
+     * auto-discovery roots. */
     pacoHome: string;
     cwd: string;
     noProject: boolean;
@@ -30,7 +30,7 @@ export interface ResolvedAssembly {
 /** How to turn a loaded built-in off (decision H3/K4), for messages about something it broke. A
  * built-in listed in `"extensions"` must leave that list too: the same name in both is an error. */
 export declare function builtInOffInstruction(name: BuiltInExtensionName, assembly: Pick<ResolvedAssembly, "globalManifest" | "inlineExtensions">): string;
-/** What a subagent asked for of the parent's resources (docs/subagents-design.md §3). Each field
+/** What a subagent asked for of the parent's resources. Each field
  * is one orthogonal capability; `undefined` means "take the default for a subagent", which is off
  * for everything the child does not need, so a plain `task({ task })` starts with no skills, no
  * MCP connections and no extra prompt text. */

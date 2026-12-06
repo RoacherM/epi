@@ -1,5 +1,4 @@
-// grok-build palettes mapped onto Pi theme tokens. The mapping and its sources are documented
-// in docs/tui-theme.md; keep the two in sync.
+// grok-build palettes mapped onto Pi theme tokens.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getMarkdownTheme, initTheme, Theme } from "@earendil-works/pi-coding-agent";

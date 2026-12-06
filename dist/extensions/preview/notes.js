@@ -1,10 +1,10 @@
-// Version-bound review annotations (docs/review-design.md §4): a note records which side of the
+// Version-bound review annotations: a note records which side of the
 // comparison it is on, the content hashes of both sides at the time, and the quoted text, so a
 // later refresh can tell whether the line it was written on is still the same code. A note whose
 // anchor cannot be relocated is marked stale instead of being silently pinned to another line.
 import { displayLines } from "./diff.js";
 let counter = 0;
-/** Custom session entry type for a persisted review note (docs/review-design.md §4). */
+/** Custom session entry type for a persisted review note. */
 export const REVIEW_NOTE_ENTRY = "paco.review.note.v1";
 /** The same entry as written by Epi (Paco's name up to 0.2.10, decision NM4). A session carried over
  * from Epi (docs/guide/install.md) keeps its notes, so they are read too; new notes are always

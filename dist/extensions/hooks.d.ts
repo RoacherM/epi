@@ -11,7 +11,7 @@ export interface HooksExtensionOptions {
     workerPath?: string;
 }
 /**
- * The hooks a subagent's own `paco:hooks` may run (docs/subagents-design.md §9.4, hard rule:
+ * The hooks a subagent's own `paco:hooks` may run (hard rule:
  * subagents do not spawn subagents). A child inherits `hooks.json` so its tool calls are still
  * guarded, but `type: "agent"` handlers would start a grandchild worker, and `task_start` /
  * `task_stop` only exist for a parent that owns a TaskRuntime. A hook left with no handler is

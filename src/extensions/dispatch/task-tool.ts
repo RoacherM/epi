@@ -1,4 +1,4 @@
-// The root's `task` tool (docs/dispatch-design.md §4): start one subagent, a parallel batch, or a
+// The root's `task` tool: start one subagent, a parallel batch, or a
 // named peer; steer a running job or resume a settled one by `jobId` (an id or a task name).
 // A foreground call waits for the answer; a background one (and every named peer) returns a
 // receipt and reports back once through the notification ledger.

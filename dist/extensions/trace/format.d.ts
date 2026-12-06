@@ -14,7 +14,7 @@ export interface UsageLine {
     /** True when this value is already included in another line and must not be added again. */
     subset?: boolean;
 }
-/** Usage and cost broken into named lines (docs/trace-design.md §5): `reasoning` is a subset of
+/** Usage and cost broken into named lines: `reasoning` is a subset of
  * `output`, `cacheWrite1h` a subset of `cacheWrite`; both are labelled rather than re-added. */
 export declare function usageLines(usage: unknown): UsageLine[];
 /** One line per tool-result content block. Images become metadata, never the base64 payload. */

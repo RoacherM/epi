@@ -1,5 +1,5 @@
-// Entry of Paco's own interactive host (docs/tui-design.md): the only interactive path host.ts
-// dispatches to (docs/decisions.md M5). Non-interactive runs never reach this module.
+// Entry of Paco's own interactive host: the only interactive path host.ts
+// dispatches to. Non-interactive runs never reach this module.
 import type { ImageContent } from "@earendil-works/pi-ai";
 import { type AgentSessionRuntime, type InlineExtension, parseArgs } from "@earendil-works/pi-coding-agent";
 

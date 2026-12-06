@@ -39,8 +39,7 @@ import { PACO_VERSION } from "./version.js";
 export { PACO_VERSION };
 
 /** `paco <subcommand>`: routed before any flag parsing, and only when it is the first argument
- * (`paco -p update` is a prompt), never forwarded to Pi's own CLI dispatcher (docs/cli-design.md
- * §3) -- each reads/writes the Manifest or Paco's own agent directory directly. */
+ * (`paco -p update` is a prompt), never forwarded to Pi's own CLI dispatcher -- each reads/writes the Manifest or Paco's own agent directory directly. */
 const PACO_SUBCOMMANDS = new Set(["update", "install", "remove", "uninstall", "list", "config", "auth", "mcp"]);
 
 async function runSubcommand(subcommand: string, argv: readonly string[], agentDir: string): Promise<number> {
@@ -60,7 +59,7 @@ async function runSubcommand(subcommand: string, argv: readonly string[], agentD
     case "auth":
       return runAuthCommand(argv);
     case "mcp":
-      // Never reaches piMain (docs/mcp-design.md §6): Pi's own `pi mcp` reads/writes .pi/mcp.json
+      // Never reaches piMain: Pi's own `pi mcp` reads/writes.pi/mcp.json
       // and Pi's ProjectTrustStore, both wrong for Paco.
       return runMcpCommand(argv);
     default:
@@ -383,9 +382,9 @@ export async function runPaco(argv: readonly string[]): Promise<void> {
   }
 
   process.env.PI_CODING_AGENT_DIR = prepared.agentDir;
-  // Every interactive run takes Paco's own TUI (docs/tui-design.md); no environment switch.
+  // Every interactive run takes Paco's own TUI; no environment switch.
   // `--help` and `--list-models` are Paco's own too (above/below); print/json/rpc and non-TTY runs
-  // go through src/noninteractive.ts, and only `--export` is left to piMain (docs/decisions.md N1).
+  // go through src/noninteractive.ts, and only `--export` is left to piMain.
   if (isInteractivePiRun(args.passthrough, process.stdin.isTTY === true, process.stdout.isTTY === true)) {
     const tui = await import("./tui/start.js");
     // A failed startup (bind() rejecting) is reported here rather than by cli.ts, so it exits too.

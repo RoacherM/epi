@@ -1,5 +1,5 @@
 // Session events -> transcript blocks. v0 reuses Pi's exported message components; grok-style
-// blocks replace them in M4 (docs/tui-design.md 4.2).
+// blocks replace them in M4.
 import { CustomMessageComponent, getMarkdownTheme, } from "@earendil-works/pi-coding-agent";
 import { AssistantBlock } from "./assistant-block.js";
 import { UserBashBlock } from "./bash-block.js";
@@ -46,10 +46,10 @@ export class Transcript {
     toolsExpanded = false;
     /** Tool calls Ctrl+O opened, by call id: it toggles only the most recent block (a read-only run is
      * one block: all its members). Independent of `toolsExpanded`, which neither sets nor clears it
-     * (docs/tui-ctrl-o-per-block-design.md §4). Cleared by reset(); never closed on its own. */
+     * Cleared by reset; never closed on its own. */
     expandedBlocks = new Set();
     thinkingExpanded = false;
-    /** The open block inspector, at most one (docs/tui-buffer-overlay-design.md §4): opening
+    /** The open block inspector, at most one: opening
      * another replaces it, and reset() (/new, /resume, /reload, /tree) closes it. */
     inspector;
     /** Set on the *first* `agent_start` of a prompt run (item 2's `Worked for Ns` footer), read and
@@ -87,7 +87,7 @@ export class Transcript {
             render: (width) => (this.messageCount === 0 ? this.header.render(width) : []),
             invalidate: () => this.header.invalidate(),
         });
-        // Grouping (docs/tui-design.md 4.2, tools/group.ts) is a render-time fold over `messages`'s own
+        // Grouping (tools/group.ts) is a render-time fold over `messages`'s own
         // children, so `add()` and everything below it are untouched -- only what wraps `messages` here.
         this.root.addChild(this.groupedMessages);
     }
@@ -111,8 +111,7 @@ export class Transcript {
         this.assistantBlocks.length = 0;
         this.streaming = undefined;
         // A turn from the outgoing session can never reach its agent_end here; drop it rather than
-        // print a "Worked for" footer timed against the wrong session (and, per docs/tui-design.md
-        // 4.2, replayed history doesn't get one anyway).
+        // print a "Worked for" footer timed against the wrong session (replayed history doesn't get one anyway).
         this.turnStartedAt = undefined;
         this.lastTurnMessages = [];
         this.turnAborted = false;
@@ -172,7 +171,7 @@ export class Transcript {
         // partly revealed) by a click (tools/group.ts's GroupedMessages doc comment).
         this.groupedMessages.setToolsExpanded(expanded);
     }
-    /** Ctrl+O (docs/tui-ctrl-o-per-block-design.md §4.2): opens or closes the most recent tool block
+    /** Ctrl+O: opens or closes the most recent tool block
      * only. False when there is none. */
     toggleLastToolBlock() {
         const block = this.groupedMessages.lastToolBlock();
@@ -190,7 +189,7 @@ export class Transcript {
         this.tui.requestRender();
         return true;
     }
-    /** Ctrl+T (docs/tui-design.md 4.2/4.6, `app.thinking.toggle`): expands or collapses every
+    /** Ctrl+T (`app.thinking.toggle`): expands or collapses every
      * thinking run in every assistant message at once, independent of Ctrl+O's tool/user-message
      * toggle. */
     setThinkingExpanded(expanded) {
@@ -395,7 +394,7 @@ export class Transcript {
         if (this.turnStartedAt !== undefined)
             this.turnAborted = true;
     }
-    /** Item 2 (docs/tui-design.md 4.2): `Worked for Ns` below the last block of a settled turn,
+    /** Item 2: `Worked for Ns` below the last block of a settled turn,
      * `Stopped after Ns` for one that ended aborted. Called from a queued follow-up's user message
      * for the turn before it, and once from `agent_settled` for the last one -- the whole prompt run
      * (every retry and compaction recovery) is over by then, so

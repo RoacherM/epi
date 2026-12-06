@@ -1,4 +1,4 @@
-// Mermaid diagrams in a reply, drawn as Unicode box art (docs/mermaid-design.md). lovely-mermaid lays
+// Mermaid diagrams in a reply, drawn as Unicode box art. lovely-mermaid lays
 // the diagram out and tags every run of cells with what it is (a box outline, a label, an edge); the
 // theme colors come from that tag here (§4.2). A diagram that can't be drawn, or doesn't fit, is not
 // drawn: the caller shows its source as a code block, with `note` saying why (§4.3).
@@ -68,7 +68,7 @@ function layOut(source: string, width: number): { art: MermaidArt | null; flippe
       if (other !== null && other.width < art.width) result = { art: other, flipped: to };
     }
   } catch (error) {
-    // Visible, not swallowed (docs/dev-workflow.md §5): the source shows, and the note says why.
+    // Visible, not swallowed: the source shows, and the note says why.
     const message = (error instanceof Error ? error.message : String(error)).split("\n")[0]!.slice(0, 80);
     result = { error: `could not be drawn (${message}): showing source` };
   }

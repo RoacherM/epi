@@ -1,10 +1,9 @@
-// Assistant message rendering (docs/tui-design.md 4.2's "M4 视觉细节", docs/tui-transcript-layout-
-// design.md §4-A/B): thinking blocks that stream as `× Thinking…` (the rotating x, docs/tui-glyphs-
-// design.md) + last 3 lines, then collapse to a dim `◇ 2.1s`. Pi's `AssistantMessageComponent` can't do this: `hideThinkingBlock` /
+// Assistant message rendering ("M4 视觉细节"): thinking blocks that stream as `× Thinking…` (the rotating x)
+// + last 3 lines, then collapse to a dim `◇ 2.1s`. Pi's `AssistantMessageComponent` can't do this: `hideThinkingBlock` /
 // `hiddenThinkingLabel` are one flag and one static string for the *whole* component, but a message
 // can hold several thinking runs, each needing its own duration and its own click-to-expand state.
 // So thinking is rendered here, from scratch. Text runs go through `MeasuredMarkdown` (body text at a
-// reading measure, code blocks at the full width, docs/tui-transcript-layout-design.md §4-F), built
+// reading measure, code blocks at the full width, -F), built
 // the way Pi's component builds its per-part `Markdown`: trimmed text, the assistant transformers.
 import { getMarkdownTheme, type MarkdownTransformer, type Theme } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage, AssistantMessageEvent } from "@earendil-works/pi-ai";
@@ -24,7 +23,7 @@ type ContentPart = AssistantMessage["content"][number];
 
 // The content column (R3): expanded thinking and the error lines start where the reply text does.
 const CONTENT_PAD = CONTENT_COLUMN;
-// The `◇` sits in the marker column, like a tool's `◆` (docs/tui-transcript-layout-design.md R3).
+// The `◇` sits in the marker column, like a tool's `◆`.
 const MARKER_PAD = 3;
 const STREAMING_TAIL_LINES = 3;
 
@@ -112,7 +111,7 @@ class ThinkingBlock implements Component {
       ];
     }
     // One dim row, no bold and no clock: thinking is the least informative line of a turn
-    // (docs/tui-transcript-layout-design.md R2). Replayed history (docs/tui-design.md 4.2): no live
+    // Replayed history: no live
     // thinking_start/delta/end ever reached this block, so there's no real duration to show -- a
     // bare `◇ thought` rather than a misleadingly precise (and always-zero) `0.0s`.
     const hasTiming = this.timing.startedAt !== undefined || this.timing.lastAt !== undefined;
@@ -176,7 +175,7 @@ export class AssistantBlock implements Component, SpineMember, ClockGated {
   private lastStreaming = false;
   private readonly timing = new Map<number, ThinkingTiming>();
   private readonly expandedOverride = new Map<number, boolean>();
-  /** Completion flash per thinking run, keyed like `timing` (docs/tui-design.md 4.2 "完成闪烁"). */
+  /** Completion flash per thinking run, keyed like `timing` ("完成闪烁"). */
   private readonly flashes = new Map<number, FlashState>();
   /** The run drawn as live "Thinking…" by the last rebuild. Only a run seen active here flashes
    * when it ends, so replayed history (never streamed in this process) never does -- the same
@@ -224,7 +223,7 @@ export class AssistantBlock implements Component, SpineMember, ClockGated {
     this.rebuild(segments);
   }
 
-  /** Ctrl+T (docs/tui-design.md 4.2/4.6's `app.thinking.toggle`): sets every run in this message to
+  /** Ctrl+T (`app.thinking.toggle`): sets every run in this message to
    * the same state and drops any run a click had individually overridden, mirroring Pi's own
    * `setHideThinkingBlock` clearing `thinkingVisibilityOverrides`. */
   setGlobalExpanded(expanded: boolean): void {
@@ -281,11 +280,11 @@ export class AssistantBlock implements Component, SpineMember, ClockGated {
       const text = segment.parts.map((part) => part.thinking.trim()).filter((part) => part !== "").join("\n\n");
       if (text === "") return undefined;
       // Active: still the last segment and the message overall hasn't finished -- always shown
-      // as the live "Thinking…" tail, regardless of the expand/collapse toggle (docs/tui-design.md
-      // 4.2: that toggle only applies "when the thinking block finishes").
+      // as the live "Thinking…" tail, regardless of the expand/collapse toggle
+      // (that toggle only applies "when the thinking block finishes").
       const active = this.lastStreaming && segmentIndex === segments.length - 1;
       const expanded = this.expandedOverride.get(segment.startIndex) ?? this.globalExpanded;
-      // `◇` heads the text it led to (docs/tui-transcript-layout-design.md §7.2-4): a collapsed run
+      // `◇` heads the text it led to: a collapsed run
       // followed by tool calls, or by nothing, draws no row -- seven `◇` rows in one turn would cut
       // the story into pieces. Its time still counts in the turn's `Worked for`.
       if (!active && !expanded && !this.textFollows(segments, segmentIndex)) return undefined;

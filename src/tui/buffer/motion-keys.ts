@@ -1,4 +1,4 @@
-// The motion keys every scrolling view and list shares (docs/tui-buffer-overlay-design.md §7.5):
+// The motion keys every scrolling view and list shares:
 // counts (`10j`, `120G`), `gg`/`G`, lines, half pages, pages. Only motion: each page keeps its own
 // `/`, `:`, `n`/`N`, because they mean different things there (a list filter, a note prompt, a
 // detail-pane search). A page applies the motion to its cursor or its scroll position.

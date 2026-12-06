@@ -20,10 +20,10 @@ export declare class Transcript {
     private toolsExpanded;
     /** Tool calls Ctrl+O opened, by call id: it toggles only the most recent block (a read-only run is
      * one block: all its members). Independent of `toolsExpanded`, which neither sets nor clears it
-     * (docs/tui-ctrl-o-per-block-design.md §4). Cleared by reset(); never closed on its own. */
+     * Cleared by reset; never closed on its own. */
     private readonly expandedBlocks;
     private thinkingExpanded;
-    /** The open block inspector, at most one (docs/tui-buffer-overlay-design.md §4): opening
+    /** The open block inspector, at most one: opening
      * another replaces it, and reset() (/new, /resume, /reload, /tree) closes it. */
     private inspector;
     /** Set on the *first* `agent_start` of a prompt run (item 2's `Worked for Ns` footer), read and
@@ -68,10 +68,10 @@ export declare class Transcript {
     /** The extensions' all-blocks toggle (pi.ui.setToolsExpanded): every tool block, and every user
      * message collapsed past 3 lines. Off, the blocks Ctrl+O opened stay open. */
     setToolsExpanded(expanded: boolean): void;
-    /** Ctrl+O (docs/tui-ctrl-o-per-block-design.md §4.2): opens or closes the most recent tool block
+    /** Ctrl+O: opens or closes the most recent tool block
      * only. False when there is none. */
     toggleLastToolBlock(): boolean;
-    /** Ctrl+T (docs/tui-design.md 4.2/4.6, `app.thinking.toggle`): expands or collapses every
+    /** Ctrl+T (`app.thinking.toggle`): expands or collapses every
      * thinking run in every assistant message at once, independent of Ctrl+O's tool/user-message
      * toggle. */
     setThinkingExpanded(expanded: boolean): void;
@@ -104,7 +104,7 @@ export declare class Transcript {
      * inside a timed run: outside one (a manual /compact) there is no footer to mark, and the next
      * run must not inherit it. */
     markStopped(): void;
-    /** Item 2 (docs/tui-design.md 4.2): `Worked for Ns` below the last block of a settled turn,
+    /** Item 2: `Worked for Ns` below the last block of a settled turn,
      * `Stopped after Ns` for one that ended aborted. Called from a queued follow-up's user message
      * for the turn before it, and once from `agent_settled` for the last one -- the whole prompt run
      * (every retry and compaction recovery) is over by then, so

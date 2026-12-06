@@ -1,4 +1,4 @@
-// Keyboard navigation for a read-only view of rows (docs/tui-buffer-components.md): the shared
+// Keyboard navigation for a read-only view of rows: the shared
 // motion keys (motion-keys.ts), `/` search with `n`/`N`, and `:N` / `NG` line jumps, applied to
 // the view through a small target. The view keeps what is its own (wrapping, copying, closing,
 // Markdown, a diff's `]c`): `handle()` hands those keys back with any count typed before them.

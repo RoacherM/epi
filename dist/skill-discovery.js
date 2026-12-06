@@ -1,4 +1,4 @@
-// Auto-discovery of skill roots beyond the Manifest (docs/decisions.md S1). Exactly three fixed
+// Auto-discovery of skill roots beyond the Manifest. Exactly three fixed
 // directories are ever consulted -- never a project's .agents/skills (not a location the user chose
 // for Paco). None of them may resolve into, or contain, Paco's state directory (<PACO_HOME>/state:
 // auth, sessions, model catalog, settings). A missing directory is skipped, not an error.

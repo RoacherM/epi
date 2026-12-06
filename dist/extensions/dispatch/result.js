@@ -1,4 +1,4 @@
-// Bounded text and usage helpers shared by the host and the worker (ported from src/task-result.ts).
+// Bounded text and usage helpers shared by the host and the worker.
 import { readFileSync } from "node:fs";
 /**
  * One line, bounded. Control characters, C1 controls (including the single-character CSI U+009B)

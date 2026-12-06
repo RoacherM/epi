@@ -11,7 +11,7 @@ export interface TuiAppOptions {
     logDirectory: string;
     /** The project this process assembled its manifest from; used to refuse a cross-project switch. */
     projectIdentity: ProjectIdentity;
-    /** Pi CLI positional messages (docs/tui-design.md §15): sent as prompts, in order, once the app
+    /** Pi CLI positional messages: sent as prompts, in order, once the app
      * is up. Mirrors Pi's own interactive mode sequencing them after startup diagnostics. */
     initialMessages?: string[];
     /** Paired with `initialMessages[0]` only (file-arguments.ts's TuiInitialMessages). */

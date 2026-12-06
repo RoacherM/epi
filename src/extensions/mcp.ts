@@ -17,7 +17,7 @@ import type { ResolvedAssembly } from "../assembly.js";
 import { PacoConfigError } from "../errors.js";
 import { pacoStateDir } from "../paths.js";
 
-// Native MCP (docs/mcp-design.md, decision MCP2): Paco no longer ships its own MCP client
+// Native MCP (decision MCP2): Paco no longer ships its own MCP client
 // (pi-mcp-adapter, removed in the Pi 0.99 upgrade's stage 1) -- Pi's own createMcpExtension does
 // connections, OAuth, tool registration, and the /mcp panel. Paco only decides *which config files*
 // get read and *whose trust judgment* gates the project one (never Pi's own .pi/ or
@@ -107,8 +107,7 @@ export interface McpConfigSource {
   /** Only `projectManifest` is ever read (never the rest of `ResolvedAssembly`), so `paco mcp`
    * (src/commands/mcp-cli.ts) can build one without the full session assembly. Called fresh on
    * every invocation (session_start, /reload, /trust) -- never a captured value, so a project that
-   * becomes trusted mid-run, or a Manifest reload, is picked up (docs/mcp-design.md §2 "如何复用 Pi
-   * 的解析"). */
+   * becomes trusted mid-run, or a Manifest reload, is picked up. */
   resolveAssembly: () => Pick<ResolvedAssembly, "projectManifest">;
 }
 
@@ -187,7 +186,7 @@ const ATTENTION_HEADER = "MCP servers need attention:";
 
 /** Start of Pi's warning that MCP tools cannot be called because neither codemode nor tool_search is
  * active (`ensureDiscoveryActive`): about tool reachability -- e.g. `-p --no-tools`, which asked for
- * exactly that -- not a server that failed, so it is not copied to stderr (docs/mcp-design.md §7). */
+ * exactly that -- not a server that failed, so it is not copied to stderr. */
 const PI_UNREACHABLE_PREFIX = "MCP tools are only reachable from the codemode or tool_search tool";
 
 /**
@@ -243,7 +242,7 @@ async function mcpProblemLines(
  *     process open until its request timeout (dogfood D3, `trackingTransportFactory`).
  *   - outside the TUI, Pi's own MCP notifies reach stderr when there is no UI, and a failed or
  *     needs-sign-in server Pi had not reported by the end of the session is reported then
- *     (hard rule 3; docs/mcp-design.md §7).
+ *     (hard rule 3).
  *
  * `credentials` is intentionally left to Pi's default rather than passed explicitly: its type is
  * `McpOAuthCredentialStore` (a class instance with a private `AuthStorageBackend`, not a path --
@@ -258,7 +257,7 @@ async function mcpProblemLines(
 export function createPacoMcpExtension(
   source: McpConfigSource,
   /** A subagent's `mcp: ["name"]`: only these servers connect in the child, so a task that needs
-   * one server does not pay for every configured one (docs/subagents-design.md §3). An unknown
+   * one server does not pay for every configured one. An unknown
    * name is an error at load, not a silently missing tool. */
   serverFilter?: readonly string[],
 ): InlineExtension {
@@ -344,7 +343,7 @@ export function createPacoMcpExtension(
       // named too, but only once the session ran longer than startupWaitMs (which also covers Pi's
       // own still-connecting notify: its wait starts after session_start): since 0.99.2 a server
       // whose tools are not declared to the model connects in the background, so in a short run
-      // still connecting is normal (dogfood D40; docs/mcp-design.md §7).
+      // still connecting is normal (dogfood D40).
       pi.on("session_shutdown", async (_event, ctx) => {
         if (ctx.mode === "tui" || piMcpCompletions === undefined) return;
         const includeConnecting = Date.now() - sessionStartedAt > startupWaitMs;

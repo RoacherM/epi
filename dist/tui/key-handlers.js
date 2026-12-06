@@ -1,4 +1,4 @@
-// Larger app-level key handlers (docs/tui-design.md 4.7): external editor, clipboard image paste,
+// Larger app-level key handlers: external editor, clipboard image paste,
 // suspend to shell. Kept out of keys.ts so its action table stays readable.
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -19,7 +19,7 @@ export async function openExternalEditor(host) {
     const command = host.session().settingsManager.getExternalEditorCommand();
     const content = host.getExpandedEditorText();
     // getExpandedEditorText() never inlines image chips (they're sent as attachments, not text --
-    // docs/tui-design.md 4.3's 发送 row), so any of them are already excluded from what $EDITOR sees.
+    //  发送 row), so any of them are already excluded from what $EDITOR sees.
     // Counted here, before the editor is replaced below, so there's something to compare against.
     const imageCount = host.getEditorImages().length;
     // Pi's plain stop() copies the whole frame onto the normal screen, where it stays after quitting
@@ -70,7 +70,7 @@ async function runExternalEditor(command, content) {
     }
 }
 /** `app.clipboard.pasteImage` (Ctrl+V): as Pi's `handleClipboardPaste`, an image wins over text.
- * An image becomes an `[Image #N]` chip directly (docs/tui-design.md 4.3), not a temp-file path
+ * An image becomes an `[Image #N]` chip directly, not a temp-file path
  * for the model to read. Pi ignores clipboard errors silently; Paco's rule is that failures show,
  * so this shows a notice. */
 export async function pasteClipboard(host) {

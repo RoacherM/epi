@@ -1,4 +1,4 @@
-// Merging what several sources found (docs/web-search-design.md §4.2): one entry per page, ranked by
+// Merging what several sources found: one entry per page, ranked by
 // Reciprocal Rank Fusion over each source's own order (their scores are not comparable), each date
 // normalized and rechecked against the requested range.
 import { type DateRange, inRange, isImplausible, normalizeDate, type PageDate, pickDate } from "./dates.js";

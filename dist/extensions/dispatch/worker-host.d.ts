@@ -143,7 +143,7 @@ export declare function childModelReference(picked: string | undefined, preset: 
 /**
  * The entries a fork child may start from: the branch minus the open assistant tool call (and the
  * prompt that led to it), minus `system` messages, with the `parentId` chain relinked so Pi's
- * leaf-to-root walk reaches every survivor (ported from src/task-runtime.ts).
+ * leaf-to-root walk reaches every survivor.
  */
 export declare function forkableBranch(entries: readonly unknown[]): unknown[];
 export declare class WorkerPool {

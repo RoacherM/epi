@@ -1,4 +1,4 @@
-// Completion flash (docs/tui-design.md 4.2 M4 "完成闪烁", docs/tui-motion-design.md M6): when a tool
+// Completion flash ("完成闪烁"): when a tool
 // or thinking block finishes, its stretch of the turn spine (src/tui/spine.ts) lights up in `success`
 // (or `error` if it failed), holds for 120ms, then eases out toward `borderMuted` and is gone at
 // 400ms. The state lives on tool blocks (tools/group.ts) and thinking blocks (assistant-block.ts).

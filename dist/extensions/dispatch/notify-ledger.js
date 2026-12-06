@@ -462,7 +462,7 @@ function drainDurationMs(sources, options, now) {
     return remaining === undefined ? cap : Math.max(0, Math.min(cap, remaining + (options.graceMs ?? DEFAULT_DRAIN_GRACE_MS)));
 }
 /**
- * The shared `agent_settled` drain (docs/dispatch-design.md §3.4). Holds flushes across all
+ * The shared `agent_settled` drain. Holds flushes across all
  * participating ledgers while waiting on finite work so zero-coalesce sources stay `unsent`
  * until one clean deferred wake is emitted on exit.
  */

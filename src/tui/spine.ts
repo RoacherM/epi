@@ -1,10 +1,9 @@
-// The turn spine (docs/tui-transcript-layout-design.md §7.3 "V-S", docs/tui-transcript-layout-
-// implementation.md W7/W8): one agent turn reads as one line down column 1 -- a `│` trunk beside the
+// The turn spine ("V-S"): one agent turn reads as one line down column 1 -- a `│` trunk beside the
 // reply text and thinking, a `├─` branch into each tool call (red into a failure row), `╰─` into the
 // `Worked for` footer, all a quiet `borderMuted`. While the turn runs, one accent cell marks the row
-// being written, the carriage (docs/tui-ctrl-o-per-block-design.md §9.1): `┃` on a trunk row, `┝` on
+// being written, the carriage: `┃` on a trunk row, `┝` on
 // a call row. It moves down a row per new line and jumps back up when a running tool's output folds
-// away. A finished tool or thinking run flashes its stretch (docs/tui-motion-design.md M6).
+// away. A finished tool or thinking run flashes its stretch.
 //
 // Only the tip moves, never the whole turn: pi-tui's main-screen renderer can only patch rows still
 // on screen, and a changed row that has scrolled off forces a full redraw (scrollback cleared and

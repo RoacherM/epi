@@ -1,5 +1,4 @@
 // Paco TUI v2: fullscreen grok-build layout, transcript, prompt, extension host, lifecycle.
-// Layout and data flow follow docs/tui-design.md 2.2 and 4.1.
 import type { ImageContent } from "@earendil-works/pi-ai";
 import {
   type AgentSession,
@@ -54,7 +53,7 @@ export interface TuiAppOptions {
   logDirectory: string;
   /** The project this process assembled its manifest from; used to refuse a cross-project switch. */
   projectIdentity: ProjectIdentity;
-  /** Pi CLI positional messages (docs/tui-design.md §15): sent as prompts, in order, once the app
+  /** Pi CLI positional messages: sent as prompts, in order, once the app
    * is up. Mirrors Pi's own interactive mode sequencing them after startup diagnostics. */
   initialMessages?: string[];
   /** Paired with `initialMessages[0]` only (file-arguments.ts's TuiInitialMessages). */
@@ -79,8 +78,8 @@ const blank = (): Component => ({ render: () => [""], invalidate() {} });
  * Also forwards mouse events: pi-tui's alt-screen mouse dispatch (dispatchMouseToLayout) only
  * descends into components that implement its layout-node protocol (Stack/ScrollView); a plain
  * `{render, invalidate}` wrapper like this one is an opaque leaf, so without this, a click over
- * `editorSlot` would never reach PromptFrame's own handleMouse (docs/tui-design.md 4.3's
- * double-click-to-expand a chip). Every other `inset()` caller (header, footer, ...) just gets an
+ * `editorSlot` would never reach PromptFrame's own handleMouse
+ * (double-click-to-expand a chip). Every other `inset()` caller (header, footer, ...) just gets an
  * always-undefined result back from its wrapped component's absent handleMouse, harmlessly. */
 function inset(component: Component, columns = 2): Component {
   return {
@@ -100,7 +99,7 @@ function inset(component: Component, columns = 2): Component {
   };
 }
 
-/** Item 4 (docs/tui-design.md 4.1/4.2): a component that draws nothing once the terminal is this
+/** Item 4: a component that draws nothing once the terminal is this
  * short or shorter, freeing its row(s) for the transcript instead. Reads `terminal.rows` fresh on
  * every render, so it re-evaluates on resize for free -- nothing here caches the last size. */
 function hideBelowRows(terminal: Terminal, maxRows: number, component: Component): Component {
@@ -138,7 +137,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
   let workingVisible = true;
   let branch = readGitBranch(cwd);
   // True while a dialog/selector (ui.select, /model, /login, …) occupies the editor slot; the app
-  // key table and the shortcuts bar both read it (docs/tui-design.md 4.1: the bar follows focus).
+  // key table and the shortcuts bar both read it (the bar follows focus).
   let editorSlotHasDialog = false;
 
   // ── layout (grok notes 2.2): header, transcript, turn status, prompt, shortcuts ──
@@ -154,7 +153,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     getHighestImageNumber: () => transcript.highestImageNumber,
     onUnreadableImagePath: (path, rawText, error) => void pasteUnreadableImagePath(commandHost, path, rawText, error),
   });
-  // The prompt frame's bottom-right label (docs/statusbar-design.md): the default formats session
+  // The prompt frame's bottom-right label: the default formats session
   // token stats; an extension replaces it wholesale via ui.setStatusLine. The slot is app-level,
   // not per-session -- a replacement survives /new, /resume and /reload (unlike widgets/footers,
   // which an extension sets up again on session_start), and every render reads the freshly bound
@@ -195,17 +194,17 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
       return defaultStatusLine(statusLineStats(), width) ?? "";
     }
   }, () => (text) => theme.fg(turn === undefined ? "border" : "borderAccent", text),
-  // Item 4 (docs/tui-design.md 4.1/4.2): ≤12 rows caps the editor to 1 content row, freeing the rest
+  // Item 4: ≤12 rows caps the editor to 1 content row, freeing the rest
   // of a very short terminal for the transcript. Above that there's no cap (PromptFrame passes the
   // editor's own content through unchanged).
   () => (terminal.rows <= 12 ? 1 : undefined));
   editorSlot.addChild(prompt);
-  // Preview popup for a paste/image chip (docs/tui-design.md 4.3), placed right above the prompt.
+  // Preview popup for a paste/image chip, placed right above the prompt.
   // Hidden while a dialog occupies the editor slot (e.g. /model): the chip it would describe is
   // no longer what's on screen, matching the footer's own editorSlotHasDialog gate below.
   // chipForPopup(), not chipAtCursor(): the popup still shows right after a fresh paste (spec
   // table), even though chipAtCursor() alone no longer counts that position as "on the chip"
-  // (docs/tui-design.md 4.3's Enter row -- Enter must send there, like grok, not expand).
+  // (Enter must send there, like grok, not expand).
   // A click on a text chip's popup opens its full text in the inspector, where `e` edits it.
   const pastePreviewWidget = pastePreview(theme, () => (editorSlotHasDialog ? undefined : editor.chipForPopup()), (chip) => viewTextChip({
     tui,
@@ -233,12 +232,12 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
       ? [{ key: "↑↓", label: "select" }, { key: "Enter", label: "confirm" }, { key: "Esc", label: "cancel" }]
       // The caret is genuinely on a text chip (not merely just past one right after pasting, per
       // chipAtCursor()'s strict span check): Enter expands it instead of submitting, and Shift+Enter
-      // still adds a newline without expanding (docs/tui-design.md 4.3, item 7's footer style).
+      // still adds a newline without expanding (item 7's footer style).
       : editor.chipAtCursor()?.kind === "text"
         ? [{ key: "Enter", label: "expand" }, { key: "Shift+Enter", label: "newline" }]
-        // "expand": Ctrl+o opens or closes the most recent tool block (docs/tui-ctrl-o-per-block-design.md
-        // §4.5, option B kept the label).
-        // Item 3 (docs/tui-design.md 4.2/4.6): idle already had 4 hints, the limit, so `Ctrl+t:thinking`
+        // "expand": Ctrl+o opens or closes the most recent tool block
+        // (option B kept the label).
+        // Item 3: idle already had 4 hints, the limit, so `Ctrl+t:thinking`
         // (toggle thinking blocks) replaces `Ctrl+d:quit` -- quitting is still reachable via Ctrl+C
         // twice (app.clear's double-press, 4.7) and is the least useful of the four to lose.
         // `Shift+Tab` (app.thinking.cycle, thinking *level*) is relabeled "effort" so it doesn't
@@ -328,7 +327,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     editor.setAutocompleteProvider(provider);
   }
 
-  // ── settings (/settings, docs/tui-design.md 4.6) ────────────────────────────
+  // ── settings (/settings) ────────────────────────────
   /** The interface half of Pi's applyRuntimeSettings (interactive-mode.js ~1510), for the settings
    * Paco's interface honours. Runs before the first frame, so a saved value is in effect from the
    * start, not only after bind(). */
@@ -336,7 +335,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     const settings = session.settingsManager;
     // Not Pi's getShowHardwareCursor: that one reads PI_HARDWARE_CURSOR (settings-command.ts).
     tui.setShowHardwareCursor(showHardwareCursor(settings));
-    // T3 (docs/decisions.md): copy on select stays on when unset; Pi's getter defaults to true.
+    // T3: copy on select stays on when unset; Pi's getter defaults to true.
     tui.setCopyOnSelect(settings.getFullscreenCopyOnSelect());
     tui.setWheelScrollLines(settings.getFullscreenWheelScrollLines());
     scroll.setScrollbar(settings.getFullscreenScrollbar());
@@ -509,7 +508,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
 
   /** Leaves the alternate screen with the normal screen as it was. TuiAltScreen's default stop
    * re-renders the whole document onto the normal screen, which left the last frame behind after
-   * every quit (dogfood D25); docs/tui-design.md says v1 leaves no chat in the terminal. Pi's own
+   * every quit (dogfood D25); v1 leaves no chat in the terminal. Pi's own
    * fullscreen stop passes the same option (interactive-mode.js stopInteractiveTui). */
   let tuiStopped = false;
   function stopTui(): void {
@@ -820,7 +819,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
           return result;
         },
         switchSession: async (sessionPath, actionOptions) => {
-          // Check before the runtime tears down the current session (docs/tui-design.md §15): a
+          // Check before the runtime tears down the current session: a
           // refused switch must leave the running session exactly as it was. crossProjectRefusal
           // can itself throw (a malformed session file); runtime.switchSession below cannot -- it's
           // wrapped (see the session-replacement guard, above) to handle MissingSessionCwdError and
@@ -867,7 +866,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
   }
 
   /** Widget/header/footer/status state an extension sets up again on `session_start`; cleared
-   * before that fires so nothing stale from the old session lingers (docs/tui-design.md 6.3). */
+   * before that fires so nothing stale from the old session lingers. */
   function clearExtensionUiState(): void {
     statuses.clear();
     widgets.aboveEditor.clear();
@@ -1075,7 +1074,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     if (await runUserBash(commandHost, trimmed)) return;
     if (session.isCompacting) {
       // session.prompt() throws while compaction is running (Pi's queueCompactionMessage);
-      // Paco's Enter is Pi's Alt+Enter follow-up semantics (docs/tui-design.md 4.7 table). An
+      // Paco's Enter is Pi's Alt+Enter follow-up semantics. An
       // extension command runs immediately even during compaction instead of queuing (Pi's
       // handleFollowUp/handleSubmit, interactive-mode.js ~2604-2611/~3530-3538).
       if (isExtensionCommand) {

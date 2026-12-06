@@ -1,4 +1,4 @@
-// Projection of a session branch into trace steps (docs/trace-design.md §5). Pure: it reads
+// Projection of a session branch into trace steps. Pure: it reads
 // SessionEntry values and an observation store, and never mutates either. Compatibility is by
 // field capability, not model name: every optional field is validated before it is trusted.
 import type { AssistantMessage, ToolCall, ToolResultMessage } from "@earendil-works/pi-ai";
@@ -25,7 +25,7 @@ function validMs(value: unknown): number | undefined {
 }
 
 /** A model response longer than a day, or an instant more than a day ahead of this process, is not
- * trusted as a span: the value is kept, but no bar is drawn from it (docs/trace-design.md §4.1). */
+ * trusted as a span: the value is kept, but no bar is drawn from it. */
 export const MAX_SPAN_MS = 24 * 60 * 60 * 1000;
 export const MAX_FUTURE_SKEW_MS = 24 * 60 * 60 * 1000;
 
@@ -67,7 +67,7 @@ function stringArg(args: Record<string, unknown> | undefined, ...keys: string[])
   return undefined;
 }
 
-/** The deterministic target of a known tool (docs/trace-design.md §2.2): a verified path, command
+/** The deterministic target of a known tool: a verified path, command
  * or pattern. An unknown tool gets no guessed summary; its parameter keys serve instead. */
 function toolTarget(name: string, args: Record<string, unknown> | undefined): string | undefined {
   switch (name) {

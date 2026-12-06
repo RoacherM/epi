@@ -1,13 +1,13 @@
 import { readGitBranch } from "../git-branch.js";
 import { TraceRecorder } from "./trace/record.js";
-/** The extension's own version, apart from Paco's (docs/architecture.md §3.6). */
+/** The extension's own version, apart from Paco's. */
 export const TRACE_VERSION = "0.1.0";
 export function createTraceInlineExtension() {
     return {
         name: "paco:trace",
         factory: (pi) => {
             // One recorder per session: the factory runs again for /new, /resume, /fork and /reload, so
-            // observations never leak across sessions (docs/trace-design.md §9).
+            // observations never leak across sessions.
             const recorder = new TraceRecorder();
             pi.on("agent_start", () => recorder.agentStart());
             pi.on("agent_end", () => recorder.agentEnd());

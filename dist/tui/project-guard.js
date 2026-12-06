@@ -5,7 +5,6 @@
 // the target project's Rules/skills would never load. Same-project sessions (e.g. one started in a
 // subfolder of the same project) stay allowed. Shared by /resume (session-commands.ts), the
 // extension `switchSession` action (app.ts), and startup's `--session` (services.ts).
-// See docs/tui-design.md §15.
 import { existsSync } from "node:fs";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { findNearestProjectManifest } from "../project.js";

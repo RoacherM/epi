@@ -1,4 +1,4 @@
-// The changes side of the page (docs/preview-design.md §3.1-§3.2): the list of files the agent
+// The changes side of the page: the list of files the agent
 // changed and the diff of one of them against what it was before.
 import { readFileSync, statSync } from "node:fs";
 import { relative } from "node:path";

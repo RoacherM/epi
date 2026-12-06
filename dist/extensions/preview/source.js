@@ -1,4 +1,4 @@
-// Comparison sources for /review (docs/review-design.md §3): the session's own change ledger, and
+// Comparison sources for /review: the session's own change ledger, and
 // git's Index → Working Tree / HEAD → Index. The source is always explicit; no path is relabelled
 // as "the agent's change" when it might have come from a shell command or another program.
 import { createHash } from "node:crypto";

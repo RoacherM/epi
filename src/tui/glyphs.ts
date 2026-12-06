@@ -1,5 +1,5 @@
 // One table of glyphs for the transcript and /trace, and the rotating x that marks something running
-// (docs/tui-glyphs-design.md). Every glyph is one cell wide; no emoji (⚙ is drawn two cells wide by
+// Every glyph is one cell wide; no emoji (⚙ is drawn two cells wide by
 // some terminals).
 //
 // The marker column of a call shows its state: a dim `+` while it waits, a `+`/`×` turning evenly

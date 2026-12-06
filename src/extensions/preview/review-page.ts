@@ -1,4 +1,4 @@
-// /review's continuous reading view (docs/review-design.md §2): every changed file in one page,
+// /review's continuous reading view: every changed file in one page,
 // file headers, folded gaps that expand in place, and line annotations bound to a version. The
 // diff engine is the same one /preview uses; this module adds the cross-file layout and notes.
 import type { Theme } from "@earendil-works/pi-coding-agent";

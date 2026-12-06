@@ -1,4 +1,4 @@
-// Portable TUI layer for dispatch (docs/dispatch-design.md §3.7): single-line `<= 14` col footer
+// Portable TUI layer for dispatch: single-line `<= 14` col footer
 // status, `/bg` + conditional `Alt+B` foreground detach, unified 88% `/tasks` + `/board` overlay
 // with live `.jsonl` / log drill-down, and compact default renderers. Imports only public Pi / pi-tui.
 import { readFileSync } from "node:fs";

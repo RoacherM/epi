@@ -5,7 +5,7 @@ export declare const DISPATCH_EXT_VERSION = "0.1.0";
  * `/reload` (which re-runs the factory with a fresh `pi`) finds the children it already owns. */
 export declare const DISPATCH_RUNTIME_SYMBOL: unique symbol;
 /** Inherited by every worker and every command a worker runs; `>= 1` seals the single-layer
- * topology (docs/dispatch-design.md §2.2). */
+ * topology. */
 export declare const DISPATCH_DEPTH_ENV = "PI_DISPATCH_DEPTH";
 export declare const DISPATCH_INBOX_ENV = "PI_DISPATCH_INBOX";
 /** The custom message type every dispatch notification uses. */

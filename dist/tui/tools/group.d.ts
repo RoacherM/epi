@@ -6,7 +6,7 @@ import { type FlashState } from "./flash.js";
 import type { ToolRenderers } from "./types.js";
 export type GroupKind = "read" | "grep" | "find" | "ls";
 /** Only a built-in read/grep/find/ls tool groups; an extension overriding one of these names (or any
- * other extension tool) never does (docs/tui-design.md 4.2: "Only built-in read-only tools group"). */
+ * other extension tool) never does ("Only built-in read-only tools group"). */
 export declare function asGroupKind(toolName: string, isBuiltIn: boolean): GroupKind | undefined;
 type Status = "running" | "done" | "error";
 /**
@@ -68,8 +68,8 @@ interface MemberLike {
 }
 /** Pure text+layout for the collapsed group line, split out from `GroupedMessages` so widths
  * 40/80/120 can be checked without a real `Transcript`/`ToolEntry`. While a member runs, the marker is
- * the rotating x, read at `now`; once all settled it shakes twice and becomes `◈`
- * (docs/tui-glyphs-design.md §3). The turn spine's carriage sits on it while it runs. */
+ * the rotating x, read at `now`; once all settled it shakes twice and becomes `◈`.
+ * The turn spine's carriage sits on it while it runs. */
 export declare function verbGroupLine(members: MemberLike[], theme: Theme, width: number, now?: number): string;
 /**
  * Wraps `Transcript`'s `messages` container: folds consecutive collapsed built-in read-only tool

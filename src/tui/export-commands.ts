@@ -1,4 +1,4 @@
-// /export, /import (docs/tui-design.md 4.6); registered in builtins.ts.
+// /export, /import; registered in builtins.ts.
 // Mirrors Pi's handleExportCommand, handleImportCommand (interactive-mode.js).
 import type { CommandHost } from "./command-host.js";
 import { confirmInEditorSlot } from "./dialogs.js";

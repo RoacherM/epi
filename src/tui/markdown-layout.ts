@@ -1,4 +1,4 @@
-// An assistant reply's markdown laid out by segment (docs/tui-transcript-layout-design.md R1, §4-F/G/H):
+// An assistant reply's markdown laid out by segment:
 // body text wraps at a reading measure (76 columns of text by default) from the content column, while
 // top-level code blocks and tables are data and get the full width. Pi's `Markdown` draws one width for
 // everything and shows code fences as raw ```` ```lang ```` rows, so a reply is split into top-level
@@ -175,14 +175,14 @@ export class MeasuredMarkdown implements Component {
     // A transformer turned the code into something else (a diagram, say): draw that as markdown.
     if (token === undefined) return this.markdown(index, transformed, false).render(width);
     const isLast = index === this.segments.length - 1;
-    // A mermaid block is drawn once its closing fence is in (docs/mermaid-design.md §4.4): half a
+    // A mermaid block is drawn once its closing fence is in: half a
     // diagram would jump about while it streams.
     if (codeLanguage(token).toLowerCase() === "mermaid" && fenceClosed(token)) return this.mermaidRows(token, codeWidth);
     return this.codeRows(token, isLast ? trimPartialClosingFence(token) : (token.text ?? ""), codeWidth);
   }
 
   /** A mermaid block as box art behind the code rail, under a dim `mermaid` label; its source, with
-   * the label saying why, when it can't be drawn or doesn't fit (docs/mermaid-design.md §4.3). */
+   * the label saying why, when it can't be drawn or doesn't fit. */
   private mermaidRows(token: BlockToken, codeWidth: number): string[] {
     const drawn = renderMermaid(this.theme, token.text ?? "", codeWidth);
     const note = drawn.note === undefined ? "" : ` · ${drawn.note}`;

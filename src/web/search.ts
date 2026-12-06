@@ -1,4 +1,4 @@
-// One hybrid search and one fetch (docs/web-search-design.md §4): every chosen source at once, each
+// One hybrid search and one fetch: every chosen source at once, each
 // with its own timeout, merged by fuse.ts, written for the model with today's date at the top and each
 // result's date first. A source that fails is named with its reason; the search fails only when all do.
 import { ago, type DateRange, describeNow, describeRange, isImplausible, normalizeDate, type PageDate, recencyRange, type Recency, startDay } from "./dates.js";

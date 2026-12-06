@@ -8,7 +8,7 @@ export type ResourceSource = "global" | "project";
 export type InlineExtensionSource = ResourceSource | "default";
 export type ResourceKind = "rule" | "skill" | "extension";
 export type BuiltInExtensionName = "paco:task" | "paco:mcp" | "paco:hooks" | "paco:web";
-/** Which fixed auto-discovery directory a skill root came from (docs/decisions.md S1); undefined
+/** Which fixed auto-discovery directory a skill root came from; undefined
  * for a skill declared explicitly in a Manifest. */
 export type DiscoveredSkillProvenance = "agents" | "paco" | "project";
 export interface PacoManifestV1 {

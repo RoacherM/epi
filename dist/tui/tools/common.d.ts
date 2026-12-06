@@ -18,7 +18,7 @@ export declare class LinesComponent implements Component {
     constructor(lines: string[] | string, inspectable?: Inspectable, columnRows?: readonly number[]);
     /** `inspectable` row indices count the rows as split here, one per "\n"-separated part.
      * `columnRows` are rows of the turn's column -- a failure row -- cut at the reply's measure;
-     * every other row is data and keeps the full width (docs/tui-one-column-design.md §2.1). */
+     * every other row is data and keeps the full width. */
     setLines(lines: string[] | string, inspectable?: Inspectable, columnRows?: readonly number[]): void;
     /** The inspector target behind rendered row `row`, if that row opens one. */
     inspectTargetAt(row: number): InspectTarget | undefined;
@@ -31,13 +31,13 @@ export declare function createOrUpdateLines(context: ToolRenderContext, lines: s
 export declare function textContent(result: AgentToolResult<unknown>): string;
 export declare function isErrorResult(result: AgentToolResult<unknown>, context: ToolRenderContext | undefined): boolean;
 /**
- * grok truncation rule (docs/tui-design.md 4.2): up to 5 lines in full, otherwise the first 2, an
+ * grok truncation rule: up to 5 lines in full, otherwise the first 2, an
  * ellipsis row, and the last 3. `ellipsis` styles that row; callers pick its colour (8.4 keeps the
  * model's bash block `muted` and the `!cmd` block `toolOutput`).
  */
 export declare function truncateOutputLines(lines: string[], ellipsis: (text: string) => string): string[];
-/** A running tool's output under its call row, newest rows last (docs/tui-ctrl-o-per-block-design.md
- * §9.1): the call row and these fit in the spine's tip (TIP_ROWS = 8), where the carriage moves. */
+/** A running tool's output under its call row, newest rows last:
+ * the call row and these fit in the spine's tip (TIP_ROWS = 8), where the carriage moves. */
 export declare const RUNNING_SLICE_ROWS = 5;
 /** A tool's run time on its call line: `2.1s`, `2m20s`; under a second in milliseconds, since
  * `0.0s`/`0.1s` say nothing about a 30ms grep. */
@@ -48,7 +48,7 @@ export declare function formatToolDuration(ms: number): string;
 export declare function fitWithTail(body: string, tail: string, width: number, ellipsis: string): string;
 /** `ms` as a bar: dim filled cells, then `·` for the empty ones; full from 100s on. Under
  * 10ms nothing is filled (`····`, all but instant): a `▏` there, drawn full-height by terminals, lined
- * up with the next fast call's into what read as a divider (docs/tui-one-column-design.md §2.2). */
+ * up with the next fast call's into what read as a divider. */
 export declare function durationBar(theme: Theme, ms: number): string;
 /** The right edge of a call row: the bar when collapsed, the time as a number when expanded. */
 export declare function rightEdgeTime(theme: Theme, ms: number, expanded: boolean): string;
@@ -62,7 +62,7 @@ interface CallRowParts {
     fallbackTime?: string;
 }
 /**
- * A call row in the turn's one column (docs/tui-one-column-design.md §2.1): the body and its tail
+ * A call row in the turn's one column: the body and its tail
  * fill the column up to the bar, and the bar ends at the terminal's right edge on every row, so a
  * group of calls lines its bars up. A number in its place (an expanded row) ends at the same edge.
  * `width` is the row's width after the marker.
@@ -72,7 +72,7 @@ export declare function fitCallRow({ body, tail, bar, fallbackTime }: CallRowPar
  * the rest. tools/block.ts draws the rotating x until then (src/tui/glyphs.ts). */
 export type CallMarker = "$" | "◆";
 /**
- * A built-in tool's one-row call line (docs/tui-transcript-layout-implementation.md W3): the body
+ * A built-in tool's one-row call line: the body
  * (`read src/a.ts`, the command) cut to fit, then a dim tail that is never cut -- a summary the
  * result renderer leaves in `context.state.callSummary` (`· 120 lines`, `· +3 −1`) and the run
  * time. The tail is read at render time, after Pi's updateDisplay() has run the result renderer
@@ -107,7 +107,7 @@ export declare function setCallSummary(context: ToolRenderContext, summary: stri
  * Starts with `✗` so the turn spine can give it a red branch (src/tui/spine.ts). */
 export declare function failureRow(theme: Theme, text: string): string;
 /**
- * The command as a call line shows it (docs/tui-transcript-layout-design.md §4-C): its first line,
+ * The command as a call line shows it (-C): its first line,
  * without a leading `cd <session cwd> &&` / `cd <session cwd>;` (the cwd is already the session's),
  * and with the home directory written `~`. `extraLines` counts the lines left out (a heredoc), for
  * the `· +N lines` tail. Display only: the inspector and copying still use the real command.

@@ -20,8 +20,7 @@ export declare function gaussian(distance: number, spread: number): number;
 /** Seconds on the shared motion clock. One clock keeps every rule and spinner in step. */
 export declare function motionTime(now?: number): number;
 /**
- * A redraw timer that stops itself once nothing draws the component any more (docs/tui-motion-
- * design.md §3.2): `rendered()` is called from render(); a tick that finds no render since the last
+ * A redraw timer that stops itself once nothing draws the component any more: `rendered()` is called from render(); a tick that finds no render since the last
  * tick clears the interval. The welcome page uses it -- after the first message the transcript
  * stops rendering the header, so the timer stops one tick later; a later render starts it again.
  */

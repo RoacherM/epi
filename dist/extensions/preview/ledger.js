@@ -1,4 +1,4 @@
-// The change ledger (docs/preview-design.md §2): what each file was before the agent changed it.
+// The change ledger: what each file was before the agent changed it.
 // Fed by the extension's tool_call and agent_start/agent_end handlers; read by the changes view.
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";

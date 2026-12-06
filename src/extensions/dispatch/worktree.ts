@@ -1,5 +1,5 @@
-// Workspace isolation for a worker (docs/dispatch-design.md §3.5), ported and extended from
-// src/task-worktree.ts: `inherit` runs in the caller's directory, `branch` in a named git worktree,
+// Workspace isolation for a worker:
+// `inherit` runs in the caller's directory, `branch` in a named git worktree,
 // `share` in a copy-on-write clone whose dirtiness is measured against a content baseline taken at
 // creation, so changes the user already had in the source tree never count as the worker's.
 import { execFile, execFileSync } from "node:child_process";

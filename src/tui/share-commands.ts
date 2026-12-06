@@ -1,4 +1,4 @@
-// /share, /bug, /changelog (docs/tui-design.md 4.6); registered in builtins.ts.
+// /share, /bug, /changelog; registered in builtins.ts.
 //
 // /share mirrors Pi's shareSession (modes/interactive/session-share.js, not exported): same
 // cancelable-`gh gist create` flow and the same external requirement (a logged-in `gh`), built
@@ -6,7 +6,7 @@
 // upload (Pi's own hosted service; Paco has no Radius identity to share through) and a plain gist
 // URL instead of Pi's `getShareViewerUrl` preview page (internal, not exported).
 //
-// /bug and /changelog are NOT Pi's (docs/tui-design.md 4.6 P1 note): Pi's `/bug` uploads to the Pi
+// /bug and /changelog are NOT Pi's (P1 note): Pi's `/bug` uploads to the Pi
 // developers and `/changelog` reads Pi's own bundled changelog file, neither of which is right for
 // Paco. Both instead use Paco's own GitHub repo, the same one src/update.ts already names.
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";

@@ -1,4 +1,4 @@
-// Shared motion primitives (docs/tui-motion-design.md §3): pure functions of a time `t` (seconds)
+// Shared motion primitives: pure functions of a time `t` (seconds)
 // that paint glyphs in a blend of two theme tokens. Colors come from the active Theme, so the night
 // and day palettes both work, and Theme's own color mode decides truecolor vs 256-color output.
 // Nothing here owns a timer: callers redraw on an existing tick (TurnStatus) or a self-stopping one
@@ -60,8 +60,7 @@ export function motionTime(now = Date.now()): number {
 }
 
 /**
- * A redraw timer that stops itself once nothing draws the component any more (docs/tui-motion-
- * design.md §3.2): `rendered()` is called from render(); a tick that finds no render since the last
+ * A redraw timer that stops itself once nothing draws the component any more: `rendered()` is called from render(); a tick that finds no render since the last
  * tick clears the interval. The welcome page uses it -- after the first message the transcript
  * stops rendering the header, so the timer stops one tick later; a later render starts it again.
  */

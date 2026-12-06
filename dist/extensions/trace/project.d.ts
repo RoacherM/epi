@@ -2,7 +2,7 @@ import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import type { TraceRecorder } from "./record.js";
 import type { TraceSummary } from "./types.js";
 /** A model response longer than a day, or an instant more than a day ahead of this process, is not
- * trusted as a span: the value is kept, but no bar is drawn from it (docs/trace-design.md §4.1). */
+ * trusted as a span: the value is kept, but no bar is drawn from it. */
 export declare const MAX_SPAN_MS: number;
 export declare const MAX_FUTURE_SKEW_MS: number;
 /**

@@ -1,4 +1,4 @@
-// One in-memory notification ledger per source (docs/dispatch-design.md §3.1): `unsent -> sent -> acked`,
+// One in-memory notification ledger per source: `unsent -> sent -> acked`,
 // where an entry is only dropped once Pi proves it persisted (an `entry_appended` / `message_end` receipt,
 // or the receipt found on the session branch). Adds a `PollGuard`, a one-line in-flight summary after compaction
 // and the shared settle drain that keeps a print-mode root or a worker alive until its finite work reports back.
@@ -523,7 +523,7 @@ function drainDurationMs(sources: readonly SettleSource[], options: DrainOptions
 }
 
 /**
- * The shared `agent_settled` drain (docs/dispatch-design.md §3.4). Holds flushes across all
+ * The shared `agent_settled` drain. Holds flushes across all
  * participating ledgers while waiting on finite work so zero-coalesce sources stay `unsent`
  * until one clean deferred wake is emitted on exit.
  */
