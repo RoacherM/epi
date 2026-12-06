@@ -241,10 +241,8 @@ sock.write(JSON.stringify({ type: "result", ok: true, output: "FINAL ANSWER: 42"
     boardSince: () => 0,
   });
   const started = await pool.startAsync({ task: "quick", cwd: root });
-  // Trigger cancel immediately after exit or mid-finalization
-  await waitFor(() => pool.status(started.id).status === "running" || pool.status(started.id).status === "completed");
-  // Wait briefly for the fast script to emit result and exit, then cancel while finalizing/settled
-  await new Promise((r) => setTimeout(r, 80));
+  // Wait for the worker script to emit its result and settle, then cancel: result must stay preserved.
+  await waitFor(() => pool.status(started.id).status === "completed", { label: "worker completed before cancel" });
   const after = await pool.cancel(started.id);
   assert.equal(after.status, "completed");
   assert.equal(after.result, "FINAL ANSWER: 42");

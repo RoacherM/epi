@@ -342,6 +342,14 @@ export class AssistantBlock implements Component, SpineMember, ClockGated {
     for (const flash of this.flashes.values()) disposeFlash(flash);
   }
 
+  isSettled(now: number): boolean {
+    if (this.lastStreaming) return false;
+    for (const flash of this.flashes.values()) {
+      if (isFlashing(flash, now)) return false;
+    }
+    return true;
+  }
+
   render(width: number): string[] {
     if (this.clockLive) {
       this.shownAt = Date.now();

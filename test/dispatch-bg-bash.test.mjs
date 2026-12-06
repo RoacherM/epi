@@ -410,6 +410,8 @@ test("stale bg record and detached cancel do not kill an unrelated process group
   assert.equal(isPidAlive(victim.pid), true);
 
   // Plant a stale running record from a dead host pointing at the unrelated victim's PGID
+  const deadGuardDir = join(bgDir, "bg_deadbeef.guard");
+  mkdirSync(deadGuardDir, { recursive: true });
   writeFileSync(join(bgDir, "bg_deadbeef.json"), JSON.stringify({
     id: "bg_deadbeef",
     sessionId: "sess-1",
@@ -419,7 +421,7 @@ test("stale bg record and detached cancel do not kill an unrelated process group
     command: "old-job",
     cwd: root,
     logPath: join(bgDir, "bg_deadbeef.log"),
-    ledgerPath: join(bgDir, "bg_deadbeef.guard", "pgids.log"),
+    ledgerPath: join(deadGuardDir, "pgids.log"),
     createdAtMs: Date.now() - 1_000,
     isDaemon: false,
     status: "running",
@@ -445,8 +447,8 @@ test("stale bg record and detached cancel do not kill an unrelated process group
   }));
 
   const { call } = await mountRuntime(t, { stateDir: root, sessionId: "sess-1" });
-  // Give the async markLost reap a moment to run
-  await new Promise((r) => setTimeout(r, 300));
+  // markLost removes the guard dir inside reapOrphans().finally(...), signaling completion.
+  await waitFor(() => !existsSync(deadGuardDir), { label: "markLost reap finished" });
   assert.equal(isPidAlive(victim.pid), true, "unrelated process group without cookie must stay alive after reconcile");
   const updated = JSON.parse(readFileSync(join(bgDir, "bg_deadbeef.json"), "utf8"));
   assert.equal(updated.status, "lost");

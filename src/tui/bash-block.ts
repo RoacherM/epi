@@ -101,6 +101,10 @@ export class UserBashBlock implements Component, SpineMember, ClockGated {
     if (this.requestRender !== undefined) renderThroughLanding(this.requestRender);
   }
 
+  isSettled(now: number): boolean {
+    return this.status !== "running" && (this.endedAt === undefined || now - this.endedAt > 600);
+  }
+
   /** The output as lines, without the single trailing newline most commands leave. */
   private lines(): string[] {
     const text = this.outputLines.join("\n").replace(/\n$/, "");

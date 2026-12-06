@@ -32,6 +32,8 @@ export interface SpineMember {
   /** The row of `lines` (the block's rows as placed) being written right now -- a streaming reply's
    * last row, a running tool's last output row or its call row -- or undefined when nothing is. */
   spineWriteRow?(lines: readonly string[]): number | undefined;
+  /** False while this block is still streaming, running, flashing, or shaking; omitted means settled. */
+  isSettled?(now: number): boolean;
 }
 
 /** The last row of `lines` with text, or undefined: where a block being written writes. */

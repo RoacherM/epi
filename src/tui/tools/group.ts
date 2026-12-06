@@ -141,6 +141,10 @@ export class ToolEntry extends ToolExecutionComponent implements SpineMember, Cl
     return this.status === "running" ? lastTextRow(lines) : undefined;
   }
 
+  isSettled(now: number): boolean {
+    return this.status !== "running" && !isFlashing(this.flash, now) && (this.endedAt === undefined || now - this.endedAt > 600);
+  }
+
   /** Cleared on `Transcript.reset()` so a stale flash timer never fires after this entry is gone. */
   dispose(): void {
     disposeFlash(this.flash);
@@ -359,28 +363,24 @@ export class GroupedMessages implements Component {
     this.cacheVersion += 1;
   }
 
-  /** Index separating settled earlier turns (`0..prefixEnd`) from the active/last turn (`prefixEnd..`).
-   * A split is valid at a non-spine block (e.g. a user message or notice) that cuts earlier turns,
-   * provided every tool in the prefix has settled and finished its landing/flash animations. */
+  /** Largest non-spine boundary `split` such that every block in `0..split` is completely settled
+   * (not streaming, running, flashing, or shaking). A mid-turn notice after a still-streaming
+   * AssistantBlock is skipped so the active turn stays in the live tail while earlier turns stay cached. */
   private settledPrefixEnd(children: readonly Component[], now: number): number {
-    let split = 0;
-    for (let i = children.length - 1; i > 0; i -= 1) {
-      const child = children[i]!;
-      const isNonMember = !(child instanceof piTui.Spacer) && spineMember(child) === undefined;
-      if (isNonMember) {
-        split = i;
+    let firstUnsettled = children.length;
+    for (let i = 0; i < children.length; i += 1) {
+      const member = spineMember(children[i]!);
+      if (member?.isSettled?.(now) === false) {
+        firstUnsettled = i;
         break;
       }
     }
-    if (split <= 0) return 0;
-    for (let i = 0; i < split; i += 1) {
+    for (let i = Math.min(firstUnsettled, children.length - 1); i > 0; i -= 1) {
       const child = children[i]!;
-      if (child instanceof ToolEntry) {
-        if (child.status === "running" || isFlashing(child.flash)) return 0;
-        if (child.endedAt !== undefined && now - child.endedAt <= 600) return 0;
-      }
+      const isNonMember = !(child instanceof piTui.Spacer) && spineMember(child) === undefined;
+      if (isNonMember) return i;
     }
-    return split;
+    return 0;
   }
 
   private placeSlice(children: readonly Component[], start: number, end: number, width: number, forceHeld: boolean): Placed[] {
