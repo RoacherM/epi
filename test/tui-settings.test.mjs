@@ -71,7 +71,7 @@ const SUBMENU = "Default thinking level per model";
 const HIDDEN = [
   "Show images", "Image width", "Editor padding", "Output padding", "Clear on shrink",
   "Hide thinking", "Mermaid diagrams", "Notices", "Collapse changelog", "Quiet startup",
-  "Install telemetry", "Default project trust", "Warnings", "TUI mode", "Fullscreen exit output", "Theme",
+  "Default project trust", "Warnings", "TUI mode", "Fullscreen exit output", "Theme",
   // Pi 1.4 added /share's upload destination (auto/gist/radius). Paco's /share only creates a GitHub
   // gist, with no Radius identity, so the setting would change nothing.
   "Session share destination",
@@ -492,8 +492,10 @@ test("Paco's items match Pi's SettingsSelectorComponent: same order, labels, des
   delete process.env.PI_HARDWARE_CURSOR;
   t.after(() => { if (hardwareCursorEnv !== undefined) process.env.PI_HARDWARE_CURSOR = hardwareCursorEnv; });
   const { SettingsManager, SettingsSelectorComponent } = await import("@earendil-works/pi-coding-agent");
+  const { installKeybindings } = await import("../dist/tui/keybindings.js");
   const { installPacoTheme } = await import("../dist/tui/theme.js");
   const { settingsItems } = await import("../dist/tui/settings-command.js");
+  installKeybindings(agentDir);
   const theme = installPacoTheme(agentDir, "dark");
 
   const settings = SettingsManager.inMemory();
@@ -507,7 +509,7 @@ test("Paco's items match Pi's SettingsSelectorComponent: same order, labels, des
     thinkingLevel: "medium", availableThinkingLevels: ["off", "medium"], modelThinkingLevels: {},
     currentTheme: "dark", availableThemes: ["dark"], hideThinkingBlock: false,
     mermaidRenderingMode: settings.getMermaidRenderingMode(), notices: settings.getNotices(),
-    collapseChangelog: settings.getCollapseChangelog(), enableInstallTelemetry: settings.getEnableInstallTelemetry(),
+    collapseChangelog: settings.getCollapseChangelog(),
     doubleEscapeAction: settings.getDoubleEscapeAction(), treeFilterMode: settings.getTreeFilterMode(),
     showHardwareCursor: settings.getShowHardwareCursor(), editorPaddingX: settings.getEditorPaddingX(),
     outputPad: settings.getOutputPad(), autocompleteMaxVisible: settings.getAutocompleteMaxVisible(),

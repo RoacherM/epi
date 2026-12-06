@@ -340,7 +340,6 @@ Environment:
                              use off (PACO_OFFLINE=0 too), so use 1
   PACO_SESSION_DIR            Session storage directory (overridden by --session-dir)
   PACO_CACHE_RETENTION        Set to long for extended provider prompt caching
-  PACO_TELEMETRY              Install/update telemetry and attribution headers: 1 or 0
   PACO_OAUTH_CALLBACK_HOST    Host the /login OAuth callback server binds to
   PACO_HYPERLINKS, PACO_TRUE_COLOR
                              Override terminal hyperlink / truecolor detection: 1, 0 or auto

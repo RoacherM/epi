@@ -25,6 +25,7 @@ import {
   isValidWsUrl,
   LineBatcher,
   RateLimiter,
+  spawnMonitor,
   TRUNCATED,
   validateMonitorParams,
 } from "../dist/monitor-stream.js";
@@ -649,4 +650,30 @@ test("steady post-burst stream delivers real 1/2s lines without tail-flush starv
   const beforeChanges = changeCount;
   ledger.discard("job1:milestone:", true);
   assert.equal(changeCount, beforeChanges + 1);
+});
+
+test("spawnMonitor passes command via SHELL_COMMAND_ENV_VAR when commandTransport is env (Pi 1.8)", async (t) => {
+  const { SHELL_COMMAND_ENV_VAR } = await import("@earendil-works/pi-coding-agent");
+  const root = createTempDir(t);
+  const stdoutPath = join(root, "out.log");
+  const stderrPath = join(root, "err.log");
+  let captured = "";
+  const exited = new Promise((resolve, reject) => {
+    spawnMonitor({
+      command: "echo env-transport-ok",
+      cwd: root,
+      env: { ...process.env },
+      shell: process.execPath,
+      shellArgs: ["-e", `process.stdout.write(process.env[${JSON.stringify(SHELL_COMMAND_ENV_VAR)}] ?? "")`],
+      commandTransport: "env",
+      stdoutPath,
+      stderrPath,
+      onStdout: (chunk) => { captured += chunk.toString("utf8"); },
+      onExit: (code) => resolve(code),
+      onError: reject,
+    });
+  });
+  const code = await exited;
+  assert.equal(code, 0);
+  assert.equal(captured, "echo env-transport-ok");
 });

@@ -24,6 +24,14 @@ function formatHttpIdleTimeoutMs(timeoutMs: number): string {
   return HTTP_IDLE_TIMEOUT_CHOICES.find((choice) => choice.timeoutMs === timeoutMs)?.label ?? `${timeoutMs / 1000} sec`;
 }
 
+/** Pi's keyDisplayText (modes/interactive/components/keybinding-hints.js, not exported). */
+function keyDisplayText(keybinding: Parameters<typeof keyText>[0]): string {
+  return keyText(keybinding)
+    .split("/")
+    .map((combo) => combo.split("+").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("+"))
+    .join("/");
+}
+
 /** Pi's CACHE_WARMING_MODES (core/settings-manager.js, not exported). */
 const CACHE_WARMING_MODES = ["off", "streaming", "idle"];
 
@@ -155,7 +163,7 @@ export function settingsItems(host: CommandHost): PacoSetting[] {
         label: "Steering mode",
         // Pi says "Enter": Paco swaps Enter and Alt+Enter while a turn runs,
         // so steering is the app.message.followUp key here.
-        description: `${keyText("app.message.followUp")} while streaming queues steering messages. 'one-at-a-time': deliver one, wait for response. 'all': deliver all at once.`,
+        description: `${keyDisplayText("app.message.followUp")} while streaming queues steering messages. 'one-at-a-time': deliver one, wait for response. 'all': deliver all at once.`,
         currentValue: session.steeringMode,
         values: ["one-at-a-time", "all"],
       },
@@ -240,7 +248,7 @@ export function settingsItems(host: CommandHost): PacoSetting[] {
       item: {
         id: "model-thinking",
         label: "Default thinking level per model",
-        description: `Override the default thinking level for specific models. ${keyText("app.thinking.cycle")} cycles in-session.`,
+        description: `Override the default thinking level for specific models. ${keyDisplayText("app.thinking.cycle")} cycles in-session.`,
         currentValue: modelThinkingSummary(settings.getAllModelThinkingLevels()),
         submenu: (_currentValue, done) => modelThinkingSubmenu(host, done),
       },

@@ -4,7 +4,7 @@
 // Pi's: pick a model, then its level. Esc on the levels goes back to the models, Esc on the models
 // closes the submenu, and picking a level starts over at the models (Pi's `loop: true`).
 import { getSupportedThinkingLevels, type Api, type Model } from "@earendil-works/pi-ai";
-import { getSelectListTheme, type AgentSession, type Theme } from "@earendil-works/pi-coding-agent";
+import { getSelectListTheme, keyText, type AgentSession, type Theme } from "@earendil-works/pi-coding-agent";
 import type { Component, SelectItem, SelectList, SelectListLayoutOptions } from "@earendil-works/pi-tui";
 
 import type { CommandHost } from "./command-host.js";
@@ -28,7 +28,14 @@ const THINKING_DESCRIPTIONS: Record<string, string> = {
   max: "Maximum reasoning",
 };
 const CLEAR_OVERRIDE_VALUE = "__clear__";
-const SELECT_KEYS = ["tui.select.up", "tui.select.down", "tui.select.confirm", "tui.select.cancel"] as const;
+const SELECT_KEYS = [
+  "tui.select.up",
+  "tui.select.down",
+  "tui.select.pageUp",
+  "tui.select.pageDown",
+  "tui.select.confirm",
+  "tui.select.cancel",
+] as const;
 
 const modelKey = (model: Model<Api>) => `${model.provider}/${model.id}`;
 
@@ -75,7 +82,8 @@ function selectSubmenu(theme: Theme, step: Step): Component {
   const listIndex = box.children.length;
   box.addChild(list);
   box.addChild(new piTui.Spacer(1));
-  const hint = step.searchable ? "  Type to filter · Enter to select · Esc to go back" : "  Enter to select · Esc to go back";
+  const keysHint = `${keyText("tui.select.confirm")} to select · ${keyText("tui.select.cancel")} to go back`;
+  const hint = step.searchable ? `  Type to filter · ${keysHint}` : `  ${keysHint}`;
   box.addChild(new piTui.Text(theme.fg("dim", hint), 0, 0));
   return {
     render: (width) => box.render(width),
@@ -86,8 +94,10 @@ function selectSubmenu(theme: Theme, step: Step): Component {
         list.handleInput(data);
         return;
       }
+      const previousQuery = search.getValue();
       search.handleInput(data);
       const query = search.getValue();
+      if (query === previousQuery) return;
       const filtered = query === ""
         ? step.options
         : piTui.fuzzyFilter(step.options, query, (item) => `${item.label} ${item.description ?? ""}`);

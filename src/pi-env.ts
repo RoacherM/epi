@@ -22,7 +22,6 @@ export type PiEnvRule =
 export const PI_ENV_RULES: Readonly<Record<string, PiEnvRule>> = {
   PI_OFFLINE: { kind: "bridged", paco: "PACO_OFFLINE" },
   PI_CODING_AGENT_SESSION_DIR: { kind: "bridged", paco: "PACO_SESSION_DIR" },
-  PI_TELEMETRY: { kind: "bridged", paco: "PACO_TELEMETRY" },
   PI_CACHE_RETENTION: { kind: "bridged", paco: "PACO_CACHE_RETENTION" },
   PI_OAUTH_CALLBACK_HOST: { kind: "bridged", paco: "PACO_OAUTH_CALLBACK_HOST" },
   PI_HYPERLINKS: { kind: "bridged", paco: "PACO_HYPERLINKS" },
@@ -97,6 +96,8 @@ export const PI_ENV_NOT_READ: readonly string[] = [
   // Module constants in Pi 1.6's MCP OAuth helper (extensions/mcp/oauth.js), not process.env.
   "PI_CLIENT",
   "PI_CLIENT_METADATA_DOCUMENTS",
+  // Set by Pi 1.8's bash/shell tool for Windows Git Bash env command transport (SHELL_COMMAND_ENV_VAR).
+  "PI_BASH_COMMAND",
 ];
 
 /**

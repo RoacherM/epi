@@ -14,6 +14,8 @@
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
+
+import { SHELL_COMMAND_ENV_VAR } from "@earendil-works/pi-coding-agent";
 import { StringDecoder } from "node:string_decoder";
 
 import { terminateGroup } from "./extensions/dispatch/reaper.js";
@@ -273,7 +275,7 @@ export interface SpawnMonitorOptions {
   env: NodeJS.ProcessEnv;
   shell: string;
   shellArgs: string[];
-  commandTransport: "argv" | "stdin";
+  commandTransport: "argv" | "stdin" | "env";
   stdoutPath: string;
   stderrPath: string;
   onStdout: (chunk: Buffer) => void;
@@ -290,11 +292,14 @@ export function spawnMonitor(options: SpawnMonitorOptions): ChildProcess {
   stderrStream.on("error", () => {});
 
   const useStdin = options.commandTransport === "stdin";
+  const useEnv = options.commandTransport === "env";
+  const spawnArgs = useStdin || useEnv ? options.shellArgs : [...options.shellArgs, options.command];
+  const spawnEnv = useEnv ? { ...options.env, [SHELL_COMMAND_ENV_VAR]: options.command } : options.env;
   let child: ChildProcess;
   try {
-    child = spawn(options.shell, useStdin ? options.shellArgs : [...options.shellArgs, options.command], {
+    child = spawn(options.shell, spawnArgs, {
       cwd: options.cwd,
-      env: options.env,
+      env: spawnEnv,
       detached: process.platform !== "win32",
       stdio: [useStdin ? "pipe" : "ignore", "pipe", "pipe"],
       windowsHide: true,
