@@ -1,20 +1,23 @@
 // Canonical message byte and image accounting without serializing Pi-only metadata (usage,
-// timestamps, tool details) or mis-measuring Uint8Array image buffers.
+// timestamps, tool details) or mis-measuring Uint8Array image buffers. Covers Pi's visible
+// summary/bashExecution message shapes as well as provider thought/text signatures.
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ProjectedSessionEntry } from "@earendil-works/pi-coding-agent";
 
 const BLOCK_ENVELOPE_BYTES = 48;
 const MESSAGE_ENVELOPE_BYTES = 96;
 /** Conservative inflation factor for JSON string escaping (\n, \", \\). */
-const TEXT_JSON_ESCAPE_FACTOR = 1.06;
+export const TEXT_JSON_ESCAPE_FACTOR = 1.06;
 
 const FILE_READ_TOOLS = new Set(["read"]);
 
 export interface ContentBlockLike {
   readonly type: string;
   readonly text?: string;
+  readonly textSignature?: string;
   readonly thinking?: string;
   readonly thinkingSignature?: string;
+  readonly thoughtSignature?: string;
   readonly data?: string;
   readonly mimeType?: string;
   readonly id?: string;
@@ -36,19 +39,31 @@ export interface ConversationMeasure {
   readonly perMessage: readonly MessageMeasure[];
 }
 
+export interface MeasureOptions {
+  readonly systemOverheadBytes?: number;
+  readonly systemPromptBytes?: number;
+  readonly toolSchemaBytes?: number;
+  readonly groupToolResults?: boolean;
+}
+
 function utf8Bytes(text: string): number {
   return Buffer.byteLength(text, "utf8");
 }
 
+function scaledTextBytes(text: string): number {
+  return Math.ceil(utf8Bytes(text) * TEXT_JSON_ESCAPE_FACTOR);
+}
+
 function estimateThinkingBytes(block: ContentBlockLike): { bytes: number; isImage: false; textBytes: number } {
-  const tb = typeof block.thinking === "string" ? Math.ceil(utf8Bytes(block.thinking) * TEXT_JSON_ESCAPE_FACTOR) : 0;
+  const tb = typeof block.thinking === "string" ? scaledTextBytes(block.thinking) : 0;
   const sig = typeof block.thinkingSignature === "string" ? block.thinkingSignature.length : 0;
   return { bytes: BLOCK_ENVELOPE_BYTES + tb + sig, isImage: false, textBytes: tb };
 }
 
 function estimateToolCallBytes(block: ContentBlockLike): { bytes: number; isImage: false; textBytes: number } {
   const argsJson = block.arguments === undefined ? "" : JSON.stringify(block.arguments);
-  const tb = utf8Bytes(argsJson) + (block.name?.length ?? 0) + (block.id?.length ?? 0);
+  const sig = typeof block.thoughtSignature === "string" ? block.thoughtSignature.length : 0;
+  const tb = utf8Bytes(argsJson) + (block.name?.length ?? 0) + (block.id?.length ?? 0) + sig;
   return { bytes: BLOCK_ENVELOPE_BYTES + tb, isImage: false, textBytes: tb };
 }
 
@@ -57,7 +72,7 @@ function estimateBlockBytes(block: ContentBlockLike): { bytes: number; isImage: 
     return { bytes: BLOCK_ENVELOPE_BYTES + block.data.length + (block.mimeType?.length ?? 16), isImage: true, textBytes: 0 };
   }
   if (block.type === "text" && typeof block.text === "string") {
-    const tb = Math.ceil(utf8Bytes(block.text) * TEXT_JSON_ESCAPE_FACTOR);
+    const tb = scaledTextBytes(block.text) + (typeof block.textSignature === "string" ? block.textSignature.length : 0);
     return { bytes: BLOCK_ENVELOPE_BYTES + tb, isImage: false, textBytes: tb };
   }
   if (block.type === "thinking") return estimateThinkingBytes(block);
@@ -65,10 +80,43 @@ function estimateBlockBytes(block: ContentBlockLike): { bytes: number; isImage: 
   return { bytes: BLOCK_ENVELOPE_BYTES, isImage: false, textBytes: 0 };
 }
 
+interface PiSpecialMessageLike {
+  readonly role?: string;
+  readonly content?: unknown;
+  readonly summary?: unknown;
+  readonly command?: unknown;
+  readonly output?: unknown;
+  readonly excludeFromContext?: unknown;
+}
+
+function measurePiSpecialMessage(record: PiSpecialMessageLike): MessageMeasure | undefined {
+  if (record.role === "compactionSummary" || record.role === "branchSummary") {
+    const tb = typeof record.summary === "string" ? scaledTextBytes(record.summary) : 0;
+    return { bytes: MESSAGE_ENVELOPE_BYTES + tb, imageCount: 0, imageBytes: 0, textBytes: tb };
+  }
+  if (record.role === "bashExecution") {
+    if (record.excludeFromContext === true) {
+      return { bytes: 0, imageCount: 0, imageBytes: 0, textBytes: 0 };
+    }
+    const cmd = typeof record.command === "string" ? scaledTextBytes(record.command) : 0;
+    const out = typeof record.output === "string" ? scaledTextBytes(record.output) : 0;
+    const tb = cmd + out;
+    return { bytes: MESSAGE_ENVELOPE_BYTES + tb, imageCount: 0, imageBytes: 0, textBytes: tb };
+  }
+  return undefined;
+}
+
+export function isExcludedFromContext(message: AgentMessage): boolean {
+  const record = message as unknown as PiSpecialMessageLike;
+  return record.role === "bashExecution" && record.excludeFromContext === true;
+}
+
 export function measureMessage(message: AgentMessage): MessageMeasure {
-  const record = message as unknown as { content?: unknown };
+  const record = message as unknown as PiSpecialMessageLike;
+  const special = measurePiSpecialMessage(record);
+  if (special !== undefined) return special;
   if (typeof record.content === "string") {
-    const textBytes = Math.ceil(utf8Bytes(record.content) * TEXT_JSON_ESCAPE_FACTOR);
+    const textBytes = scaledTextBytes(record.content);
     return { bytes: MESSAGE_ENVELOPE_BYTES + textBytes, imageCount: 0, imageBytes: 0, textBytes };
   }
   if (!Array.isArray(record.content)) {
@@ -92,23 +140,32 @@ export function measureMessage(message: AgentMessage): MessageMeasure {
   return { bytes, imageCount, imageBytes, textBytes };
 }
 
-/** Measure canonical messages, accounting for providers (Bedrock, Anthropic) that merge
- * consecutive toolResult messages into one provider-side user message for maxImagesPerMessage. */
+function resolveInitialOverhead(messages: readonly AgentMessage[], options: MeasureOptions): number {
+  if (options.systemOverheadBytes !== undefined) return options.systemOverheadBytes;
+  const hasProjectedSystem = messages.some((m) => (m as { role?: string }).role === "system");
+  const promptBytes = hasProjectedSystem ? 0 : (options.systemPromptBytes ?? 0);
+  return promptBytes + (options.toolSchemaBytes ?? 0);
+}
+
+/** Measure canonical messages, accounting for transports (Bedrock, Anthropic, Gemini) that merge
+ * consecutive toolResult messages into one provider user message for maxImagesPerMessage. */
 export function measureConversation(
   messages: readonly AgentMessage[],
-  options: { systemOverheadBytes?: number; groupToolResults?: boolean } = {},
+  options: MeasureOptions = {},
 ): ConversationMeasure {
   const perMessage = messages.map(measureMessage);
-  let totalBytes = options.systemOverheadBytes ?? 0;
+  let totalBytes = resolveInitialOverhead(messages, options);
   let totalImages = 0;
   let maxImagesInAnyProviderMessage = 0;
   let currentToolGroupImages = 0;
 
   for (let i = 0; i < messages.length; i += 1) {
+    const msg = messages[i]!;
+    if (isExcludedFromContext(msg)) continue;
     const m = perMessage[i]!;
     totalBytes += m.bytes;
     totalImages += m.imageCount;
-    const role = (messages[i] as { role?: string }).role;
+    const role = (msg as { role?: string }).role;
     if (options.groupToolResults === true && role === "toolResult") {
       currentToolGroupImages += m.imageCount;
       if (currentToolGroupImages > maxImagesInAnyProviderMessage) {
@@ -125,9 +182,25 @@ export function measureConversation(
   return { totalBytes, totalImages, maxImagesInAnyProviderMessage, perMessage };
 }
 
+export function estimateSystemPromptBytes(systemPrompt: string | undefined): number {
+  return systemPrompt ? scaledTextBytes(systemPrompt) : 0;
+}
+
+export function estimateToolSchemaBytes(toolCount: number): number {
+  return toolCount * 1024 + 512;
+}
+
 export function estimateSystemOverheadBytes(systemPrompt: string | undefined, toolCount: number): number {
-  const promptBytes = systemPrompt ? Math.ceil(utf8Bytes(systemPrompt) * TEXT_JSON_ESCAPE_FACTOR) : 0;
-  return promptBytes + toolCount * 1024 + 512;
+  return estimateSystemPromptBytes(systemPrompt) + estimateToolSchemaBytes(toolCount);
+}
+
+export function imageFingerprint(block: unknown): string | undefined {
+  if (typeof block !== "object" || block === null) return undefined;
+  const img = block as { type?: unknown; data?: unknown; mimeType?: unknown };
+  if (img.type !== "image" || typeof img.data !== "string") return undefined;
+  const head = img.data.slice(0, 48);
+  const tail = img.data.length > 48 ? img.data.slice(-16) : "";
+  return `${typeof img.mimeType === "string" ? img.mimeType : ""}:${img.data.length}:${head}:${tail}`;
 }
 
 function extractFileReadCall(block: unknown): { readonly id: string; readonly path: string } | undefined {
@@ -137,11 +210,11 @@ function extractFileReadCall(block: unknown): { readonly id: string; readonly pa
   if (!call.name || !FILE_READ_TOOLS.has(call.name)) return undefined;
   const rawPath = call.arguments?.path ?? call.arguments?.file_path;
   if (typeof rawPath !== "string" || rawPath.trim().length === 0) return undefined;
-  return { id: call.id, path: rawPath.trim() };
+  return { id: call.id, path: rawPath };
 }
 
 /** Maps toolCallId -> file path ONLY when the tool is a known file-read tool (`read`) with a
- * non-empty string path. Never claims re-read provenance for arbitrary tools or pastes. */
+ * non-empty string path. Preserves exact filename characters and never overwrites an earlier ID. */
 export function buildFileReadPathMapFromMessages(messages: readonly AgentMessage[]): Map<string, string> {
   const paths = new Map<string, string>();
   for (const message of messages) {
@@ -150,7 +223,7 @@ export function buildFileReadPathMapFromMessages(messages: readonly AgentMessage
     if (!Array.isArray(content)) continue;
     for (const block of content) {
       const readCall = extractFileReadCall(block);
-      if (readCall !== undefined) paths.set(readCall.id, readCall.path);
+      if (readCall !== undefined && !paths.has(readCall.id)) paths.set(readCall.id, readCall.path);
     }
   }
   return paths;
@@ -169,11 +242,13 @@ export function imagePlaceholderText(filePath: string | undefined): string {
 export function replaceAllImagesInContent(
   content: readonly unknown[],
   filePath: string | undefined,
+  skipFingerprints?: ReadonlySet<string>,
 ): { readonly changed: boolean; readonly removedCount: number; readonly content: unknown[] } {
   let removedCount = 0;
   const next: unknown[] = [];
   for (const block of content) {
-    if (typeof block === "object" && block !== null && (block as { type?: unknown }).type === "image") {
+    const fp = imageFingerprint(block);
+    if (fp !== undefined && !(skipFingerprints?.has(fp) === true)) {
       removedCount += 1;
       next.push({ type: "text", text: imagePlaceholderText(filePath) });
     } else {

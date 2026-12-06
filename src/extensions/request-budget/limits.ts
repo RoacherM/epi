@@ -1,5 +1,5 @@
 // Effective provider request-size and image-count limits, resolved strictly from Pi's
-// Model.inputLimits first and filled for known cloud providers/families whose catalog entry
+// Model.inputLimits first and filled only for known cloud providers/transports whose catalog entry
 // omits maxRequestBytes or image caps. Zero Paco/Magpie-specific coupling: works in native Pi.
 import type { Api, Model } from "@earendil-works/pi-ai";
 
@@ -34,9 +34,47 @@ export interface ComputedBudget {
   readonly maxImagesPerMessage?: number;
 }
 
-const LOCAL_PROVIDERS = new Set(["ollama", "lmstudio", "lm-studio", "vllm", "llama-cpp", "llama.cpp", "local"]);
+/** Providers whose endpoints are known hosted cloud APIs or cloud proxies. Unknown custom/local
+ * providers (e.g. `ollama`, `corp-ollama`, self-hosted gateways) are NOT guessed by model name
+ * unless their transport API itself is cloud-exclusive or Model.inputLimits is explicitly set. */
+const KNOWN_CLOUD_PROVIDERS = new Set([
+  "anthropic",
+  "amazon-bedrock",
+  "google",
+  "google-vertex",
+  "openai",
+  "openai-codex",
+  "xai",
+  "magpie",
+  "openrouter",
+  "opencode-go",
+  "github-copilot",
+  "vercel-ai-gateway",
+]);
 
-function isBedrockModel(model: Pick<Model<Api>, "provider" | "api" | "id">): boolean {
+/** Transport APIs that merge consecutive toolResult messages into a single provider user message. */
+const GROUPING_APIS = new Set([
+  "bedrock-converse-stream",
+  "anthropic-messages",
+  "google-generative-ai",
+  "google-vertex",
+]);
+
+const CLOUD_ONLY_APIS = new Set([
+  "anthropic-messages",
+  "bedrock-converse-stream",
+  "google-generative-ai",
+  "google-vertex",
+  "openai-codex-responses",
+]);
+
+type ModelRef = Pick<Model<Api>, "provider" | "api" | "id">;
+
+function isKnownCloudTarget(model: ModelRef): boolean {
+  return KNOWN_CLOUD_PROVIDERS.has(model.provider.toLowerCase()) || CLOUD_ONLY_APIS.has(model.api);
+}
+
+function isBedrockModel(model: ModelRef): boolean {
   return (
     model.provider === "amazon-bedrock"
     || model.api === "bedrock-converse-stream"
@@ -44,7 +82,7 @@ function isBedrockModel(model: Pick<Model<Api>, "provider" | "api" | "id">): boo
   );
 }
 
-function isGeminiModel(model: Pick<Model<Api>, "provider" | "api" | "id">): boolean {
+function isGeminiModel(model: ModelRef): boolean {
   return (
     model.provider === "google"
     || model.provider === "google-vertex"
@@ -54,7 +92,7 @@ function isGeminiModel(model: Pick<Model<Api>, "provider" | "api" | "id">): bool
   );
 }
 
-function isClaudeModel(model: Pick<Model<Api>, "provider" | "api" | "id">): boolean {
+function isClaudeModel(model: ModelRef): boolean {
   return (
     model.provider === "anthropic"
     || model.api === "anthropic-messages"
@@ -62,11 +100,11 @@ function isClaudeModel(model: Pick<Model<Api>, "provider" | "api" | "id">): bool
   );
 }
 
-function isGrokModel(model: Pick<Model<Api>, "provider" | "api" | "id">): boolean {
+function isGrokModel(model: ModelRef): boolean {
   return model.provider === "xai" || /(?:^|\/)grok-/i.test(model.id);
 }
 
-function isCodexOrOpenAiProxy(model: Pick<Model<Api>, "provider" | "api" | "id">): boolean {
+function isCodexOrOpenAiProxy(model: ModelRef): boolean {
   return (
     model.provider === "openai-codex"
     || model.api === "openai-codex-responses"
@@ -75,13 +113,21 @@ function isCodexOrOpenAiProxy(model: Pick<Model<Api>, "provider" | "api" | "id">
 }
 
 function claudeFallbackImageLimit(modelId: string): number {
-  return /claude-(?:haiku|sonnet|opus)-4/i.test(modelId) ? 100 : 600;
+  const lower = modelId.toLowerCase();
+  if (/claude-3/.test(lower)) return 100;
+  // pi-ai@1.8.0 anthropic.json sets 600 for Claude 4.6+ / 5.x, and 100 for 3.x / 4.0–4.5.
+  const match = /claude-(?:haiku|sonnet|opus)-4(?:-(\d{1,2})\b)?/.exec(lower);
+  if (match) {
+    const minor = match[1] === undefined ? 0 : Number(match[1]);
+    return minor <= 5 ? 100 : 600;
+  }
+  return 600;
 }
 
-function familyFallbackLimits(
-  model: Pick<Model<Api>, "provider" | "api" | "id">,
-): Omit<EffectiveInputLimits, "source"> | undefined {
-  if (LOCAL_PROVIDERS.has(model.provider.toLowerCase())) return undefined;
+type RawLimits = Omit<EffectiveInputLimits, "source">;
+
+function familyFallbackLimits(model: ModelRef): RawLimits | undefined {
+  if (!isKnownCloudTarget(model)) return undefined;
   if (isBedrockModel(model)) return { maxRequestBytes: 25 * MIB, maxImagesPerMessage: 20 };
   if (isGeminiModel(model)) return { maxRequestBytes: 20 * MIB, maxImagesPerRequest: 3600 };
   if (isGrokModel(model)) return { maxRequestBytes: 32 * MIB, maxImagesPerRequest: 10 };
@@ -93,11 +139,7 @@ function familyFallbackLimits(
   return undefined;
 }
 
-type RawLimits = Omit<EffectiveInputLimits, "source">;
-
-function extractDeclaredLimits(
-  declared: Model<Api>["inputLimits"],
-): RawLimits {
+function extractDeclaredLimits(declared: Model<Api>["inputLimits"]): RawLimits {
   if (declared === undefined) return {};
   return {
     ...(declared.maxRequestBytes === undefined ? {} : { maxRequestBytes: declared.maxRequestBytes }),
@@ -125,18 +167,15 @@ function usedFallbackField(declared: RawLimits, fallback: RawLimits | undefined)
 }
 
 /** Resolve effective limits for a model: explicit Model.inputLimits always wins field-by-field;
- * documented family defaults fill only the fields the catalog omitted. Returns undefined when
- * neither the model nor known cloud families declare a limit (e.g. local Ollama). */
+ * documented cloud defaults fill only omitted fields for known cloud providers/transports.
+ * Returns undefined for local/unknown providers without explicit Model.inputLimits. */
 export function resolveEffectiveInputLimits(
   model: Pick<Model<Api>, "provider" | "api" | "id" | "inputLimits"> | undefined,
 ): EffectiveInputLimits | undefined {
   if (model === undefined) return undefined;
   const declared = extractDeclaredLimits(model.inputLimits);
   const fallback = familyFallbackLimits(model);
-  const merged: RawLimits = {
-    ...fallback,
-    ...declared,
-  };
+  const merged: RawLimits = { ...fallback, ...declared };
   if (!hasAnyCoreLimit(merged)) return undefined;
   const hasDeclared = hasAnyCoreLimit(declared);
   const usedFallback = usedFallbackField(declared, fallback);
@@ -186,11 +225,11 @@ export function computeBudget(
   };
 }
 
-/** Whether consecutive toolResult messages are grouped into one provider user message (e.g.
- * Amazon Bedrock Converse and Anthropic Messages). Used for accurate maxImagesPerMessage checks. */
+/** Whether the model's wire transport merges consecutive toolResult messages into a single
+ * provider user message (Bedrock Converse, Anthropic Messages, Google Gemini / Vertex). */
 export function groupsConsecutiveToolResults(
   model: Pick<Model<Api>, "provider" | "api" | "id"> | undefined,
 ): boolean {
   if (model === undefined) return false;
-  return isBedrockModel(model) || isClaudeModel(model);
+  return GROUPING_APIS.has(model.api);
 }

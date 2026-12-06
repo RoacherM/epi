@@ -1,9 +1,9 @@
 // Pure reduction algorithms for Request Budget Guardrail:
-//   1. buildTurnEndImageEdits: persistent `context_edit` drafts replacing all already-seen images
+//   1. buildTurnEndImageEdits: persistent `context_edit` drafts replacing delivered seen images
 //      with file-path/honest placeholders when soft watermark is crossed on a completed turn.
-//   2. reduceCanonicalContext: protocol-agnostic canonical AgentMessage[] budget enforcement for
-//      first turns, forks, model switches, Bedrock parallel toolResult grouping, and single-turn
-//      mega-bursts (never mutates caller arrays or live objects).
+//   2. reduceCanonicalContext: best-effort canonical AgentMessage[] budget enforcement:
+//      Pass 1 seen images -> Pass 2 per-message cap -> Pass 3 oversized toolResult text
+//      (marker-inclusive, clean UTF-8) -> Pass 4 per-image unread trimming (never whole-message).
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ContextEditEntryDraft, TurnEndEvent } from "@earendil-works/pi-coding-agent";
 
@@ -11,10 +11,14 @@ import type { ComputedBudget } from "./limits.js";
 import {
   buildFileReadPathMapFromEntries,
   buildFileReadPathMapFromMessages,
+  imageFingerprint,
   imagePlaceholderText,
+  isExcludedFromContext,
   measureConversation,
   measureMessage,
   replaceAllImagesInContent,
+  TEXT_JSON_ESCAPE_FACTOR,
+  type MeasureOptions,
 } from "./measure.js";
 
 export interface TurnEndReductionResult {
@@ -34,7 +38,14 @@ export interface ContextReductionStats {
 export interface ContextReductionResult {
   readonly messages: AgentMessage[];
   readonly changed: boolean;
+  readonly stillOverHardLimit: boolean;
+  readonly undeliveredFingerprints: ReadonlySet<string>;
   readonly stats: ContextReductionStats;
+}
+
+export interface TurnEndReductionOptions extends MeasureOptions {
+  /** Image fingerprints omitted in the preceding `context` pass (never delivered to model). */
+  readonly undeliveredFingerprints?: ReadonlySet<string>;
 }
 
 const MIN_KEEP_TEXT_CHARS = 512;
@@ -55,7 +66,7 @@ function isSoftExceeded(
   return false;
 }
 
-function isHardExceeded(
+export function isHardExceeded(
   measure: ReturnType<typeof measureConversation>,
   budget: ComputedBudget,
 ): boolean {
@@ -70,26 +81,32 @@ function isHardExceeded(
   return false;
 }
 
+/** Return a re-read path hint ONLY for single-image `read` tool results. Multi-image results
+ * from custom tools overriding `read` fall back to the honest generic placeholder. */
 function messageFilePath(message: AgentMessage, pathMap: ReadonlyMap<string, string>): string | undefined {
   const record = message as unknown as { role?: string; toolCallId?: string };
-  return record.role === "toolResult" && typeof record.toolCallId === "string"
-    ? pathMap.get(record.toolCallId)
-    : undefined;
+  if (record.role !== "toolResult" || typeof record.toolCallId !== "string") return undefined;
+  if (measureMessage(message).imageCount !== 1) return undefined;
+  return pathMap.get(record.toolCallId);
 }
 
 /** Build persistent `context_edit` drafts on a completed turn once soft watermark is reached.
- * Targets ONLY persisted branch entries strictly before the current turn (never preview-only IDs
- * and never current unread `toolResultEntryIds`). */
+ * Targets ONLY persisted branch entries strictly before the resolved current assistant entry
+ * (never preview-only IDs, never unread `toolResultEntryIds`, never undelivered images). */
 export function buildTurnEndImageEdits(
   event: TurnEndEvent,
   persistedBranchIds: ReadonlySet<string>,
   budget: ComputedBudget,
-  options: { systemOverheadBytes?: number; groupToolResults?: boolean } = {},
+  options: TurnEndReductionOptions = {},
 ): TurnEndReductionResult {
   if (event.outcome !== "completed") {
     return { drafts: [], removedImages: 0, savedBytes: 0 };
   }
   const entries = event.context.contextEntries;
+  const currentAssistantIndex = entries.findIndex((entry) => entry.sourceEntry.id === event.messageEntryId);
+  if (currentAssistantIndex < 0) {
+    return { drafts: [], removedImages: 0, savedBytes: 0 };
+  }
   const allMessages = entries.flatMap((entry) => entry.messages);
   const measure = measureConversation(allMessages, options);
   if (!isSoftExceeded(measure, budget)) {
@@ -97,14 +114,12 @@ export function buildTurnEndImageEdits(
   }
 
   const unreadIds = new Set(event.toolResultEntryIds);
-  const currentAssistantIndex = entries.findIndex((entry) => entry.sourceEntry.id === event.messageEntryId);
-  const seenCutoff = currentAssistantIndex >= 0 ? currentAssistantIndex : entries.length;
   const pathMap = buildFileReadPathMapFromEntries(entries);
   const drafts: ContextEditEntryDraft[] = [];
   let removedImages = 0;
   let savedBytes = 0;
 
-  for (let i = 0; i < seenCutoff; i += 1) {
+  for (let i = 0; i < currentAssistantIndex; i += 1) {
     const projected = entries[i]!;
     const source = projected.sourceEntry;
     if (!persistedBranchIds.has(source.id) || unreadIds.has(source.id)) continue;
@@ -114,10 +129,10 @@ export function buildTurnEndImageEdits(
     const content = (msg as unknown as { content?: unknown }).content;
     if (!Array.isArray(content)) continue;
     const pathHint = messageFilePath(msg, pathMap);
-    const replaced = replaceAllImagesInContent(content, pathHint);
+    const replaced = replaceAllImagesInContent(content, pathHint, options.undeliveredFingerprints);
     if (!replaced.changed) continue;
     const before = measureMessage(msg).bytes;
-    const afterMsg = { ...(msg as unknown as Record<string, unknown>), content: replaced.content } as unknown as AgentMessage;
+    const afterMsg = cloneWithContent(msg, replaced.content);
     const after = measureMessage(afterMsg).bytes;
     drafts.push({
       type: "context_edit",
@@ -131,9 +146,12 @@ export function buildTurnEndImageEdits(
   return { drafts, removedImages, savedBytes };
 }
 
-function findLastAssistantIndex(messages: readonly AgentMessage[]): number {
+function findLastCompletedAssistantIndex(messages: readonly AgentMessage[]): number {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
-    if ((messages[i] as { role?: string }).role === "assistant") return i;
+    const msg = messages[i] as { role?: string; stopReason?: string };
+    if (msg.role === "assistant" && msg.stopReason !== "error" && msg.stopReason !== "aborted") {
+      return i;
+    }
   }
   return -1;
 }
@@ -161,21 +179,20 @@ function stripImagesFromIndexRange(
   return removed;
 }
 
-function isImageBlock(block: unknown): boolean {
-  return typeof block === "object" && block !== null && (block as { type?: unknown }).type === "image";
-}
-
 function dropImagesFromMessage(
   msg: AgentMessage,
   maxDrop: number,
   pathHint: string | undefined,
+  undelivered: Set<string>,
 ): { readonly message: AgentMessage; readonly dropped: number } {
   const content = (msg as unknown as { content?: unknown }).content;
   if (!Array.isArray(content) || maxDrop <= 0) return { message: msg, dropped: 0 };
   let dropped = 0;
   const next = content.map((block) => {
-    if (dropped < maxDrop && isImageBlock(block)) {
+    const fp = dropped < maxDrop ? imageFingerprint(block) : undefined;
+    if (fp !== undefined) {
       dropped += 1;
+      undelivered.add(fp);
       return { type: "text", text: imagePlaceholderText(pathHint) };
     }
     return block;
@@ -188,6 +205,7 @@ function dropExcessImagesInGroup(
   indices: readonly number[],
   maxPerMessage: number,
   pathMap: ReadonlyMap<string, string>,
+  undelivered: Set<string>,
 ): number {
   let totalInGroup = 0;
   for (const idx of indices) totalInGroup += measureMessage(messages[idx]!).imageCount;
@@ -198,7 +216,7 @@ function dropExcessImagesInGroup(
   for (const idx of indices) {
     if (toDrop <= 0) break;
     const msg = messages[idx]!;
-    const result = dropImagesFromMessage(msg, toDrop, messageFilePath(msg, pathMap));
+    const result = dropImagesFromMessage(msg, toDrop, messageFilePath(msg, pathMap), undelivered);
     if (result.dropped > 0) {
       messages[idx] = result.message;
       toDrop -= result.dropped;
@@ -208,25 +226,43 @@ function dropExcessImagesInGroup(
   return dropped;
 }
 
+function collectToolResultGroup(messages: readonly AgentMessage[], start: number): { group: number[]; next: number } {
+  const group: number[] = [];
+  let i = start;
+  while (i < messages.length) {
+    const msg = messages[i]!;
+    if (isExcludedFromContext(msg)) {
+      i += 1;
+      continue;
+    }
+    if ((msg as { role?: string }).role !== "toolResult") break;
+    group.push(i);
+    i += 1;
+  }
+  return { group, next: i };
+}
+
 function enforcePerMessageImageCap(
   messages: AgentMessage[],
   maxPerMessage: number,
   groupToolResults: boolean,
   pathMap: ReadonlyMap<string, string>,
+  undelivered: Set<string>,
 ): number {
   let removed = 0;
   let i = 0;
   while (i < messages.length) {
-    const role = (messages[i] as { role?: string }).role;
-    if (groupToolResults && role === "toolResult") {
-      const group: number[] = [];
-      while (i < messages.length && (messages[i] as { role?: string }).role === "toolResult") {
-        group.push(i);
-        i += 1;
-      }
-      removed += dropExcessImagesInGroup(messages, group, maxPerMessage, pathMap);
+    const msg = messages[i]!;
+    if (isExcludedFromContext(msg)) {
+      i += 1;
+      continue;
+    }
+    if (groupToolResults && (msg as { role?: string }).role === "toolResult") {
+      const { group, next } = collectToolResultGroup(messages, i);
+      removed += dropExcessImagesInGroup(messages, group, maxPerMessage, pathMap, undelivered);
+      i = next;
     } else {
-      removed += dropExcessImagesInGroup(messages, [i], maxPerMessage, pathMap);
+      removed += dropExcessImagesInGroup(messages, [i], maxPerMessage, pathMap, undelivered);
       i += 1;
     }
   }
@@ -235,38 +271,42 @@ function enforcePerMessageImageCap(
 
 function sliceUtf8Head(buf: Buffer, maxBytes: number): string {
   let end = Math.min(buf.length, maxBytes);
-  // Back off past any incomplete multi-byte UTF-8 sequence at the boundary.
   while (end > 0 && end < buf.length && (buf[end]! & 0xc0) === 0x80) end -= 1;
   return buf.subarray(0, end).toString("utf8");
 }
 
 function sliceUtf8Tail(buf: Buffer, minStart: number): string {
   let start = Math.max(0, Math.min(buf.length, minStart));
-  // Advance past any UTF-8 continuation bytes so we start on a valid code point.
   while (start < buf.length && (buf[start]! & 0xc0) === 0x80) start += 1;
   return buf.subarray(start).toString("utf8");
 }
 
-function trimSingleTextToSavings(text: string, bytesToSave: number): { readonly next: string; readonly saved: number } {
+function trimSingleTextToSavings(text: string, scaledBytesToSave: number): { readonly next: string; readonly saved: number } {
   const buf = Buffer.from(text, "utf8");
   const currentBytes = buf.length;
-  const targetBytes = Math.max(MIN_KEEP_TEXT_CHARS, currentBytes - bytesToSave);
-  if (targetBytes >= currentBytes - 128) return { next: text, saved: 0 };
-  const keepHead = Math.max(256, Math.floor(targetBytes * 0.65));
-  const keepTail = Math.max(128, targetBytes - keepHead);
+  const scaledBefore = Math.ceil(currentBytes * TEXT_JSON_ESCAPE_FACTOR);
+  const targetScaled = Math.max(0, scaledBefore - scaledBytesToSave);
+  const targetRawBytes = Math.floor(targetScaled / TEXT_JSON_ESCAPE_FACTOR);
+  const omittedKiB = Math.max(1, Math.round(Math.max(1, currentBytes - targetRawBytes) / 1024));
+  const marker = `\n\n[... ${omittedKiB} KiB omitted to stay within provider request size limit ...]\n\n`;
+  const markerBytes = Buffer.byteLength(marker, "utf8");
+  const keepBudget = Math.max(MIN_KEEP_TEXT_CHARS, targetRawBytes - markerBytes);
+  if (keepBudget + markerBytes >= currentBytes) return { next: text, saved: 0 };
+
+  const keepHead = Math.max(256, Math.floor(keepBudget * 0.65));
+  const keepTail = Math.max(128, keepBudget - keepHead);
   const head = sliceUtf8Head(buf, keepHead);
   const tail = sliceUtf8Tail(buf, Math.max(keepHead, currentBytes - keepTail));
-  const omittedKiB = Math.max(1, Math.round((currentBytes - targetBytes) / 1024));
-  const next = `${head}\n\n[... ${omittedKiB} KiB omitted to stay within provider request size limit ...]\n\n${tail}`;
-  const afterBytes = Buffer.byteLength(next, "utf8");
-  return afterBytes < currentBytes ? { next, saved: currentBytes - afterBytes } : { next: text, saved: 0 };
+  const next = `${head}${marker}${tail}`;
+  const scaledAfter = Math.ceil(Buffer.byteLength(next, "utf8") * TEXT_JSON_ESCAPE_FACTOR);
+  return scaledAfter < scaledBefore ? { next, saved: scaledBefore - scaledAfter } : { next: text, saved: 0 };
 }
 
 function truncateOversizedToolResults(
   messages: AgentMessage[],
-  bytesOver: number,
+  scaledBytesOver: number,
 ): number {
-  let remaining = bytesOver;
+  let remaining = scaledBytesOver;
   let truncatedCount = 0;
   for (let i = 0; i < messages.length && remaining > 0; i += 1) {
     const msg = messages[i]!;
@@ -292,18 +332,65 @@ function truncateOversizedToolResults(
   return truncatedCount;
 }
 
-/** Enforce hard byte and image limits on canonical AgentMessage[] right before provider
- * serialization. Leaves messages untouched when already within hard limits (0 cache impact). */
+interface UnreadDropContext {
+  readonly budget: ComputedBudget;
+  readonly options: MeasureOptions;
+  readonly pathMap: ReadonlyMap<string, string>;
+  readonly undelivered: Set<string>;
+}
+
+function nextImageDropStep(
+  imgCount: number,
+  current: ReturnType<typeof measureConversation>,
+  budget: ComputedBudget,
+): number {
+  if (budget.hardBytes !== undefined && current.totalBytes > budget.hardBytes) return 1;
+  if (budget.maxImagesPerRequest !== undefined && current.totalImages > budget.maxImagesPerRequest) {
+    return Math.min(imgCount, current.totalImages - budget.maxImagesPerRequest);
+  }
+  return 1;
+}
+
+/** Drop unread images one image block at a time (oldest-first) until within budget, so a message
+ * with multiple attachments keeps as many legal images as fit instead of losing all of them. */
+function dropUnreadImagesIncrementally(
+  messages: AgentMessage[],
+  startIndex: number,
+  ctx: UnreadDropContext,
+): number {
+  let removed = 0;
+  let current = measureConversation(messages, ctx.options);
+  for (let i = startIndex; i < messages.length && isHardExceeded(current, ctx.budget); i += 1) {
+    while (isHardExceeded(current, ctx.budget)) {
+      const msg = messages[i]!;
+      const imgCount = measureMessage(msg).imageCount;
+      if (imgCount === 0) break;
+      const step = nextImageDropStep(imgCount, current, ctx.budget);
+      const res = dropImagesFromMessage(msg, step, messageFilePath(msg, ctx.pathMap), ctx.undelivered);
+      if (res.dropped === 0) break;
+      messages[i] = res.message;
+      removed += res.dropped;
+      current = measureConversation(messages, ctx.options);
+    }
+  }
+  return removed;
+}
+
+/** Best-effort canonical AgentMessage[] reduction right before provider serialization.
+ * Leaves messages untouched when already within hard limits (0 cache impact). */
 export function reduceCanonicalContext(
   inputMessages: readonly AgentMessage[],
   budget: ComputedBudget,
-  options: { systemOverheadBytes?: number; groupToolResults?: boolean } = {},
+  options: MeasureOptions = {},
 ): ContextReductionResult {
   const before = measureConversation(inputMessages, options);
+  const undelivered = new Set<string>();
   if (!isHardExceeded(before, budget)) {
     return {
       messages: [...inputMessages],
       changed: false,
+      stillOverHardLimit: false,
+      undeliveredFingerprints: undelivered,
       stats: {
         removedSeenImages: 0,
         removedUnreadImages: 0,
@@ -316,38 +403,44 @@ export function reduceCanonicalContext(
 
   const messages = [...inputMessages];
   const pathMap = buildFileReadPathMapFromMessages(messages);
-  const lastAssistant = findLastAssistantIndex(messages);
+  const lastAssistant = findLastCompletedAssistantIndex(messages);
   const groupToolResults = options.groupToolResults === true;
   let removedSeenImages = 0;
   let removedUnreadImages = 0;
   let truncatedToolResults = 0;
 
-  // Pass 1: strip all already-seen images (strictly before lastAssistant).
+  // Pass 1: strip all already-seen images strictly before last completed assistant.
   if (lastAssistant > 0) {
     removedSeenImages += stripImagesFromIndexRange(messages, 0, lastAssistant, pathMap);
   }
 
-  // Pass 2: enforce per-message image cap (including parallel toolResults grouped on Bedrock/Anthropic).
+  // Pass 2: enforce per-message image cap (grouped across consecutive toolResults on Bedrock/Anthropic/Gemini).
   if (budget.maxImagesPerMessage !== undefined) {
-    removedUnreadImages += enforcePerMessageImageCap(messages, budget.maxImagesPerMessage, groupToolResults, pathMap);
+    removedUnreadImages += enforcePerMessageImageCap(
+      messages,
+      budget.maxImagesPerMessage,
+      groupToolResults,
+      pathMap,
+      undelivered,
+    );
   }
 
-  // Pass 3: if still over hardBytes or maxImagesPerRequest, strip remaining unread images oldest-first.
+  // Pass 3: truncate oversized toolResult logs BEFORE dropping unread current-turn images,
+  // so mixed results (new image + huge log) preserve the image whenever trimming logs suffices.
   let current = measureConversation(messages, options);
-  if (isHardExceeded(current, budget)) {
-    const start = Math.max(0, lastAssistant);
-    for (let i = start; i < messages.length && isHardExceeded(current, budget); i += 1) {
-      const removed = stripImagesFromIndexRange(messages, i, i + 1, pathMap);
-      if (removed > 0) {
-        removedUnreadImages += removed;
-        current = measureConversation(messages, options);
-      }
-    }
-  }
-
-  // Pass 4: if pure text still exceeds hardBytes, truncate oldest oversized toolResult text blocks.
   if (budget.hardBytes !== undefined && current.totalBytes > budget.hardBytes) {
     truncatedToolResults += truncateOversizedToolResults(messages, current.totalBytes - budget.hardBytes);
+    current = measureConversation(messages, options);
+  }
+
+  // Pass 4: if still over maxImagesPerRequest or hardBytes, drop unread images one by one.
+  if (isHardExceeded(current, budget)) {
+    removedUnreadImages += dropUnreadImagesIncrementally(messages, Math.max(0, lastAssistant), {
+      budget,
+      options,
+      pathMap,
+      undelivered,
+    });
     current = measureConversation(messages, options);
   }
 
@@ -355,6 +448,8 @@ export function reduceCanonicalContext(
   return {
     messages,
     changed,
+    stillOverHardLimit: isHardExceeded(current, budget),
+    undeliveredFingerprints: undelivered,
     stats: {
       removedSeenImages,
       removedUnreadImages,
