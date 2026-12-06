@@ -2,6 +2,15 @@
 
 记录 Paco（0.2.10 及以前叫 Epi）各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.zh-CN.md#benchmarkfrontierharness-eval-v11)。
 
+**0.3.3：安全加固、TUI 生命周期与 `/review` / 子任务 / 性能全面修复（39 项代码体检闭环）**
+
+[→ 特性展示](docs/showcase/0.3.3/README.md)
+
+- **终端安全与稳定性**：统一剥离工具输出、模型正文/思考、通知、`/review` 路径与 Web 检索元数据中的终端控制序列（CSI/OSC/DCS/APC/bidi）；修复 `ui.custom` 异步拒绝、更新缓存写入失败与崩溃退出清理；`/clone`、`/fork`、`/new` 在会话销毁前抛错不再误退应用。
+- **TUI 生命周期与性能**：以显式 `phase` 状态机和弹窗栈取代分散布尔标志，杜绝并发 `/new` 重复销毁、切换期丢草稿、并发弹窗悬空与监听泄漏；粘贴路径仅先嗅探前 4.1 KB 文件头；按已定稿轮次缓存 Transcript 渲染与脊柱绘制，降低长会话每帧开销。
+- **`/review`、`/trace` 与工具链**：`/review` 修复子目录与 linked worktree 的 git 路径、无权限文件误报删除、`/` 搜索光标与提示符、上下文行标注侧与切换来源/重开/`/tree`/已送出批注状态；变更台账对齐 Pi 的 `@`/`~` 路径解析；`/trace` 缓存 edit diff；`bash-guard` 补齐控制流前缀、算术/参数展开与 `unbuffer`/容器 `logs` 识别。
+- **子任务、调度与信任边界**：子任务明确 600s 默认超时并支持软超时保留部分结果与 `resume` 参数覆盖；后台超时区分展示；stale/detached 进程组清理校验 `PI_DISPATCH_COOKIE` 并统一 SIGTERM→SIGKILL 升级；修复嵌套子项目继承父项目信任、软链 `HOME` 误判与 `mcp remove` 残留 OAuth token；停止跟踪 `dist/` 并接入基线增量复杂度门禁。
+
 **0.3.2：更开阔的启动页（决策 BR2）；`paco --help` 不再写入主目录**
 
 [→ 特性展示](docs/showcase/0.3.2/README.md)
