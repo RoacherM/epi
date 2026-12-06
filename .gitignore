@@ -14,6 +14,8 @@ coverage/
 
 # Agent-local context
 .agents/
+# Local rule/state file from the deja tooling
+.deja/
 
 # Generated benchmark output
 reports/
@@ -36,8 +38,8 @@ test/fixtures/**/pi/mcp-cache.json
 *.log
 .DS_Store
 
-# Task hand-off and frozen review files for paco working on itself (docs/dev-workflow.md section 4)
+# Task hand-off and frozen review files for paco working on itself
 .dev/
 
-# workflow-graph log of the self-hosting flow (docs/dev-workflow.md)
+# workflow-graph log of the self-hosting flow
 .workflow/
