@@ -1,4 +1,4 @@
-// /settings (docs/tui-design.md 4.6): Paco's cut-down version of Pi's SettingsSelectorComponent.
+// /settings: Paco's cut-down version of Pi's SettingsSelectorComponent.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -66,14 +66,14 @@ const SHOWN = [
 ];
 // Opens a submenu instead of cycling values (the per-model thinking levels, D29).
 const SUBMENU = "Default thinking level per model";
-// Pi's items Paco leaves out, and why: docs/tui-design.md 4.6. "Show images"/"Image width" only
+// Pi's items Paco leaves out, and why:. "Show images"/"Image width" only
 // exist in Pi's list when the terminal can draw images.
 const HIDDEN = [
   "Show images", "Image width", "Editor padding", "Output padding", "Clear on shrink",
   "Hide thinking", "Mermaid diagrams", "Notices", "Collapse changelog", "Quiet startup",
   "Install telemetry", "Default project trust", "Warnings", "TUI mode", "Fullscreen exit output", "Theme",
   // Pi 1.4 added /share's upload destination (auto/gist/radius). Paco's /share only creates a GitHub
-  // gist (docs/tui-design.md 4.6), with no Radius identity, so the setting would change nothing.
+  // gist, with no Radius identity, so the setting would change nothing.
   "Session share destination",
 ];
 // The SDK's wording names keys or behaviour Paco does not have, or names the SDK itself
@@ -383,7 +383,7 @@ test("Show hardware cursor turns the terminal cursor on at once and at startup",
 
 test("Show hardware cursor ignores Pi's PI_HARDWARE_CURSOR: unset in settings.json means off, and /settings says false", (t) => {
   // Pi's getter falls back to PI_HARDWARE_CURSOR=1; Paco does not honour a user's Pi environment
-  // (the PACO_SESSION_DIR precedent, docs/cli-design.md).
+  // (the PACO_SESSION_DIR precedent).
   const env = makeEnv(t);
   const { marks } = env.run([
     ["waitReady"], ["type", "x"], ["wait", 100], ["rawMark", "typed"], ["key", "ctrl+c"], ["wait", 100],
@@ -557,7 +557,7 @@ test("Paco's items match Pi's SettingsSelectorComponent: same order, labels, des
   assert.deepEqual(paco.map((item) => item.label), SHOWN);
   const left = piLabels.filter((label) => !SHOWN.includes(label));
   assert.deepEqual(left.filter((label) => !HIDDEN.includes(label)), [],
-    "Pi has an item Paco neither shows nor lists as hidden: decide (docs/tui-design.md 4.6)");
+    "Pi has an item Paco neither shows nor lists as hidden: decide");
   assert.deepEqual(HIDDEN.filter((label) => !left.includes(label) && label !== "Show images" && label !== "Image width"), [],
     "an item listed as hidden is gone from Pi");
 

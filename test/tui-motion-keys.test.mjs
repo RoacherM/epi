@@ -1,5 +1,5 @@
 // The motion keys every scrolling view and list shares (src/tui/buffer/motion-keys.ts,
-// docs/tui-buffer-overlay-design.md §7.5): counts, gg/G, pages, and where a motion lands.
+//): counts, gg/G, pages, and where a motion lands.
 import assert from "node:assert/strict";
 import test from "node:test";
 

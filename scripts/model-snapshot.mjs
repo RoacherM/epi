@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Model-visible snapshot (docs/pi-upgrade-design.md 3, "模型可见内容快照"): builds Paco's standard
+// Model-visible snapshot ("模型可见内容快照"): builds Paco's standard
 // offline assembly -- rules, skills, and the paco:task/paco:mcp/paco:hooks built-in extensions, all
 // loading fully offline -- points it at a faux model, and captures exactly what a real provider
 // would receive: the leading system message's text and tool declarations. Report-only: this never
 // judges pass/fail on its own (a real model-visible change needs a human decision on whether to
-// rerun the paid benchmark baseline, docs/pi-upgrade-design.md 2); `--diff` always exits 0.
+// rerun the paid benchmark baseline); `--diff` always exits 0.
 //
 // Contract another agent (scripts/pi-upgrade.mjs) depends on -- keep this exact:
 //   node scripts/model-snapshot.mjs [--out <file>]
@@ -75,7 +75,7 @@ function captureModelVisibleContent() {
     // src/hooks-config.ts's resolveCommandPath -- args do not). --no-project still disables all
     // project-level manifest/resource discovery at this cwd, so this stays fully offline and fixed.
     // full-runtime declares "paco:mcp" but has no mcp.json of its own, so this always sees zero
-    // configured servers -- the point is a clean "adapter tools go away" diff (docs/mcp-design.md
+    // configured servers -- the point is a clean "adapter tools go away" diff (
     // §5), not exercising native MCP itself (test/mcp.test.mjs does that).
     const result = spawnSync(process.execPath, [runner], {
       cwd: root,
@@ -107,7 +107,7 @@ function captureModelVisibleContent() {
     // paco:runtime's inventory embeds both versions verbatim (engineVersion, runtime.version): left
     // unnormalized, --diff would report a change on every Paco release and every Pi bump even when
     // nothing else about the prompt or tools moved -- exactly the false positive this snapshot
-    // exists to avoid (docs/pi-upgrade-design.md 2). The top-level piVersion field still records the
+    // exists to avoid. The top-level piVersion field still records the
     // real value. Boundary-checked (unlike the plain paths above): a bare substring replace of a
     // short version string like "0.1.4" could also match inside an unrelated longer number.
     const versionRoots = [

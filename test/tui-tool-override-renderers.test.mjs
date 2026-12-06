@@ -1,7 +1,7 @@
 // An extension that re-registers a built-in tool name (bash, read, ...) without renderers of its own --
 // `pi.registerTool({ ...createBashTool(cwd), execute })`, as the minilfs extension does -- is drawn
 // with Paco's built-in renderers; one that brings its own renderCall/renderResult keeps them
-// (src/tui/transcript.ts `tool()`, docs/tui-design.md "工具内容怎么渲染").
+// (src/tui/transcript.ts `tool`, "工具内容怎么渲染").
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";

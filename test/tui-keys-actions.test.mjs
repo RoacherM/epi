@@ -1,4 +1,4 @@
-// App key actions added on top of the M3 key table (docs/tui-design.md 4.7): Ctrl+L, Alt+Enter
+// App key actions added on top of the M3 key table: Ctrl+L, Alt+Enter
 // steer, Alt+Up dequeue, Ctrl+G external editor, Ctrl+V paste, and the queued-message display.
 // Ctrl+Z is covered as far as it can be without a real terminal (see the bottom of this file).
 import assert from "node:assert/strict";
@@ -158,7 +158,7 @@ test("Ctrl+G opens $EDITOR and loads what it saved into the editor", (t) => {
   assert.match(marks.afterEdit, /FROM-EXTERNAL-EDITOR/);
 });
 
-// Item 6 (docs/tui-design.md 4.3): $EDITOR only ever sees getExpandedEditorText(), which never
+// Item 6: $EDITOR only ever sees getExpandedEditorText, which never
 // inlines image chips (they're sent as attachments, not text) -- so an image chip in the draft was
 // silently gone once $EDITOR's plain-text result replaced the editor. Not recoverable (the image
 // was never handed to $EDITOR in the first place), so this is a notice, not a restore.

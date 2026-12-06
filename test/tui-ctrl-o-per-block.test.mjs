@@ -1,6 +1,6 @@
-// Ctrl+O opens or closes only the most recent tool block (docs/tui-ctrl-o-per-block-design.md, "2a");
+// Ctrl+O opens or closes only the most recent tool block ("2a");
 // pi.ui.setToolsExpanded keeps its all-blocks meaning. Tests #1-#9 of the design's §6: the real app
-// through the harness's current screen (docs/dev-workflow.md D13), and the Transcript with a stub
+// through the harness's current screen, and the Transcript with a stub
 // session for the cases a faux model can't stage cheaply.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

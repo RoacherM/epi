@@ -1,4 +1,4 @@
-// Paco's lock file is npm-shrinkwrap.json, published with the package (docs/pi-upgrade-design.md §5):
+// Paco's lock file is npm-shrinkwrap.json, published with the package:
 // since Pi 1.0.1 pi-coding-agent ships no shrinkwrap of its own, so this is what pins every
 // transitive dependency when a user installs a release tarball.
 import assert from "node:assert/strict";

@@ -1,4 +1,4 @@
-// Model-visible snapshot (docs/pi-upgrade-design.md 3): scripts/model-snapshot.mjs must be fully
+// Model-visible snapshot: scripts/model-snapshot.mjs must be fully
 // deterministic (report-only gates are useless if they're themselves flaky) and its --diff must
 // never fail the run, only report. See scripts/model-snapshot.mjs's own header comment for the
 // exact contract another agent (scripts/pi-upgrade.mjs) depends on.

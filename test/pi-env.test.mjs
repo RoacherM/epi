@@ -1,4 +1,4 @@
-// Dogfood D63 (src/pi-env.ts, docs/cli-design.md §2.1): the PI_* variables a user set for their
+// Dogfood D63 (src/pi-env.ts): the PI_* variables a user set for their
 // own Pi never change paco; Paco's own PACO_* names reach Pi instead. Observed from inside real paco
 // runs through Pi's own code paths (model network policy, pi-tui capability detection, the Pi
 // version read at import time, the managed fd directory), not by reading Paco's table back.

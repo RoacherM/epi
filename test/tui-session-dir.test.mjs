@@ -1,4 +1,4 @@
-// Alignment item (docs/tui-design.md §2): "--session-dir expand ~ like Pi's normalizePath, and
+// Alignment item: "--session-dir expand ~ like Pi's normalizePath, and
 // honour PACO_SESSION_DIR and settings sessionDir like main.js ~536-539." Before the fix,
 // createPacoRuntime (src/tui/services.ts) only understood --session-dir, resolved with plain
 // path.resolve (which mangles "~" instead of expanding it), and ignored both the (then Pi-named,

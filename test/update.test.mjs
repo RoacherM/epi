@@ -153,7 +153,7 @@ test("update is a Paco subcommand only in first position", (t) => {
     timeout: 60_000,
   });
 
-  // `paco update [--self|--extensions|--models|--all] [<source>]` (docs/cli-design.md §3): args
+  // `paco update [--self|--extensions|--models|--all] [<source>]`: args
   // after "update" are handed to runPacoUpdateCommand's own parser, not Paco's flag table (which
   // would reject --bogus as an unknown flag, not as an `paco update` option).
   const subcommand = run(["update", "--bogus"]);

@@ -1,4 +1,4 @@
-// Pi internals inventory (docs/pi-upgrade-design.md 6, docs/pi-internals.md): every place Paco
+// Pi internals inventory (docs/pi-internals.md): every place Paco
 // reaches past Pi's public "exports" map or into a private field/method must be registered in
 // docs/pi-internals.md and checked here (design §6: "allowed only when registered + tested"). Three
 // things this file guarantees, none of which a plain doc by itself would:
@@ -303,7 +303,7 @@ const registry = [
         { unclassified, gone, bridgedWithoutRead, appNameBuilt },
         { unclassified: [], gone: [], bridgedWithoutRead: [], appNameBuilt: { "pi-coding-agent/config.js": 2 } },
         "Pi's PI_* names changed: classify each new one in src/pi-env.ts (bridged / paco-owned / cleared / not read) and " +
-          "docs/cli-design.md §2.1, and drop the ones Pi no longer uses. A bridged name needs a read site " +
+          "src/pi-env.ts, and drop the ones Pi no longer uses. A bridged name needs a read site " +
           "(process.env.X, env.X, process.env[\"X\"], getProviderEnvValue(\"X\"), process.env[ENV_X]). A new " +
           "`${APP_NAME.toUpperCase()}_...` name is invisible to the scan: add it next to ENV_AGENT_DIR/ENV_SESSION_DIR",
       );
@@ -521,7 +521,7 @@ const registry = [
         assert.equal(loaded.servers[0].source, path.join(dir, "mcp.json"), "loadMcpConfig's entry.source is no longer the config file path -- src/extensions/mcp.ts's /mcp write-back routing (Pi's own default updateConfig) relies on this");
         assert.equal(loaded.servers[0].scope, "global", "loadMcpConfig no longer tags agentDir-sourced entries scope: \"global\"");
         // projectTrusted: false must never read <cwd>/.pi/mcp.json -- this is the isolation Paco
-        // depends on (docs/mcp-design.md §2): Paco always passes false and varies agentDir instead.
+        // depends on: Paco always passes false and varies agentDir instead.
         fs.mkdirSync(path.join(dir, ".pi"));
         fs.writeFileSync(
           path.join(dir, ".pi", "mcp.json"),
@@ -1052,7 +1052,7 @@ const registry = [
       assert.match(
         shellText,
         /getBashShellConfig\("\/bin\/bash"\)/,
-        `${shellPath}'s getShellConfig no longer prefers /bin/bash on Unix -- subagent BASH_ENV PGID ledger in src/worker-reaper.ts would stop running`,
+        `${shellPath}'s getShellConfig no longer prefers /bin/bash on Unix -- subagent BASH_ENV PGID ledger in the dispatch reaper (src/extensions/dispatch/reaper.ts) would stop running`,
       );
       assert.match(
         shellText,

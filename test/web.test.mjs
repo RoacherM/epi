@@ -1,4 +1,4 @@
-// paco:web (docs/web-search-design.md): dates, the merge, the config files, the two HTTP sources
+// paco:web: dates, the merge, the config files, the two HTTP sources
 // against local fake APIs (tests never go online), MCP sources, and the extension's tools.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -313,7 +313,7 @@ test("chooseSources: all by default; a named one must exist and be usable", () =
 
 // ── the extension ────────────────────────────────────────────────────────────
 
-test("paco:web has its own version (docs/architecture.md §3.6)", () => {
+test("paco:web has its own version", () => {
   assert.match(WEB_VERSION, /^\d+\.\d+\.\d+$/);
   assert.match(readFileSync(new URL("../docs/guide/web.md", import.meta.url), "utf8"), new RegExp(`\\| ${WEB_VERSION.replace(/\./g, "\\.")} \\|`));
 });

@@ -1,4 +1,4 @@
-// The prompt frame's bottom-right status line (docs/statusbar-design.md): defaultStatusLine's
+// The prompt frame's bottom-right status line: defaultStatusLine's
 // format and width degradation, TurnStatus's tok/s, PromptFrame passing its width to the label,
 // the ext-host's setStatusLine passthrough, and the whole thing end-to-end in the TUI harness.
 import assert from "node:assert/strict";

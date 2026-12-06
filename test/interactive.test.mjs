@@ -45,7 +45,7 @@ test("--export is not interactive", () => {
 });
 
 // Paco's own `auth`/`config`/`install`/`remove`/`uninstall`/`update`/`list` subcommands
-// (docs/cli-design.md §3) are routed by host.ts's `runPaco` before argv ever reaches
+//  are routed by host.ts's `runPaco` before argv ever reaches
 // `isInteractivePiRun` -- see cli-e2e.test.mjs for the subcommands themselves, end to end.
 
 test("a plain interactive run with no special args is interactive", () => {
@@ -54,8 +54,8 @@ test("a plain interactive run with no special args is interactive", () => {
 });
 
 // src/host.ts's `runPaco` dispatches on exactly this: `isInteractivePiRun(...)` true takes Paco's
-// own TUI (src/tui/start.ts), false goes to piMain unchanged (docs/decisions.md D3). There is no
-// environment variable gate any more (docs/decisions.md M5 supersedes M2's `PACO_TUI=v2` switch),
+// own TUI (src/tui/start.ts), false goes to piMain unchanged. There is no
+// environment variable gate any more (the `PACO_TUI=v2` switch is gone),
 // so a plain interactive `paco` run reaches the TUI with no env var set at all, per this same check.
 test("a plain interactive run takes Paco's TUI path with no environment variable involved", () => {
   assert.equal(isInteractivePiRun([], true, true), true);
@@ -88,7 +88,7 @@ test("--mode text on a terminal is interactive; with -p or a non-TTY it is print
   assert.equal(isInteractivePiRun(["--mode", "text"], true, false), false);
 });
 
-// Every run Pi would start its InteractiveMode for must take Paco's TUI instead (docs/decisions.md
+// Every run Pi would start its InteractiveMode for must take Paco's TUI instead (
 // M5), so this compares against Pi's own resolveAppMode (docs/pi-internals.md `resolve-app-mode`).
 // --help, --list-models and --export never reach a mode: Paco handles the first two itself and Pi's
 // main.js exits on --export before resolving one.

@@ -219,7 +219,7 @@ test("runtime extension installs the startup page only in TUI mode", async (t) =
   assert.equal(typeof component.invalidate, "function");
 });
 
-// docs/tui-motion-design.md §5.1: every frame keeps the static page's text and fits the width.
+// Every frame keeps the static page's text and fits the width.
 test("animated welcome frames keep the static page's text and fit every width", () => {
   const real = createPacoTheme("dark");
   for (const width of [12, 40, 44, 80, 88, 108, 120]) {
@@ -239,7 +239,7 @@ test("the parrot shimmers: frames differ over time", () => {
   assert.notEqual(frames[1], frames[2]);
 });
 
-// docs/tui-motion-design.md §3.1: the blend follows the theme's color mode.
+// The blend follows the theme's color mode.
 test("animated colors are 24-bit in truecolor and indexed in 256-color mode", () => {
   // Both modes pinned: the default depends on the terminal running the tests (CI is not truecolor).
   const themeIn = (trueColor) => {
@@ -261,7 +261,7 @@ test("animated colors are 24-bit in truecolor and indexed in 256-color mode", ()
   assert.match(renderAnimatedPacoStartupPage(identity, full, 120, {}, 0.9).join("\n"), /\x1b\[38;2;/);
 });
 
-// docs/tui-motion-design.md §3.2: the timer runs while the transcript draws the page and stops
+// The timer runs while the transcript draws the page and stops
 // itself one tick after it stops (the first message hides the header), with no further renders.
 test("the welcome page's redraw timer stops itself once the page is no longer drawn", async (t) => {
   const handlers = runtimeHandlers();
@@ -304,7 +304,7 @@ test("the intro runs at full strength for 3s, eases out, and is still from 4s on
   assert.deepEqual(renderAnimatedPacoStartupPage(identity, real, 120, {}, 2.7, 0), renderPacoStartupPage(identity, real, 120));
 });
 
-// An idle welcome page must not keep redrawing (docs/tui-motion-design.md §1: no idle cost).
+// An idle welcome page must not keep redrawing (no idle cost).
 test("once the intro settles, the welcome page stops redrawing even while it is still shown", async (t) => {
   const handlers = runtimeHandlers();
   t.after(() => handlers.get("session_shutdown")());

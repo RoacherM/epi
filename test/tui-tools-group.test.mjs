@@ -1,4 +1,4 @@
-// Read-only tool grouping (docs/tui-design.md 4.2 M4, src/tui/tools/group.ts): consecutive
+// Read-only tool grouping (src/tui/tools/group.ts): consecutive
 // collapsed built-in read/grep/find/ls blocks fold into one `◈ ...` line. Exercised the same way
 // tui-transcript.test.mjs exercises the rest of Transcript: a stub session and synthetic
 // AgentSessionEvents, so every cross case (mixed kinds, running, a failure, an interrupting tool or
@@ -254,7 +254,7 @@ test("assistant text between tool calls splits the group; each side still groups
 });
 
 // A thinking-only assistant turn (no text) draws no row while collapsed (`◇` only heads text,
-// docs/tui-transcript-layout-design.md §7.2-4), so it no longer splits a run; GroupedMessages only
+//), so it no longer splits a run; GroupedMessages only
 // bridges a child that renders zero lines, so neither file needs the other's internals. Once Ctrl+T
 // shows the thinking, it renders a row and splits the run again.
 test("collapsed thinking between tool calls doesn't split the group; shown thinking does", () => {

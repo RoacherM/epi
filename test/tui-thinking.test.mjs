@@ -1,4 +1,4 @@
-// End-to-end coverage for M4's grok visual details (docs/tui-design.md 4.2) that need the real app
+// End-to-end coverage for M4's grok visual details that need the real app
 // loop, not just Transcript in isolation: Ctrl+T against live keybindings, Esc-driven abort, and
 // short-screen layout, which all live in app.ts rather than transcript.ts.
 import assert from "node:assert/strict";
@@ -97,7 +97,7 @@ test("a completed turn prints 'Worked for Ns' below the reply", (t) => {
   assert.match(stripAnsi(output), /Worked for \d+\.\ds/);
 });
 
-// Item 4 (docs/tui-design.md 4.1/4.2): ≤16 rows drops the header and shortcuts bars.
+// Item 4: ≤16 rows drops the header and shortcuts bars.
 test("a 16-row terminal hides the header and shortcuts bar; a taller one keeps them", (t) => {
   const short = runApp(t, [fixture("faux-two-models.mjs")], [["waitReady"], ["mark", "idle"], ["key", "ctrl+d"]], { rows: 16 });
   const shortIdle = stripAnsi(short.marks.idle);

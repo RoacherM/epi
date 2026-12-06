@@ -1,5 +1,5 @@
 // Built-in capabilities on by default, turned off with the Manifest's "disable" (decision H3/K4,
-// docs/development.md §3.4 and §6): resolution, provenance in --dry-run / `paco list` / the runtime
+//): resolution, provenance in --dry-run / `paco list` / the runtime
 // inventory, and that a disabled capability reads none of its config.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

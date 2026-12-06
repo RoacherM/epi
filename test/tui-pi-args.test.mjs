@@ -1,4 +1,4 @@
-// Bug 1 (docs/tui-design.md §15): Pi CLI arguments were silently ignored on the TUI v2 SDK path
+// Bug 1: Pi CLI arguments were silently ignored on the TUI v2 SDK path
 // (src/tui/services.ts). These tests fail before the fix (extra tools stay enabled, --no-session
 // still writes a file, unsupported flags are dropped, the initial message is never sent) and pass
 // after it.
@@ -109,7 +109,7 @@ for (const [flag, args] of [
   });
 }
 
-// @file arguments and --verbose are now supported on the TUI path (docs/cli-design.md §2); see
+// @file arguments and --verbose are now supported on the TUI path; see
 // file-arguments.test.mjs for @file's own unit tests, and the harness tests below for both, driven
 // through the real start.ts/app.ts sequence.
 
@@ -132,7 +132,7 @@ for (const [flag, args] of [
   });
 }
 
-// Alignment item (docs/tui-design.md §2): "--fork --session-id <existing>" must be rejected like
+// Alignment item: "--fork --session-id <existing>" must be rejected like
 // Pi's own createSessionManager (main.js ~289-294), which checks for a local session already
 // using that id before forking, so --fork can never silently collide with an existing session file.
 test("--fork --session-id naming an existing local session is refused, like Pi", (t) => {
@@ -184,7 +184,7 @@ test('paco "hello" sends it as the first prompt without any typing', (t) => {
   assert.match(out, /EXIT=0/);
 });
 
-test('paco @file.txt inlines the file into the first prompt (docs/cli-design.md §2)', (t) => {
+test('paco @file.txt inlines the file into the first prompt', (t) => {
   const root = mkdtempSync(join(tmpdir(), "paco-tui-file-arg-"));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
@@ -222,7 +222,7 @@ test("paco --verbose shows loaded resources, model, and session as startup notic
   assert.match(out, /EXIT=0/);
 });
 
-// Bug 2 (docs/tui-design.md §15): the initial-messages loop called submit(text), the same pipeline
+// Bug 2: the initial-messages loop called submit(text), the same pipeline
 // Enter uses. submit() unconditionally clears the editor and history before doing anything else
 // (and would run Paco's own built-ins for e.g. `paco /new`), so a positional CLI message sent once
 // startup finished wiped out whatever the startup gate (submit()'s `!ready` branch) had just put

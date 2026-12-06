@@ -1,4 +1,4 @@
-// The subagent worker's own report (src/task-result.ts): the answer it reached and what it spent.
+// The subagent worker's own report: the answer it reached and what it spent.
 // Split from worker.ts (a script with top-level `await main()`, so not importable) so both are
 // testable without a live model run.
 import assert from "node:assert/strict";

@@ -3,7 +3,7 @@
 // universal bundle (`paco-<version>-bundle.tar.gz`) using Bun (`bun install --production
 // --ignore-scripts --frozen-lockfile --no-save`), hashes it, renders install.sh with that
 // version+hash, and uploads both as release assets. The SHA-256 is computed here and only here --
-// nothing in the repo ever carries a hand-edited hash (see docs/pi-upgrade-design.md §5).
+// nothing in the repo ever carries a hand-edited hash (see).
 // `git`/`bun`/`tar`/`gh`/`exec` are injectable so tests never touch the network or real binaries.
 
 import { createHash } from "node:crypto";

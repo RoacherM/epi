@@ -137,7 +137,7 @@ test("a startup warning is printed on stderr and the run goes on", (t) => {
   assert.match(result.stderr, /^Warning: No models match pattern "no-such-model-\*"$/m, result.context);
 });
 
-// Dogfood D84: Pi's json mode exits 0 after a failed request; Paco exits 1 (docs/cli-design.md), with
+// Dogfood D84: Pi's json mode exits 0 after a failed request; Paco exits 1, with
 // the same JSON lines and nothing on stderr. Only the final request counts, including after recovery.
 test("--mode json exits 1 when the final request failed, with the JSON lines unchanged and stderr empty", (t) => {
   const f = fixture(t, [fauxFail]);

@@ -1,4 +1,4 @@
-// Skill auto-discovery (docs/decisions.md S1): beyond the Manifest, Paco loads skills from exactly
+// Skill auto-discovery: beyond the Manifest, Paco loads skills from exactly
 // three fixed directories -- global ~/.agents/skills, Paco's own <PACO_HOME>/skills, and a trusted
 // project's .paco/skills -- and never from a project's .agents/skills
 // (test/ambient-isolation.test.mjs and test/tui-services.test.mjs already cover those as forbidden;
@@ -105,7 +105,7 @@ test("a project's .paco/skills is ignored when the project is not trusted", (t) 
   writeFileSync(join(f.project, ".paco", "paco.json"), JSON.stringify({ version: 1 }));
   plantSkill(join(f.project, ".paco", "skills"), "untrusted-project-skill");
 
-  // No --approve, no trust.json: docs/development.md §8.2 rule 1 -- undecided projects are not trusted.
+  // No --approve, no trust.json: rule 1 -- undecided projects are not trusted.
   const dropdown = skillDropdown(f, []);
   assert.doesNotMatch(dropdown, /untrusted-project-skill/);
 });

@@ -1,4 +1,4 @@
-// /compact, /resume, /thinking, /copy, app.message.copy, /reload (docs/tui-design.md 4.6).
+// /compact, /resume, /thinking, /copy, app.message.copy, /reload.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

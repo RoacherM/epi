@@ -70,7 +70,7 @@ test("expanded thinking renders byte-for-byte like Pi's AssistantMessageComponen
     const innerWidth = piTui.visibleWidth(body[0] ?? "");
     assert.ok(body.every((line) => piTui.visibleWidth(line) === innerWidth), `body rows must share one width at ${width}`);
 
-    // Padded to the content column (5), where the reply text starts too (docs/tui-transcript-layout-design.md R3).
+    // Padded to the content column (5), where the reply text starts too.
     const pi = new AssistantMessageComponent(undefined, false, getMarkdownTheme(), undefined, 5, [transformer]);
     pi.updateContent(message, false);
     // Drop Pi's leading spacer row; nothing follows the thinking, so there is no trailing one.

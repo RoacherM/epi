@@ -1,4 +1,4 @@
-// paco:web in the real TUI (docs/web-search-design.md §6): the first-run prompt, a model's search
+// paco:web in the real TUI: the first-run prompt, a model's search
 // through the local fake APIs, its call row, and the welcome page's /web entry.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";

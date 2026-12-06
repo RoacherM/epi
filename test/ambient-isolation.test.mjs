@@ -49,7 +49,7 @@ for (const [name, extraArgs] of [
   });
 }
 
-// docs/mcp-design.md §8's isolation row: <PACO_HOME>/state/mcp.json and <cwd>/.pi/mcp.json must stay
+//  isolation row: <PACO_HOME>/state/mcp.json and <cwd>/.pi/mcp.json must stay
 // unread even while "paco:mcp" (native MCP) is actually declared and running -- not just while Pi's
 // own never-loaded builtin is the only thing that could have read them (the loop above). Paco's own
 // mcp.json (~/.paco/mcp.json) is absent here, so loadNativeMcpConfig legitimately sees zero servers;

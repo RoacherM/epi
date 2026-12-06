@@ -1,4 +1,4 @@
-// Bug 1 (docs/tui-design.md 15): `createPacoRuntime` (src/tui/services.ts) passed the launch cwd,
+// Bug 1: `createPacoRuntime` (src/tui/services.ts) passed the launch cwd,
 // not the session's own cwd, to `createAgentSessionRuntime`'s `cwd` option, which is what the
 // runtime factory builds services (tools, system prompt) from. A `--session <path>` naming a
 // session in a subfolder of the launch cwd ended up with a model whose tools ran in the launch

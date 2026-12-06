@@ -99,8 +99,8 @@ test("turn status shows nothing when idle and hides the phase timer below 60 col
   assert.deepEqual(status.render(80), []);
   const now = Date.now();
   turn = { startedAt: now - 2400, phaseStartedAt: now - 1000, activity: "Waiting for response…", outputTokens: 2260, committedOutput: 0, estimated: false };
-  // The right side carries the whole-turn average speed since 2026-10-06 (docs/statusbar-design.md).
-  // The indicator is the one-column rotating x at every width (docs/tui-glyphs-design.md §7).
+  // The right side carries the whole-turn average speed since 2026-10-06.
+  // The indicator is the one-column rotating x at every width.
   assert.match(plain(status.render(80)[0]), /^[+×] Waiting for response… 1\.\ds +2\.\ds ⇣2\.3k · 9\d\d tok\/s \[stop\]$/);
   assert.match(plain(status.render(50)[0]), /^[+×] Waiting for response…/);
   assert.doesNotMatch(plain(status.render(50)[0]), /Waiting for response… \d/);
@@ -131,7 +131,7 @@ test("prompt frame keeps multi-line input inside the rails", () => {
   assert.deepEqual(lines.slice(1, -1).map((line) => line.slice(0, 9)), ["│ ❯ one  ", "│   two  ", "│   three"]);
 });
 
-// Item 4 (docs/tui-design.md 4.1/4.2): a ≤12-row terminal caps the editor to one content row.
+// Item 4: a ≤12-row terminal caps the editor to one content row.
 // `maxContentRows` is app.ts's hook for that; PromptFrame itself just has to honor it.
 test("prompt frame caps content rows to maxContentRows, keeping the row with the cursor", () => {
   const editor = new piTui.Editor(fakeTui(), { borderColor: (text) => text, selectList: getSelectListTheme() });
@@ -206,9 +206,9 @@ test("tool blocks put a marker before the call and indent results under it", () 
   assert.equal(framed.renderShell, "self");
   const args = { command: "npm test" };
   const running = plain(framed.renderCall(args, theme, renderContext({ args, isPartial: true })).render(80)[0]);
-  // docs/tui-one-column-design.md §2.2: the time so far while it runs, the final time once done, as a
+  // The time so far while it runs, the final time once done, as a
   // bar ending at the column's edge (80 columns: the terminal's edge).
-  // Running: the rotating x in the marker column, `+` or `×` (docs/tui-glyphs-design.md §3).
+  // Running: the rotating x in the marker column, `+` or `×`.
   assert.match(running, /^   [+×] npm test +[▏·]···$/);
   const done = plain(framed.renderCall(args, theme, renderContext({ args, durationMs: 1500 })).render(80)[0]);
   assert.equal(done, `${"   $ npm test".padEnd(76)}██▏·`);

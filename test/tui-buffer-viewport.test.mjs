@@ -1,4 +1,4 @@
-// BufferViewport and TextNavigation (docs/tui-buffer-components.md): Vim NORMAL keys,
+// BufferViewport and TextNavigation: Vim NORMAL keys,
 // counts, scroll bounds, `/` search with n/N, `:N` jumps, wrapping, the two-level Esc, and the
 // overlay's widths.
 import assert from "node:assert/strict";

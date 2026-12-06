@@ -1,4 +1,4 @@
-// Stage 1A of docs/dispatch-design.md: `src/extensions/dispatch/` is a portable Pi extension (zero
+// Stage 1A of: `src/extensions/dispatch/` is a portable Pi extension (zero
 // imports outside its own directory beyond Node, the public Pi SDK, pi-tui and typebox), and its
 // core pieces -- the notification ledger, PollGuard, the settle drain and workspace isolation --
 // behave as specified. Offline: temp dirs only, fake Pi API, local git.

@@ -1,4 +1,4 @@
-// docs/tui-glyphs-design.md: one table of glyphs for the transcript and /trace, and the rotating x --
+// One table of glyphs for the transcript and /trace, and the rotating x --
 // an even turn while something runs, two shakes as it lands, then its kind glyph or a red ×.
 import assert from "node:assert/strict";
 import test from "node:test";

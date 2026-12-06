@@ -250,7 +250,7 @@ test("TUI v2 draws built-in tools with Paco's grok renderers instead of Pi's own
   assert.match(marks.after, /read read-me\.txt · \d+ lines/);
 });
 
-// Item 4/5 (pre-merge review, docs/tui-design.md 4.2/4.3): Ctrl+O now also expands a collapsed user
+// Item 4/5 (pre-merge review): Ctrl+O now also expands a collapsed user
 // message, not just tool output, so the idle shortcuts bar reads "Ctrl+o:expand" instead of "tools".
 test("the idle shortcuts bar reads Ctrl+o:expand, not Ctrl+o:tools", (t) => {
   const { marks } = runApp(t, [fixture("faux-two-models.mjs")], [

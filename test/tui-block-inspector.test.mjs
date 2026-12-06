@@ -1,4 +1,4 @@
-// Opening a block's full content from the transcript (docs/tui-buffer-overlay-design.md §5.1 item
+// Opening a block's full content from the transcript (item
 // 2): clicking the `… N more lines` row of an expanded read (>8 lines), bash (>5) or grep (>10)
 // block, or of a `!cmd` block, shows the overlay with the rows the transcript left out; at most one
 // is open, and replacing the session closes it.

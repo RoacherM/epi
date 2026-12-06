@@ -1,10 +1,10 @@
-// Native MCP (docs/mcp-design.md §8): paco:mcp wires Pi's own createMcpExtension to Paco's config
-// source. Paco no longer parses or validates mcp.json itself (src/mcp-config.ts, deleted in stage 2)
+// Native MCP: paco:mcp wires Pi's own createMcpExtension to Paco's config
+// source. Paco no longer parses or validates mcp.json itself (deleted in stage 2)
 // -- format and validation are entirely Pi's (extensions/mcp/config.js, core/mcp-servers.js),
 // reused by file path (docs/pi-internals.md "mcp-native-config-loader"). These tests cover:
 //   - loadNativeMcpConfig's own merge/scope-remap logic (unit-level, offline)
 //   - trust gating of a project's .paco/mcp.json
-//   - the /mcp empty-state override (docs/mcp-design.md §7)
+//   - the /mcp empty-state override 
 //   - a full offline end-to-end run: a real stdio fixture server, one call via codemode, one via
 //     "direct" exposure, env var expansion, and child-process cleanup on session exit
 import assert from "node:assert/strict";
@@ -316,7 +316,7 @@ test("/mcp enable and disable save to Paco's mcp.json, offer nothing \"in this p
   assert.equal(existsSync(join(projectRoot, ".paco")), false, "the project's own .paco/ was not asked for either");
 });
 
-// ── /mcp empty-state override (docs/mcp-design.md §7) ──────────────────────────────────────────
+// ── /mcp empty-state override ──────────────────────────────────────────
 
 /** A minimal ExtensionAPI: only `on`, `registerCommand`, `registerToolRenderer` (Pi 1.0.1) and
  * (F2) `getMcpServers` are called synchronously by Pi's own createMcpExtension factory body or by
@@ -442,7 +442,7 @@ test("/mcp with zero configured servers but one registered via pi.registerMcpSer
   assert.match(notices[0].message, /\.pi[\\/]mcp\.json/, "expected Pi's own handler to have run, proving Paco delegated instead of intercepting");
 });
 
-// ── Manifest declaring a second /mcp-registering extension: refused at startup (docs/mcp-design.md §4) ─
+// ── Manifest declaring a second /mcp-registering extension: refused at startup ─
 
 test("a Manifest that declares another extension registering \"/mcp\" alongside paco:mcp is refused at startup", (t) => {
   const root = createFixture(t);
@@ -970,7 +970,7 @@ test("declared MCP servers: codemode call, direct call, env expansion, and child
   assert.ok(reported, output);
   const [codemodeText, directText] = JSON.parse(reported);
   // codemode wraps a script's return value as "Script completed\nWall time Ns\nOutput:\n<value>"
-  // (docs/cli.md#how-codemode-works); the fixture's own echoed text is the part under test.
+  // (#how-codemode-works); the fixture's own echoed text is the part under test.
   assert.match(codemodeText, /^Script completed/, "codemode call was not reported as completed");
   assert.match(codemodeText, /fixture-ok:ping$/, "codemode call did not reach the stdio fixture with an expanded env var");
   assert.equal(directText, "fixture-ok:pong", "direct-exposure call did not reach the stdio fixture");

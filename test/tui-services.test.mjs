@@ -100,7 +100,7 @@ test("SDK path loads no ambient Pi resource", (t) => {
   assert.deepEqual(`${probe.systemPrompt}\n${probe.commands.join("\n")}`.match(AMBIENT_MARKER) ?? [], []);
 });
 
-// docs/mcp-design.md §8: the SDK path with "paco:mcp" actually declared and active (not just Pi's
+// The SDK path with "paco:mcp" actually declared and active (not just Pi's
 // own never-loaded builtin) must still never read <PACO_HOME>/state/mcp.json or <cwd>/.pi/mcp.json.
 test("SDK path loads no ambient Pi resource (paco:mcp declared and active)", (t) => {
   const f = fixture(t);

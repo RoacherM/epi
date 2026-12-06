@@ -1,4 +1,4 @@
-// The turn spine (src/tui/spine.ts, docs/tui-transcript-layout-implementation.md W2/W7/W8): one turn is
+// The turn spine (src/tui/spine.ts, W2/W7/W8): one turn is
 // one line down column 1 -- `│` beside text, `├─` into tool calls (red into a failure row), `╰─` into
 // `Worked for`; consecutive tool rows sit together; a live turn's carriage marks the row being written. Driven through the real
 // Transcript with a stub session, like tui-tools-group.test.mjs.
@@ -66,14 +66,14 @@ test("a settled turn is one spine: trunk, branches, a red failure branch, closed
   fullTurn(t);
   const rows = lines(t);
   const start = rows.findIndex((row) => row.includes("◇"));
-  // A call's time is a bar at the column's edge (docs/tui-one-column-design.md §2.2); the footer's a number.
+  // A call's time is a bar at the column's edge; the footer's a number.
   const BAR = / +[▏▎▍▌▋▊▉█][▏▎▍▌▋▊▉█·]{3}( \S+)?$/;
   assert.deepEqual(rows.slice(start).map((row) => row.replace(BAR, "  <t>").replace(/\d+(\.\d+)?(ms|s)$/, "<t>")), [
     " │ ◇ thought",
     " │   Checking.",
     " │",
     " ├─$ npm test  <t>",
-    // A failed call settles on a red × (docs/tui-glyphs-design.md §3).
+    // A failed call settles on a red ×.
     " ├─× false",
     " ├─  ✗ exit 1 · boom",
     " │",
@@ -154,14 +154,14 @@ test("a click on a tool row whose blank row was left out still reaches it (W2 mo
   const click = { type: "click", button: "left", x: 6, y, screenX: 6, screenY: y, width: 80, height: rows.length, shift: false, alt: false, ctrl: false };
   assert.ok(t.root.handleMouse(click)?.handled, "the click on the call row is handled");
   const after = lines(t);
-  // Expanded, the time is a number in the bar's place (docs/tui-ctrl-o-per-block-design.md §9.2).
+  // Expanded, the time is a number in the bar's place.
   assert.deepEqual(after.slice(y, y + 3).map((row) => row.replace(/ +\d+ms$/, "")), [" ├─$ printf 'one\\ntwo'", " │   one", " │   two"], "the click expanded this tool, not its neighbour");
   // And a click on the first one still lands on it.
   const first = { ...click, y: y - 1, screenY: y - 1, height: after.length };
   assert.ok(t.root.handleMouse(first)?.handled);
 });
 
-// The carriage (docs/tui-ctrl-o-per-block-design.md §9.1): one accent cell in the spine column on the
+// The carriage: one accent cell in the spine column on the
 // row being written; the rest of the spine is borderMuted. `carriages` lists [row, glyph] for each.
 const ACCENT = theme.getFgAnsi("accent");
 const OSC = /^(?:\x1b\][^\x07\x1b]*(?:\x07|\x1b\\))*/;
@@ -659,7 +659,7 @@ test("a call that finishes as a long reply pushes it out of the tip never shakes
   assert.equal(screen.fullRedraws - before, 0);
 });
 
-// Property (docs/code-quality.md §1; docs/dev-workflow.md §9): once a turn has painted, advancing only
+// Property (): once a turn has painted, advancing only
 // the clock must not force a full redraw -- whatever the interaction was. The cases are covered one by
 // one above; this runs them on one long turn so fixing one path cannot quietly break another. The
 // invariant broke in 0.1.22, 0.1.23 and 0.1.24 in a row, each time in a path the previous test missed.
@@ -700,7 +700,7 @@ for (const action of ["no interaction", "fold", "expand", "new args", "the last 
   });
 }
 
-// Every tool with partial output gets the same running slice (docs/tui-ctrl-o-per-block-design.md §9.1):
+// Every tool with partial output gets the same running slice:
 // tools/block.ts cuts any framed renderer's running result -- Pi's codemode (nested calls) and MCP
 // (progress) renderers, an extension's own -- and the fallback for a tool with no renderer.
 test("the running slice applies to any framed tool: an extension renderer and the fallback show their newest 5 rows", async () => {

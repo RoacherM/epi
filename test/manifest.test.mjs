@@ -137,7 +137,7 @@ test("declared paths fail before Pi starts", (t) => {
 
 test("dry-run exposes provenance without rule contents", (t) => {
   const root = createFixture(t);
-  // Isolated HOME: a real ~/.agents/skills (docs/decisions.md S1 auto-discovery) must not affect
+  // Isolated HOME: a real ~/.agents/skills (auto-discovery) must not affect
   // this run's exit status or output.
   const home = mkdtempSync(join(tmpdir(), "paco-manifest-home-"));
   t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));

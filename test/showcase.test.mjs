@@ -1,4 +1,4 @@
-// The release checklist (docs/dev-workflow.md §7): every version has a feature showcase, indexed and
+// The release checklist: every version has a feature showcase, indexed and
 // linked from CHANGELOG.md (which README.md links to). The version is read from package.json, never written here.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ const { version } = JSON.parse(readFileSync(`${root}/package.json`, "utf8"));
 const read = (path) => readFileSync(`${root}/${path}`, "utf8");
 
 test("the current version has a showcase directory with a README", () => {
-  assert.ok(existsSync(`${root}/docs/showcase/${version}/README.md`), `docs/showcase/${version}/README.md is missing: see docs/dev-workflow.md §7`);
+  assert.ok(existsSync(`${root}/docs/showcase/${version}/README.md`), `docs/showcase/${version}/README.md is missing: see docs/showcase/README.md`);
 });
 
 test("the showcase index lists the current version", () => {

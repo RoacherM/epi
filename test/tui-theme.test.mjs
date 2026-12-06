@@ -44,7 +44,7 @@ test("Pi's components and Paco's own Theme instance draw identical colors", (t) 
   }
 });
 
-// docs/tui-transcript-layout-design.md R5: inline code, unhighlighted code blocks and list bullets
+//  R5: inline code, unhighlighted code blocks and list bullets
 // are toned down to sit next to body text, in both palettes.
 test("markdown code and list bullets use the toned-down colors", () => {
   const hex = (color) => `#${[color.r, color.g, color.b].map((part) => part.toString(16).padStart(2, "0")).join("")}`;

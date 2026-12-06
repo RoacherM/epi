@@ -29,7 +29,7 @@ const piVersion = JSON.parse(readFileSync(join(projectRootPath, "package.json"),
   .dependencies["@earendil-works/pi-coding-agent"];
 
 /** The release-rendered installer (what actually ships) -- see scripts/release.mjs and
- * docs/pi-upgrade-design.md §5. The repo's own install.sh is only a template. */
+ * The repo's own install.sh is only a template. */
 function renderedInstallerPath(fixtureRoot, version, sha256) {
   const rendered = renderInstallScript(installTemplate, { version, sha256 });
   const path = join(fixtureRoot, `install-${version}.sh`);

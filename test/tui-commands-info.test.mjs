@@ -1,4 +1,4 @@
-// /name, /session, /hotkeys, /scoped-models (docs/tui-design.md 4.6).
+// /name, /session, /hotkeys, /scoped-models.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

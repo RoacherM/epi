@@ -1,4 +1,4 @@
-// Stage 2 of docs/dispatch-design.md: named tasks as board peers. board_post + board_wait keep
+// Stage 2 of: named tasks as board peers. board_post + board_wait keep
 // FIFO order in one turn; board_wait wakes on an @mention (checked before parking), a parent steer
 // or the abort/idle cap; peers hand off without the coordinator relaying; isolated workspaces with
 // work in them survive task_cancel unless forceDirty; the stall detector fires once per board

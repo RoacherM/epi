@@ -1,4 +1,4 @@
-// Mermaid fences in a reply drawn as box art (docs/mermaid-design.md): lovely-mermaid lays the diagram
+// Mermaid fences in a reply drawn as box art: lovely-mermaid lays the diagram
 // out (src/tui/mermaid.ts), MeasuredMarkdown places it behind the code rail (src/tui/markdown-layout.ts).
 import assert from "node:assert/strict";
 import test from "node:test";

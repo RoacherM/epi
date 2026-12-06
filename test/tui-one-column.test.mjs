@@ -1,4 +1,4 @@
-// The turn's one column (docs/tui-one-column-design.md): call rows, failure rows and the user message
+// The turn's one column: call rows, failure rows and the user message
 // end at the reply's measure, and a tool's run time is a 4-cell log-scale bar on that edge.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -34,7 +34,7 @@ test("the bar: one decade per cell from 10ms, eighths inside a cell, no number e
   assert.equal(bar(1500), "██▏·");
   assert.equal(bar(10_000), "███·");
   assert.equal(bar(99_900), "████");
-  // docs/tui-ctrl-o-per-block-design.md §9.2: collapsed is only the bar; the number is for expanded rows.
+  // Collapsed is only the bar; the number is for expanded rows.
   assert.equal(bar(100_000), "████", "full from 100s, no number after it");
   assert.equal(bar(140_500), "████");
   assert.equal(bar(3_912_000), "████");

@@ -1,4 +1,4 @@
-// /export, /import (docs/tui-design.md 4.6).
+// /export, /import.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";

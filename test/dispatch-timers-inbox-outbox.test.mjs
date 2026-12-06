@@ -1,4 +1,4 @@
-// Stage 1B of docs/dispatch-design.md: timers (session-scoped follow_up, target-bound schedules),
+// Stage 1B of: timers (session-scoped follow_up, target-bound schedules),
 // the external inbox spool (link() de-dup, owner lock, done/ after receipt), the silent-first
 // outbox and the in-memory /approve guard. Offline: temp state dirs and the fake Pi API.
 import assert from "node:assert/strict";

@@ -66,7 +66,9 @@ test("local agent state (.paco/, .dev/, .pi/) is never tracked", () => {
 const CITING = /^(AGENTS\.md|README\.md|docs\/[^/]+\.md|docs\/guide\/.*\.md|src\/.*\.ts|test\/[^/]+\.mjs|scripts\/[^/]+\.(mjs|sh)|scripts\/dev\/.*)$/;
 const NOT_CITING = /^test\/repo-hygiene\.test\.mjs$/;
 const CITED = /(?<![\w/.@-])((?:docs|src|test|scripts)\/[A-Za-z0-9_./-]+\.(?:md|ts|mjs|sh|json|html))(?![\w/-])/g;
-const ILLUSTRATIVE = new Set(["src/a.ts", "src/b.ts", "src/big.ts", "src/index.ts", "src/app.ts", "src/foo.ts", "docs/project.ts"]);
+// Paths used as names rather than citations: examples in prose, and fixtures a test writes into its
+// own temp project (`docs/guide.md` in test/preview.test.mjs).
+const ILLUSTRATIVE = new Set(["src/a.ts", "src/b.ts", "src/big.ts", "src/index.ts", "src/app.ts", "src/foo.ts", "docs/project.ts", "docs/guide.md"]);
 const KNOWN_DEAD = JSON.parse(read("test/snapshots/dead-references.json"));
 
 function deadReferences() {

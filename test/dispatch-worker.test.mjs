@@ -1,4 +1,4 @@
-// Stage 1B of docs/dispatch-design.md: the fd 3 worker. A real `pi-worker.js` child runs a faux
+// Stage 1B of: the fd 3 worker. A real `pi-worker.js` child runs a faux
 // model (loaded as an extension in both processes), talks to the parent only over fd 3 (stdout
 // noise cannot corrupt it), keeps itself alive through its own async bash, takes steers, and is
 // gated by verifyCommand. Plus the PI_DISPATCH_DEPTH seal, `/reload` reuse and the Paco adapter.

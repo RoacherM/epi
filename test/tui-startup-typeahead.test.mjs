@@ -1,4 +1,4 @@
-// Bug 5 (docs/tui-design.md 15): the first message typed right after startup could be lost. Pi's
+// Bug 5: the first message typed right after startup could be lost. Pi's
 // own interactive-mode.js guards exactly this window: defaultEditor.onSubmit is handleStartupSubmit
 // (puts the text back with a "Startup is still in progress" status) until setupEditorSubmitHandler
 // swaps in the real handler once startup (there: managed-tool setup, then rebindCurrentSession)

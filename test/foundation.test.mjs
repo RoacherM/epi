@@ -244,7 +244,7 @@ test("--use-theme and --tui-mode are rejected with Paco's reason, not forwarded 
   }
 });
 
-test("the benchmark entry's flags all parse and forward byte-for-byte (docs/development.md §20)", () => {
+test("the benchmark entry's flags all parse and forward byte-for-byte", () => {
   const prepared = preparePacoRun(
     ["--mode", "json", "--no-session", "--no-approve", "-p", "hello"],
     { PACO_HOME: "/tmp/paco-foundation", HOME: isolatedHome },
@@ -261,7 +261,7 @@ test("the benchmark entry's flags all parse and forward byte-for-byte (docs/deve
 
 test("dry-run is JSON-only and does not create PACO_HOME", (t) => {
   const pacoHome = join(tmpdir(), `paco-dry-${randomUUID()}`);
-  // Isolated HOME: skills[] below asserts no auto-discovered skill roots (docs/decisions.md S1),
+  // Isolated HOME: skills[] below asserts no auto-discovered skill roots,
   // which the real ~/.agents/skills would otherwise leak in as.
   const home = mkdtempSync(join(tmpdir(), "paco-dry-home-"));
   t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));

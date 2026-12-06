@@ -29,7 +29,7 @@ const out = (value) => fg("toolOutput", value);
 const dot = fg("dim", " · ");
 const CWD = "/w";
 
-/** A call row with its duration bar at the column's edge (docs/tui-one-column-design.md §2.2): `width`
+/** A call row with its duration bar at the column's edge: `width`
  * is what the call component renders into, so the bar starts 4 cells before min(width, 76). */
 function withBar(left, ms, width) {
   return left + " ".repeat(width - 4 - piTui.visibleWidth(left)) + durationBar(theme, ms);
@@ -332,7 +332,7 @@ test("snapshot: bash tool call and results", () => {
   const outs = (lines) => lines.map((line) => fg("toolOutput", line));
   const render = (result, options, context = ctx()) => bashRenderers.renderResult(result, options, theme, context).render(80);
 
-  // The running slice: the newest 5 lines (docs/tui-ctrl-o-per-block-design.md §9.1).
+  // The running slice: the newest 5 lines.
   assert.deepEqual(render(text("1\n2\n3\n4\n5\n6\n7"), { expanded: false, isPartial: true }), outs(["3", "4", "5", "6", "7"]));
   assert.deepEqual(render(text("1\n2"), { expanded: false, isPartial: true }), outs(["1", "2"]));
   assert.deepEqual(render(text("ok\n"), collapsed), []);
@@ -357,7 +357,7 @@ test("snapshot: tool block frame around a built-in renderer", () => {
   const framed = toolBlock("bash", bashRenderers);
   const call = out("make");
   // The running pulse is the turn spine's (src/tui/spine.ts), not the block's. The marker column is
-  // the rotating x while it runs (docs/tui-glyphs-design.md §3): `+` or `×` in accent.
+  // the rotating x while it runs: `+` or `×` in accent.
   // Running: the time so far (well under 10ms here: the bar's first eighth).
   const [runningRow] = framed.renderCall({ command: "make" }, theme, ctx({ isPartial: true, executionStarted: true })).render(80);
   assert.ok([fg("accent", "+"), fg("accent", "×")].some((x) => runningRow === `   ${x} ${withBar(call, 0, 75)}`), JSON.stringify(runningRow));
@@ -427,7 +427,7 @@ test("snapshot: user bash block", () => {
   const [runningCall, ...runningRest] = running.render(80);
   assert.match(runningCall.replace(/\x1b\[[0-9;]*m/g, ""), /[▏▎▍▌·]···$/, "the time so far: under 10ms here, so `····`");
   assert.equal(piTui.visibleWidth(runningCall), 80, "the bar ends at the terminal's edge");
-  // Running: the rotating x where `$` settles (docs/tui-glyphs-design.md §3).
+  // Running: the rotating x where `$` settles.
   const spin = runningCall.slice(3, runningCall.indexOf(" ", 3));
   assert.ok([fg("accent", "+"), fg("accent", "×")].includes(spin), JSON.stringify(spin));
   assert.deepEqual([runningCall.slice(0, runningCall.indexOf(" ".repeat(10))).replace(spin, "<x>"), ...runningRest], [

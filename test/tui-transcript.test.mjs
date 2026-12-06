@@ -70,7 +70,7 @@ test("a notice does not hide the welcome page, but a real message does", () => {
   assert.doesNotMatch(rendered, /WELCOME PAGE/, "a real message replaces the welcome page");
 });
 
-// Item 5 (docs/tui-design.md 4.3): a user message longer than 3 lines collapses to the first 3
+// Item 5: a user message longer than 3 lines collapses to the first 3
 // plus "…", like grok; Ctrl+O (the same toggle that expands tool output, wired through
 // setToolsExpanded) expands it back. Display-only -- session.messages (what the model saw) is
 // never touched by any of this.
@@ -151,7 +151,7 @@ test("several notices before any message still get spacer gaps between them", ()
   assert.ok(secondIndex - firstIndex > 1, "expected a blank spacer row between the two notices");
 });
 
-// docs/tui-transcript-layout-design.md §4-B: time belongs to a turn's edges (the user message and
+// -B: time belongs to a turn's edges (the user message and
 // `Worked for`), not to every reply -- an assistant message carries no clock, so its text wraps at
 // the full width rather than around a reserved time column.
 test("an assistant message shows no clock and wraps at the full width", () => {
@@ -164,7 +164,7 @@ test("an assistant message shows no clock and wraps at the full width", () => {
   assert.doesNotMatch(rendered, /6:48|18:48/);
 });
 
-// M4 item 3, streaming state (docs/tui-design.md 4.2): "◆ Thinking…" plus at most the last 3 lines
+// M4 item 3, streaming state: "◆ Thinking…" plus at most the last 3 lines
 // of the thinking text so far, while the message is still streaming.
 test("thinking streams as 'Thinking…' plus only the last 3 lines while it grows", () => {
   const transcript = new Transcript(stubTui(), theme, stubSession());
@@ -185,7 +185,7 @@ test("thinking streams as 'Thinking…' plus only the last 3 lines while it grow
 });
 
 // M4 item 3, finished state: collapses to one `◇ Ns` line with a plausible duration
-// (measured from the first thinking event to the last, per docs/tui-design.md 4.2).
+// (measured from the first thinking event to the last, per).
 test("a finished thinking block collapses to one '◇ Ns' line", async () => {
   const transcript = new Transcript(stubTui(), theme, stubSession());
   const message = assistantMessage([{ type: "thinking", thinking: "reasoning about it" }, { type: "text", text: "the answer" }]);
@@ -248,7 +248,7 @@ test("setThinkingExpanded expands every thinking block; a click on one header to
   assert.match(rendered, /reason B/, "message B's block stayed expanded (global Ctrl+T state)");
 });
 
-// M4 item 2 (docs/tui-design.md 4.2): "Worked for Ns" below the last block of a settled turn.
+// M4 item 2: "Worked for Ns" below the last block of a settled turn.
 // The footer prints on `agent_settled`, not `agent_end` -- `agent_settled` is emitted exactly once
 // per session.prompt()/steer()/followUp() call, after every retry, compaction recovery and queued
 // continuation has run its course (agent-session.js's _runAgentPrompt finally block), which is the
@@ -419,7 +419,7 @@ test("a replayed message ending in thinking renders as finished, not stuck strea
   assert.match(stripAnsi(transcript.root.render(80).join("\n")), /^ │ ◇ thought$/m, "no duration -- none was ever recorded");
 });
 
-// docs/tui-transcript-layout-design.md §7.2-4: `◇` heads the text it led to. A collapsed run that
+// `◇` heads the text it led to. A collapsed run that
 // tool calls (or nothing) follow draws no row; one that text follows does; Ctrl+T shows every run.
 test("a collapsed thinking row shows only above text, not above tool calls", () => {
   const session = { ...stubSession(), getToolDefinition: () => undefined, getAllTools: () => [] };
@@ -630,7 +630,7 @@ test("expanded thinking renders markdown in the answer's column at every width",
   }
 });
 
-// Dogfood D24 (docs/tui-design.md 4.2 "完成闪烁"): a thinking run that ends live flashes its stretch
+// Dogfood D24 ("完成闪烁"): a thinking run that ends live flashes its stretch
 // of the turn spine once in `success` for 400ms, like a tool; replayed history never does.
 test("a thinking run flashes its spine in success color when it ends, then clears", async () => {
   const transcript = new Transcript(stubTui(), theme, stubSession());
@@ -643,7 +643,7 @@ test("a thinking run flashes its spine in success color when it ends, then clear
   const answering = assistantMessage([{ type: "thinking", thinking: "reasoning about it" }, { type: "text", text: "the answer" }]);
   transcript.handle({ type: "message_update", message: answering, assistantMessageEvent: { type: "text_start", contentIndex: 1, partial: answering } });
   const justAfter = transcript.root.render(80);
-  // Right after it ends its marker shakes (× + × +, docs/tui-glyphs-design.md §3) before settling on ◇.
+  // Right after it ends its marker shakes (× + × +) before settling on ◇.
   const header = justAfter.find((line) => /^ . [×+] \d+\.\ds/.test(stripAnsi(line)));
   assert.ok(header?.startsWith(` ${successBar}`), `the thinking's spine must flash right after it ends: ${JSON.stringify(justAfter.map(stripAnsi))}`);
   await new Promise((resolve) => setTimeout(resolve, 400));

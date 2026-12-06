@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // First, like src/cli.ts: clears the operator's PI_* before Pi's modules load (config.js reads
-// PI_PACKAGE_DIR at import time, which would change PI_VERSION below; docs/cli-design.md §2.1).
+// PI_PACKAGE_DIR at import time, which would change PI_VERSION below).
 import "../dist/isolate-pi-env.js";
 
 import { spawn, spawnSync } from "node:child_process";
@@ -42,7 +42,7 @@ const defaultPiEntry = join(
 const PACKAGE_JSON = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const PACO_VERSION = PACKAGE_JSON.version;
 // package.json's dependency entry is the single source of truth for the pinned Pi version
-// (docs/pi-upgrade-design.md 4): this catches a node_modules install that drifted from it.
+// This catches a node_modules install that drifted from it.
 const EXPECTED_PI_VERSION = PACKAGE_JSON.dependencies["@earendil-works/pi-coding-agent"];
 const MAX_CAPTURE_BYTES = 4 * 1024 * 1024;
 const MAX_JSONL_LINE_BYTES = 16 * 1024 * 1024;
@@ -745,7 +745,7 @@ async function main(argv) {
   const environment = {
     ...process.env,
     // HOME isolation matters beyond auth/session state now: Paco auto-discovers skills from
-    // ~/.agents/skills (docs/decisions.md S1), so a real HOME would leak the operator's own
+    // ~/.agents/skills, so a real HOME would leak the operator's own
     // skills into every trial, breaking "capability tier is decided by the bundle alone" for
     // paco-core-empty and making assemblyDigest differ machine to machine.
     HOME: trialHome,
@@ -895,7 +895,7 @@ async function main(argv) {
     failureCategory = "infra";
   }
   // A subagent's conversation is kept on purpose, so the job can be resumed by id
-  // (docs/subagents-design.md §2.3); it lives under runtime/task/sessions/ and is not a leak.
+  // It lives under runtime/task/sessions/ and is not a leak.
   // A capsule holds the task text and is deleted as the worker reads it: one surviving a run is a
   // real leak and still fails the trial.
   const runtimeFiles = listRelativeFiles(join(trialHome, "runtime"));

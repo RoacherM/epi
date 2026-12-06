@@ -1,4 +1,4 @@
-// `paco install/remove/uninstall/list/config/auth` (docs/cli-design.md §3), end to end: every
+// `paco install/remove/uninstall/list/config/auth`, end to end: every
 // subcommand spawns the real dist/cli.js against a temp HOME/PACO_HOME, exactly like a real
 // invocation, and never touches ~/.pi/agent.
 import assert from "node:assert/strict";
@@ -103,7 +103,7 @@ test("paco config accepts --local as the long form of -l", (t) => {
   assert.equal(existsSync(globalManifestPath(f)), false);
 });
 
-// Bug 5 (docs/development.md §8.2 rule 1): install/remove/config -l used to read and write an untrusted
+// Bug 5: install/remove/config -l used to read and write an untrusted
 // project .paco/paco.json unconditionally. The rule is that a project's .paco/paco.json is only read
 // once the project is trusted, full stop -- not because resolveManifest executes anything (it just
 // resolves declared paths) -- exactly what `paco list` already refuses to do for an untrusted project.
@@ -179,7 +179,7 @@ test("paco install rejects a local source that does not exist, before writing an
   assert.equal(existsSync(globalManifestPath(f)), false);
 });
 
-// Bug 6 (docs/cli-design.md §3): `paco install npm:<source>`/`git:<source>` only checked the prefix
+// Bug 6: `paco install npm:<source>`/`git:<source>` only checked the prefix
 // was non-empty, never that the package or repo actually exists, so a typo silently wrote a Manifest
 // entry that would only fail much later, the next time `paco` starts and tries to load it. Fixed with
 // a real existence check (manifest-cli.ts's defaultCheckSourceExists: `npm view`/`git ls-remote`).
@@ -242,7 +242,7 @@ test("PI_OFFLINE alone (a Pi user's setting) does not skip paco install's existe
   assert.equal(existsSync(globalManifestPath(f)), false);
 });
 
-// Bug 4 (review round 2): --offline is a Paco flag (docs/cli-design.md §2), and `paco install
+// Bug 4 (review round 2): --offline is a Paco flag, and `paco install
 // --offline` used to be rejected as an unknown option even though PACO_OFFLINE already skips this same
 // check. Reuses the exact spec that fails fast above to prove the skip is real.
 test("paco install --offline skips the npm/git existence check, honouring the flag like PACO_OFFLINE", (t) => {
@@ -417,7 +417,7 @@ test("paco list never reads an untrusted project Manifest's declared sources", (
   const f = fixture(t);
   mkdirSync(join(f.project, ".paco"), { recursive: true });
   writeFileSync(projectManifestPath(f), JSON.stringify({ version: 1, extensions: ["npm:untrusted-source"] }));
-  // No trust.json planted: this project has never been approved (docs/development.md §8.2 rule 1).
+  // No trust.json planted: this project has never been approved.
   const result = run(f, ["list"]);
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /npm:untrusted-source/);

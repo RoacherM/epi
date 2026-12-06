@@ -1,4 +1,4 @@
-// D11 (docs/dogfood-issues.md): one `[Image #N]` numbering for the whole session. The chip's label
+// D11: one `[Image #N]` numbering for the whole session. The chip's label
 // stays in the sent text (the model sees it too), so the transcript shows the chip's own number;
 // the next chip is numbered above every label in the session's user messages and the draft, across
 // messages, /new, /resume, --resume, /fork, /clone, queued and steered messages. Images without a
@@ -71,7 +71,7 @@ function setup(t, extensions, settings, clipboardBytes = ONE_PIXEL_PNG) {
 
 const ECHO_IMAGES = fixture("faux-echo-images-many.mjs");
 
-// Steps wait for the state the next step needs, not for a fixed time (docs/dogfood-issues.md D19).
+// Steps wait for the state the next step needs, not for a fixed time.
 // A pasted chip landed in the editor: the preview drawn for the chip at the caret, whatever its
 // number (the assertions check the number). While a reply streams, lines below it are redrawn, so
 // a paste into an editor that already shows a preview waits for its own number instead.

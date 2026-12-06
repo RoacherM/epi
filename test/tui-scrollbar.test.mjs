@@ -1,4 +1,4 @@
-// The shared scrollbar column (src/tui/buffer/scrollbar.ts, docs/tui-buffer-components.md).
+// The shared scrollbar column (src/tui/buffer/scrollbar.ts).
 import assert from "node:assert/strict";
 import test from "node:test";
 

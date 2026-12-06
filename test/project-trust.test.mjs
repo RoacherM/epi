@@ -24,7 +24,7 @@ function createProjectFixture(t) {
   const projectPaco = join(projectRoot, ".paco");
   const pacoHome = join(root, "home");
   // Isolated HOME (distinct from pacoHome): a real ~/.agents/skills must not affect these runs
-  // (docs/decisions.md S1 auto-discovery reads it regardless of project trust).
+  // (auto-discovery reads it regardless of project trust).
   const realHome = join(root, "realhome");
   mkdirSync(nestedCwd, { recursive: true });
   mkdirSync(projectPaco, { recursive: true });

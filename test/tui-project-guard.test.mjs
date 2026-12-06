@@ -1,4 +1,4 @@
-// Bug 2 (docs/tui-design.md §15): resuming a session from another project kept the launch
+// Bug 2: resuming a session from another project kept the launch
 // project's manifest (Rules/skills/extensions), because AgentSessionRuntime.switchSession only
 // re-creates services with the session's cwd -- Paco's manifest is fixed at launch and cannot be
 // hot-loaded. These tests fail before the guard existed (a cross-project switch silently succeeds)
@@ -191,7 +191,7 @@ test("/resume itself refuses a session picked from another project, and leaves t
   assert.match(out, /EXIT=0/);
 });
 
-// Bug 5 (docs/tui-design.md §15): `identity.root` used to come from `assembly.projectManifest?.root`,
+// Bug 5: `identity.root` used to come from `assembly.projectManifest?.root`,
 // which is undefined whenever the project manifest isn't loaded -- not just when there really is no
 // project (discovery "none"), but also with `--no-project` (discovery "disabled") or an untrusted
 // project (discovery "ignored"), even though a `.paco/paco.json` genuinely exists there. A session

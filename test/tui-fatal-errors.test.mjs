@@ -1,4 +1,4 @@
-// Bug 7 (docs/tui-design.md §15): a session-replacing call (/new, /resume, /fork) that fails after
+// Bug 7: a session-replacing call (/new, /resume, /fork) that fails after
 // AgentSessionRuntime already tore down the current session left the app reporting "Could not
 // switch/create session" while still holding a disposed session -- every further action (typing,
 // another command) then operated on that dead session. Pi's own bindCurrentSessionExtensions wraps
@@ -62,7 +62,7 @@ function writeSessionFile(path, cwd) {
   writeFileSync(path, `${JSON.stringify(header)}\n`);
 }
 
-// Bug 1 (docs/tui-design.md §15): /import called host.runtime.importFromJsonl directly, bypassing
+// Bug 1: /import called host.runtime.importFromJsonl directly, bypassing
 // this same session-replacement guard -- a runtime factory failure after importFromJsonl's own
 // teardownCurrent left the app on a disposed session instead of exiting. Fails before app.ts wraps
 // runtime.importFromJsonl with the fatal handling (mirroring Pi's handleImportCommand,

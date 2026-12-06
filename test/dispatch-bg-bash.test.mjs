@@ -1,4 +1,4 @@
-// Stage 1B of docs/dispatch-design.md: the managed async `bash`. A fast command returns exactly
+// Stage 1B of: the managed async `bash`. A fast command returns exactly
 // what Pi's bash returns; a slow one, a daemon or a manual detach becomes `bg_<id>` and reports its
 // exit once; the disk log is capped without starving the pipe; crashed hosts' commands are marked
 // `lost` and still reported. Offline: temp state dirs, fake Pi API, local shells only.

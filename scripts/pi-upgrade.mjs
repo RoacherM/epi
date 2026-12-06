@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Finds a newer @earendil-works/pi-coding-agent release, pins all three Pi packages to it, runs
 // the offline compatibility gate, and writes a Markdown report a human (or a PR body) can read.
-// See docs/pi-upgrade-design.md §2-§4 for the design this implements.
+// See for the design this implements.
 //
 // Every external effect (registry reads, npm/node subprocesses, the filesystem, "now") is
 // injectable so this can be fully exercised by fake-driven tests -- see test/pi-upgrade.test.mjs.
@@ -193,7 +193,7 @@ export function bumpPatch(version) {
 
 /** Bumps package.json's version and npm-shrinkwrap.json's matching root version (so the lockfile
  * isn't visibly stale in the PR -- `npm ci` doesn't require this, but a release-ready PR shouldn't
- * ship an inconsistent lockfile), so a passing-gate PR is release-ready (docs/pi-upgrade-design.md
+ * ship an inconsistent lockfile), so a passing-gate PR is release-ready (
  * §5). `src/version.ts`'s `PACO_VERSION` now reads package.json at runtime (single source of truth --
  * a separate concurrent change), so there is nothing else to edit here. */
 export function bumpPacoVersion({ cwd, readFile = readFileSync, writeFile = writeFileSync }) {
@@ -202,7 +202,7 @@ export function bumpPacoVersion({ cwd, readFile = readFileSync, writeFile = writ
   pkg.version = nextVersion;
   writePackageJson(cwd, pkg, writeFile);
 
-  // Paco's only lock file, published with the package (docs/pi-upgrade-design.md §5); the gate's
+  // Paco's only lock file, published with the package; the gate's
   // `npm install` already updated its dependencies. Missing is an error, not a skip.
   const lockPath = join(cwd, "npm-shrinkwrap.json");
   const lock = JSON.parse(readFile(lockPath, "utf8"));
@@ -290,7 +290,7 @@ function publishAgeWaitingResult({ reason, oldPiVersion, newPiVersion }) {
     modelVisibleChanged: false,
     report:
       `# Pi upgrade report\n\n${reason}; waiting for the ${waitDays}-day supply-chain safety window ` +
-      `before adopting it automatically (docs/pi-upgrade-design.md §2). Still on ${oldPiVersion}. ` +
+      `before adopting it automatically. Still on ${oldPiVersion}. ` +
       `Pass --version ${newPiVersion} to adopt it immediately.\n`,
   };
 }
@@ -390,7 +390,7 @@ export function runPiUpgrade({
   // These don't depend on the gate passing, only on how far it got: `npm install` succeeded means
   // the new CHANGELOG.md is on disk; `npm run build` succeeded (gate reached the "test" step, pass
   // or fail) means dist/ reflects the new Pi packages, which is what the model snapshot inspects.
-  // A failure report should describe what actually changed, per docs/pi-upgrade-design.md §2.
+  // A failure report should describe what actually changed, per.
   const installSucceeded = gate.step !== "install";
   const buildSucceeded = gate.step === "test";
   const modelSnapshot = buildSucceeded ? runModelSnapshot({ cwd, exec, fileExists }) : undefined;

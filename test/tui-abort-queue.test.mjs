@@ -1,4 +1,4 @@
-// Bug 2 (docs/tui-design.md 15): aborting a turn (Esc = app.interrupt, or Ctrl+C = app.clear with
+// Bug 2: aborting a turn (Esc = app.interrupt, or Ctrl+C = app.clear with
 // a running turn) must first move any queued steering/follow-up text back into the editor, like
 // Pi's onEscape -> restoreQueuedMessagesToEditor({abort: true}). Before the fix, keys.ts's abort
 // paths called session.abort() directly, which discards the queue; the queued text was then lost
@@ -91,7 +91,7 @@ test("Ctrl+C on a running turn also restores the queue instead of dropping it", 
   assert.doesNotMatch(out, /SECOND-REPLY/);
 });
 
-// Bug 3 (docs/tui-design.md §15): bindExtensions() got no `abortHandler`, so an extension calling
+// Bug 3: bindExtensions got no `abortHandler`, so an extension calling
 // ctx.abort() fell back to the SDK's own plain `session.abort()` (agent-session.js's `abort:` action,
 // used only when no `_extensionAbortHandler` is set), which drops the queue exactly like the
 // pre-fix Esc/Ctrl+C did above. Pi wires abortHandler to its own restoreQueuedMessagesToEditor

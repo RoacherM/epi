@@ -1,4 +1,4 @@
-// /share, /bug, /changelog (docs/tui-design.md 4.6). NOT Pi's /bug (uploads to the Pi
+// /share, /bug, /changelog. NOT Pi's /bug (uploads to the Pi
 // developers) or /changelog (Pi's own bundled changelog file) -- Paco's own GitHub repo instead.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

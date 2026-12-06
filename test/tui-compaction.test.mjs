@@ -1,4 +1,4 @@
-// Bugs 3 and 4 (docs/tui-design.md 15): manual /compact runs with session.isStreaming false, so
+// Bugs 3 and 4: manual /compact runs with session.isStreaming false, so
 // before the fix app.interrupt's `isStreaming || isBashRunning` gate never saw it (Esc did nothing
 // but double-escape/tree logic) and the turn status row, gated on the same "agent_start" turn state,
 // never showed anything while it ran. Also, session.prompt() throws "Cannot submit a prompt while
@@ -79,7 +79,7 @@ test("Esc stops a running compaction instead of being ignored", (t) => {
   // The last frame drawn is idle: the status row is gone and the idle shortcuts are back.
   const lastFrame = marks.settled.slice(marks.settled.lastIndexOf("╭"));
   assert.doesNotMatch(lastFrame, /Compacting…/);
-  // M4 (docs/tui-design.md 4.2/4.6) replaced the idle "Shift+Tab:thinking" hint's wording, but
+  // M4 replaced the idle "Shift+Tab:thinking" hint's wording, but
   // "Ctrl+t:thinking" is exactly as idle-only as it was: still absent whenever a turn is running.
   assert.match(lastFrame, /Ctrl\+t:thinking/);
   // Cancelled, not completed: no compaction summary was produced.
@@ -109,7 +109,7 @@ test("a message submitted during compaction is queued and sent once compaction e
   assert.doesNotMatch(afterCompaction, /Follow-up: during compaction/);
 });
 
-// Bug 3 (docs/tui-design.md §15): keys.ts's restoreQueuedMessagesToEditor (Alt+Up,
+// Bug 3: keys.ts's restoreQueuedMessagesToEditor (Alt+Up,
 // app.message.dequeue) only read session.clearQueue(), never app.ts's own compactionQueue -- Alt+Up
 // said "No queued messages to restore" while the queue display listed one right above it. Fails
 // before app.ts's restoreQueuedMessagesToEditor (mirroring Pi's clearAllQueues) covers both queues,
@@ -135,7 +135,7 @@ test("Alt+Up restores a message queued during compaction, not just the session's
   assert.doesNotMatch(out, /AFTER-COMPACT-REPLY/);
 });
 
-// Item 6 (docs/tui-design.md 4.3): an image queued during compaction used to be silently dropped
+// Item 6: an image queued during compaction used to be silently dropped
 // on Alt+Up -- clearAllQueues (app.ts) returned text only. compactionQueue is app.ts's own array
 // and always keeps the image alongside the text, so restoring it is just re-registering it as a
 // chip in the ChipEditor.
@@ -159,11 +159,11 @@ test("Alt+Up restores an image queued during compaction, not just the text", (t)
   assert.match(marks.queuedDuringCompaction, /Queued message for after compaction\./);
   const afterAltUp = marks.afterAltUp.slice(marks.queuedDuringCompaction.length);
   // A fresh id, not #1: registerImage() always allocates a new one (the pre-existing "ids aren't
-  // reused" gap, docs/tui-design.md 4.3), so this checks the chip came back at all, not its number.
+  // reused" gap), so this checks the chip came back at all, not its number.
   assert.match(afterAltUp, /\[Image #\d+\]/);
 });
 
-// Cross-case named in the fix method (docs/tui-design.md §15): queue a message during compaction,
+// Cross-case named in the fix method: queue a message during compaction,
 // then Esc -- unlike /new (below), Esc's abortCompaction() is not a session replacement, so the
 // queued message must still be flushed once compaction_end fires, not dropped. Exercises the
 // "Compaction cancelled" notice (differences-from-Pi list) and flushCompactionQueue's happy path
@@ -186,7 +186,7 @@ test("Esc during compaction cancels it and still sends the message queued during
   assert.doesNotMatch(out, /Failed to send queued message/);
 });
 
-// Bug 4 (docs/tui-design.md §15): bind() never reset compactionQueue, so /new (or any session
+// Bug 4: bind never reset compactionQueue, so /new (or any session
 // switch) while a message was queued during compaction left it in app.ts's closure state; the
 // outgoing session's compaction_end (fired by teardownCurrent's own session.abort() call, before
 // the new session replaces it) then flushed that queue straight into the disposed session, whether

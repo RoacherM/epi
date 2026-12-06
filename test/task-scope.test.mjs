@@ -1,4 +1,4 @@
-// Subagent assembly scoping (docs/subagents-design.md §3): what one `task` call lets into the
+// Subagent assembly scoping: what one `task` call lets into the
 // child process. These cover the parts a live model run cannot prove cheaply -- that an unasked-for
 // capability is really absent, that an unknown name fails loudly, and that a `context: "fork"`
 // branch can never carry the shape providers reject with HTTP 400 (design §9.1, defect 1).

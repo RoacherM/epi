@@ -1,4 +1,4 @@
-// End-to-end behaviors for paste/image chips (docs/tui-design.md 4.3), driven through the real
+// End-to-end behaviors for paste/image chips, driven through the real
 // app.ts/chrome.ts/paste-chips.ts/paste-preview.ts stack via the harness. Component-level details
 // (chip bookkeeping, atomic backspace, double-click, popup content) are covered directly against
 // ChipEditor/PromptFrame/pastePreview in test/tui-paste-chips.test.mjs; this file checks that the
@@ -83,7 +83,7 @@ test("moving the caret off the chip hides the popup; moving back onto it shows i
   assert.match(since(marks.off, marks.on), /enter or double-click to expand/);
 });
 
-// Item 2 (docs/tui-design.md 4.3): grok's footer reads "Enter:send" right after a paste, and only
+// Item 2: grok's footer reads "Enter:send" right after a paste, and only
 // switches to "Enter:expand" once the caret has actually moved onto the chip. Before the fix,
 // chipAtCursor()'s inclusive-at-end span made "just pasted" indistinguishable from "on the chip".
 test("the shortcuts bar shows Enter:expand only once the caret has moved onto the chip, not right after pasting", (t) => {
@@ -188,7 +188,7 @@ test("a chip pasted into the draft survives Alt+Up restoring a queued follow-up 
   assert.match(redrawnByExpand, /line1/);
   assert.match(redrawnByExpand, /line4/);
   // The discriminator: still streaming at this point, so a failed expand falls through to submit(),
-  // which queues Enter as a follow-up (docs/tui-design.md 4.7) instead of expanding in place -- a
+  // which queues Enter as a follow-up instead of expanding in place -- a
   // weaker "line1..line4 somewhere on screen" assertion wouldn't catch that regression, since the
   // queued text would show the same lines either way.
   assert.doesNotMatch(redrawnByExpand, /Follow-up:/);
@@ -216,8 +216,8 @@ test("a paste ending with a newline shows the real line count, not one more", (t
   assert.doesNotMatch(marks.afterPaste, /\[Pasted: 41 lines\]/);
 });
 
-// Item 6 (docs/tui-design.md 4.3): an image queued as a follow-up while a turn is streaming (Paco's
-// Enter semantics, docs/tui-design.md 4.7) used to vanish on Alt+Up along with any text -- app.ts's
+// Item 6: an image queued as a follow-up while a turn is streaming (Paco's
+// Enter semantics) used to vanish on Alt+Up along with any text -- app.ts's
 // clearAllQueues only ever read session.clearQueue()'s plain string arrays. Recovered here via the
 // underlying Agent's public peekQueuedMessages() (see clearAllQueues's own comment for why that's
 // possible for the session's own queue, unlike compactionQueue which was always Paco's own data).

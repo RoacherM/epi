@@ -1,4 +1,4 @@
-// Alignment items (docs/tui-design.md §2, differences-from-Pi list): "Without --models, fall back
+// Alignment items (differences-from-Pi list): "Without --models, fall back
 // to settingsManager.getEnabledModels() for scoped models like main.js ~641; initial model with
 // scoped models: prefer the saved default if in scope (Pi's buildSessionOptions)." Before the fix,
 // src/tui/services.ts only scoped models when --models was explicitly passed, and always picked

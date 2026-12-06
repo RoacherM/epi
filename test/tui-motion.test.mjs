@@ -1,4 +1,4 @@
-// Motion primitives and the running/finishing visuals built on them (docs/tui-motion-design.md):
+// Motion primitives and the running/finishing visuals built on them:
 // the status spinner and ui.setWorkingIndicator (M3), the running group line (M5), and the completion
 // flash's ease-out (M6). The spine's carriage, which replaced M4's pulsing rail, is in tui-spine.test.mjs.
 import assert from "node:assert/strict";
@@ -34,7 +34,7 @@ test("the welcome page's pulsing rules are gone with its section headings (decis
   assert.equal(motion.pulseRule, undefined);
 });
 
-test("the pulsing rail is gone: the spine's carriage replaced it (docs/tui-ctrl-o-per-block-design.md §9.1)", () => {
+test("the pulsing rail is gone: the spine's carriage replaced it", () => {
   assert.equal(motion.railGlyph, undefined);
   assert.equal(motion.railBlend, undefined);
 });

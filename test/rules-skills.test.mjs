@@ -22,7 +22,7 @@ const rulesProbe = fileURLToPath(new URL("./fixtures/faux-rules-probe.mjs", impo
 
 test("Rules and Skills stay in Paco assembly instead of fixed Pi arguments", (t) => {
   // Isolated HOME: this run's assembly.skills is asserted to have exactly the one declared root
-  // below, which the real ~/.agents/skills (docs/decisions.md S1 auto-discovery) would break.
+  // below, which the real ~/.agents/skills (auto-discovery) would break.
   const home = mkdtempSync(join(tmpdir(), "paco-rules-skills-home-"));
   t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const prepared = preparePacoRun(
@@ -80,7 +80,7 @@ function failedRefreshFixture(t) {
   return { root, home, pacoHome, manifest, manifestPath };
 }
 
-// docs/development.md §9.3: a failed Manifest refresh keeps the last valid assembly. Pi re-runs the
+// A failed Manifest refresh keeps the last valid assembly. Pi re-runs the
 // extension factories on /reload and /new, so this has to go through a real Pi runtime (the TUI
 // harness) -- a unit test that runs the factory once can't see a factory re-run discard the state.
 test("a failed /reload or /new keeps the last valid Rules and Skill roots, not the startup ones", (t) => {

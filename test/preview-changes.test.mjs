@@ -1,4 +1,4 @@
-// /preview's changes side (docs/preview-design.md): the change ledger, the diff model, search, and
+// /preview's changes side: the change ledger, the diff model, search, and
 // the page in the real TUI app driven by a faux model that edits files with Pi's own tools.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

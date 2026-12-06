@@ -253,7 +253,7 @@ test("runPiUpgrade: newer version, gate passes -> bumps Paco patch version", () 
   }
 });
 
-// Regression test for the cron failure found reviewing the Pi 0.99 upgrade (docs/mcp-design.md):
+// Regression test for the cron failure found reviewing the Pi 0.99 upgrade:
 // pi-mcp-adapter was removed as a dependency once Paco switched to Pi's native MCP support, but the
 // upgrade script still read pkg.dependencies["pi-mcp-adapter"] and called `npm view
 // pi-mcp-adapter@undefined ...` -- which throws, caught by main()'s try/catch (visible: stderr +

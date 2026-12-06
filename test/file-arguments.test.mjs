@@ -1,4 +1,4 @@
-// @file arguments (docs/cli-design.md §2): src/file-arguments.ts mirrors Pi's own
+// @file arguments: src/file-arguments.ts mirrors Pi's own
 // processFileArguments/buildInitialMessage (dist/cli/file-processor.js,
 // dist/cli/initial-message.js -- neither exported), used by the TUI's initial message.
 import assert from "node:assert/strict";

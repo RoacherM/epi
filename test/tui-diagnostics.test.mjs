@@ -1,4 +1,4 @@
-// Bug 6 (docs/tui-design.md §15): createPacoRuntime's runtime factory (src/tui/services.ts) wrote
+// Bug 6: createPacoRuntime's runtime factory (src/tui/services.ts) wrote
 // non-fatal diagnostics (e.g. a --models pattern that matches nothing) straight to stderr, inside
 // the same factory /new and /resume re-invoke -- so on those, the warning landed raw inside the
 // fullscreen alt-screen UI instead of the transcript, and `runtime.diagnostics` was otherwise never

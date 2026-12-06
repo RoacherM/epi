@@ -1,4 +1,4 @@
-// Bug 1 (docs/tui-design.md 15): app key actions (Esc, Ctrl+D, Ctrl+C, Ctrl+L, …) must only fire
+// Bug 1: app key actions (Esc, Ctrl+D, Ctrl+C, Ctrl+L, …) must only fire
 // when the prompt editor has focus. Before the fix, Paco's tui.addInputListener ran the key table
 // before the focused component (pi-tui dispatches input listeners first), so a dialog/selector
 // occupying the editor slot never saw these keys at all: Esc aborted the running turn instead of

@@ -1,4 +1,4 @@
-// Paste/image chips and their preview popup (docs/tui-design.md 4.3), tested at the component
+// Paste/image chips and their preview popup, tested at the component
 // level: a real ChipEditor/PromptFrame/pastePreview against a fake TUI, no alt-screen needed.
 // See test/tui-pi-args.test.mjs-style harness tests in test/tui-paste-chips-app.test.mjs for the
 // end-to-end behaviors (popup show/hide on real cursor movement, submit, the Ctrl+V/@image seams).
@@ -352,7 +352,7 @@ test("an image chip directly before a text chip also resolves to the text chip a
   assert.equal(editor.getText(), "[Image #1]a1\na2\na3\na4");
 });
 
-// Item 2 (docs/tui-design.md 4.3): grok sends on Enter right after a paste (footer reads
+// Item 2: grok sends on Enter right after a paste (footer reads
 // "Enter:send", popup hint "paste again or double-click to expand") and only expands once the
 // caret has actually moved onto the chip (footer "Enter:expand", hint "enter or double-click to
 // expand"). Before the fix, the caret sitting at the chip's end right after pasting (chipAtCursor's

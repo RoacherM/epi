@@ -1,5 +1,5 @@
 // Esc Esc on an empty prompt (dogfood D30): Pi's double-escape-action opens /tree (default) or
-// /fork, or does nothing; a running turn always takes Esc first (docs/tui-design.md 4.7).
+// /fork, or does nothing; a running turn always takes Esc first.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

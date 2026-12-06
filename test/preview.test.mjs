@@ -180,7 +180,7 @@ test("the file viewer searches with / and n, goes to a line with :, and says whe
 
 });
 
-// docs/tui-buffer-overlay-design.md §7.5: the shared motion keys. A single `g` no longer jumps; `gg`
+// The shared motion keys. A single `g` no longer jumps; `gg`
 // does, `NG` goes to line N, and `5j` moves five lines.
 test("the file viewer takes Vim motions: NG, 5j, gg, and a lone g does nothing", (t) => {
   const long = Array.from({ length: 80 }, () => "filler").join("\n");
@@ -590,7 +590,7 @@ test("the video viewer's status line: state, time and duration, progress bar, an
   assert.match(narrow.status.replace(/\x1b\[[0-9;]*m/g, ""), /^ ⏸ 0:05 \/ 0:10    space play\/pause/);
 });
 
-// ── the player pane other extensions get over pi.events (docs/preview-design.md §5) ──────────
+// ── the player pane other extensions get over pi.events ──────────
 
 const plain = (text) => text.replace(/\x1b\[[0-9;]*m/g, "");
 /** What the fake ffmpeg/ffplay were started with, in order: [name, ...args]. */

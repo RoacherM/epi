@@ -71,7 +71,7 @@ test("a non-zero exit code is shown", (t) => {
     ["waitReady"], ["type", "!false"], ["key", "enter"], ["wait", 1000], ["key", "ctrl+d"],
   ]);
   assert.match(out, /EXIT=0/);
-  // A failed command settles on a red × in the marker column (docs/tui-glyphs-design.md §3).
+  // A failed command settles on a red × in the marker column.
   assert.match(out, /× false/);
   assert.match(out, /✗ exit 1/);
 });

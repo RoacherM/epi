@@ -1,4 +1,4 @@
-// Pi interface inventory (docs/pi-upgrade-design.md 3, "Pi 接口清单"): statically collects every
+// Pi interface inventory ("Pi 接口清单"): statically collects every
 // name Paco imports from Pi's three pinned packages and asserts each still exists in the installed
 // package. A Pi upgrade that deletes or renames one of these (as 0.84 did to pi-ai's `complete`)
 // fails here with the exact symbol and the file that imports it, instead of surfacing as a build

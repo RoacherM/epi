@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const hookLog = join(tmpdir(), `paco-auto-compact-${randomUUID()}.jsonl`);
 const sessionDir = mkdtempSync(join(tmpdir(), "paco-auto-compact-session-"));
-// Isolated HOME: the real ~/.agents/skills (docs/decisions.md S1 auto-discovery) must not affect
+// Isolated HOME: the real ~/.agents/skills (auto-discovery) must not affect
 // this run's system prompt/token accounting.
 const homeDir = mkdtempSync(join(tmpdir(), "paco-auto-compact-home-"));
 writeFileSync(hookLog, "", "utf8");

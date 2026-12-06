@@ -1,4 +1,4 @@
-// `paco mcp add|remove|list|login|logout` (docs/mcp-design.md §6), end to end: every command spawns
+// `paco mcp add|remove|list|login|logout`, end to end: every command spawns
 // the real dist/cli.js against a temp HOME/PACO_HOME, exactly like a real invocation, and the "list"
 // tests connect to a real (local, offline) stdio fixture server -- no network, ever.
 import assert from "node:assert/strict";

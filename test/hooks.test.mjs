@@ -1092,7 +1092,7 @@ test("hook extension rejects unknown agent handlers before Pi starts", (t) => {
 
 // stage-1 review P2: a subagent inherits hooks.json so its tool calls stay guarded, but it may not
 // run `type: "agent"` handlers (they spawn a grandchild worker) or the task lifecycle events, which
-// only exist for a parent that owns a TaskRuntime (docs/subagents-design.md §9.4).
+// only exist for a parent that owns a TaskRuntime.
 test("hooksForChild drops agent handlers and the task lifecycle events", () => {
   const filtered = hooksForChild([
     hook("tool_call", [command("continue")]),
