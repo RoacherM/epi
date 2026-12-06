@@ -2,7 +2,7 @@
 
 [← 特性展示](../README.md) · 场景脚本 [scripts/docs/showcase/0.1.23.mjs](../../../scripts/docs/showcase/0.1.23.mjs)
 
-0.1.23 两件事：回复里的 Mermaid 图直接画成框线图；一轮对话排进一列，工具耗时变成这一列右边界上的小条。设计见 [mermaid-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/mermaid-design.md)、[tui-one-column-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/tui-one-column-design.md)。
+0.1.23 两件事：回复里的 Mermaid 图直接画成框线图；一轮对话排进一列，工具耗时变成这一列右边界上的小条。设计见 [mermaid-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/mermaid-design.md)、[tui-one-column-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/tui-one-column-design.md)。
 
 演示内容：问 agent 一个任务怎么从主会话走到 worker。它读两个文件、跑两个检查（一个 0.4 秒，一个 2.6 秒），然后用一张 Mermaid 流程图回答。
 

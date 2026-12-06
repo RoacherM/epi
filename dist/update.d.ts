@@ -1,4 +1,4 @@
-export declare const PACO_REPO = "RoacherM/epi";
+export declare const PACO_REPO = "RoacherM/paco";
 export interface UpdateCache {
     checkedAt: string;
     latestVersion?: string;

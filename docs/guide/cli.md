@@ -20,7 +20,7 @@ paco --model openai/gpt-4o-mini
 
 ## 交互界面
 
-`paco` 唯一的交互入口是它自己按 grok-build 设计写的第 4 层界面（设计见 [docs/tui-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/tui-design.md)）。全屏布局、Paco 启动页、`/login`、`/logout`、`/model`、`/new`、`/resume`、`/compact`、`/reload`、`/trust`、对话和流式输出、工具调用、`!` bash、`--verbose` 启动提示、`@file` 首条消息、Esc 中止、Ctrl+C / Ctrl+D 退出、扩展的对话框和面板（`select`、`custom` 等）均已支持。不是内置命令、也没有扩展注册的 `/xxx` 会作为普通文字发给模型。`--print`、`--mode json/rpc`、`--export` 和其余非 TTY 运行不进入这个界面；`paco update/install/remove/uninstall/list/config/auth` 是 Paco 自己的子命令（见 [子命令](#子命令)）。
+`paco` 唯一的交互入口是它自己按 grok-build 设计写的第 4 层界面（设计见 [docs/tui-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/tui-design.md)）。全屏布局、Paco 启动页、`/login`、`/logout`、`/model`、`/new`、`/resume`、`/compact`、`/reload`、`/trust`、对话和流式输出、工具调用、`!` bash、`--verbose` 启动提示、`@file` 首条消息、Esc 中止、Ctrl+C / Ctrl+D 退出、扩展的对话框和面板（`select`、`custom` 等）均已支持。不是内置命令、也没有扩展注册的 `/xxx` 会作为普通文字发给模型。`--print`、`--mode json/rpc`、`--export` 和其余非 TTY 运行不进入这个界面；`paco update/install/remove/uninstall/list/config/auth` 是 Paco 自己的子命令（见 [子命令](#子命令)）。
 
 交互启动时，Paco 启动页会直接显示 Paco 身份、Manifest 状态、核心 JSON 配置方法和 `/paco`、`/login` 等入口。Paco 发给模型的是它自己的基础 system prompt；每次 Agent 运行还会把同一份 runtime identity 注入模型上下文，告诉模型它运行在 Paco 中：当前 `PACO_HOME`/`stateDir`、Manifest 来源以及实际加载的 Rules、Skills 和 Extensions 都可核验，没有加载的资源目录不会被当成当前能力。
 
@@ -43,7 +43,7 @@ paco --model openai/gpt-4o-mini
 
 ### 工具耗时
 
-对话区排在一列里：工具调用行、失败行和你的消息条，都和回复正文在同一个右边界结束（设计见 [tui-one-column-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/tui-one-column-design.md)）。每次工具调用的耗时是这条边界上的一个 4 格小条，每格代表一个数量级：
+对话区排在一列里：工具调用行、失败行和你的消息条，都和回复正文在同一个右边界结束（设计见 [tui-one-column-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/tui-one-column-design.md)）。每次工具调用的耗时是这条边界上的一个 4 格小条，每格代表一个数量级：
 
 | 条 | 耗时 |
 |---|---|
@@ -56,7 +56,7 @@ paco --model openai/gpt-4o-mini
 
 ### Mermaid 图表
 
-回复里的 ```` ```mermaid ```` 代码块会直接画成框线图（设计见 [mermaid-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/mermaid-design.md)）。支持 flowchart/graph、sequence、state、class、ER、pie、mindmap、timeline 和 gitGraph。只改显示：模型看到的、复制出来的仍是 Mermaid 源码。
+回复里的 ```` ```mermaid ```` 代码块会直接画成框线图（设计见 [mermaid-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/mermaid-design.md)）。支持 flowchart/graph、sequence、state、class、ER、pie、mindmap、timeline 和 gitGraph。只改显示：模型看到的、复制出来的仍是 Mermaid 源码。
 
 - 代码块闭合以后才画，输出过程中先显示源码。
 - 流程图横着放不下时，自动换成竖排，标签写 `mermaid · re-laid out top-down`。
@@ -78,7 +78,7 @@ Paco 配置相关的参数：
 | `-v, --version` | 输出 Paco 版本 |
 | `-h, --help` | 只打印 Paco 自己的帮助 |
 
-其余模型、Session、工具、输出参数（`--provider`、`--model`、`--thinking`、`-c/--continue`、`--session*`、`-p/--print`、`--mode`、`--list-models`、`--export`、`--offline`、`--verbose` 等）的完整说明见 `paco --help`。`--verbose` 在交互界面里把启动信息（已加载的 Rules/Skills/Extensions 数量、当前模型、当前 Session）显示成对话区提示。`@file` 参数：文本文件原文内联进第一条消息，图片文件会读取为图片附件并附在首条消息中（同时保留路径提示），文件不存在会报错退出。`--session-dir` 没给时依次看 `PACO_SESSION_DIR` 环境变量、`~/.paco/state/settings.json` 里的 `sessionDir`。Paco 只读取 `PACO_*` 环境变量，不读取其他工具的环境变量；其他可用的变量有 `PACO_HOME`、`PACO_OFFLINE`、`PACO_DISABLE_UPDATE_CHECK`、`PACO_TELEMETRY`、`PACO_CACHE_RETENTION`、`PACO_OAUTH_CALLBACK_HOST`、`PACO_HYPERLINKS`、`PACO_IMAGE_PROTOCOL`、`PACO_TRUE_COLOR`、`PACO_TUI_ESC_TIMEOUT`、`PACO_CLIPBOARD_OSC52`、`PACO_CODEMODE_MAX_WORKERS`、`PACO_DISPATCH_INBOX`，完整清单见 [docs/cli-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/cli-design.md) §2.1。
+其余模型、Session、工具、输出参数（`--provider`、`--model`、`--thinking`、`-c/--continue`、`--session*`、`-p/--print`、`--mode`、`--list-models`、`--export`、`--offline`、`--verbose` 等）的完整说明见 `paco --help`。`--verbose` 在交互界面里把启动信息（已加载的 Rules/Skills/Extensions 数量、当前模型、当前 Session）显示成对话区提示。`@file` 参数：文本文件原文内联进第一条消息，图片文件会读取为图片附件并附在首条消息中（同时保留路径提示），文件不存在会报错退出。`--session-dir` 没给时依次看 `PACO_SESSION_DIR` 环境变量、`~/.paco/state/settings.json` 里的 `sessionDir`。Paco 只读取 `PACO_*` 环境变量，不读取其他工具的环境变量；其他可用的变量有 `PACO_HOME`、`PACO_OFFLINE`、`PACO_DISABLE_UPDATE_CHECK`、`PACO_TELEMETRY`、`PACO_CACHE_RETENTION`、`PACO_OAUTH_CALLBACK_HOST`、`PACO_HYPERLINKS`、`PACO_IMAGE_PROTOCOL`、`PACO_TRUE_COLOR`、`PACO_TUI_ESC_TIMEOUT`、`PACO_CLIPBOARD_OSC52`、`PACO_CODEMODE_MAX_WORKERS`、`PACO_DISPATCH_INBOX`，完整清单见 [docs/cli-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/cli-design.md) §2.1。
 
 以下参数**不提供**：`--use-theme`、`--tui-mode`（界面已经是 grok 风格的单一全屏主题，由 Paco 管理）；`--extension`/`-e`、`--skill`、`--prompt-template`、`--theme`、`--system-prompt`、`--append-system-prompt` 及其 `--no-*` 形式（Rules/Extensions 只能通过 Manifest 声明；Skills 除 Manifest 声明外还会从固定目录自动发现，见 [配置](configuration.md#manifest)；这些 flag 都不提供，直接传入会报错并提示改用 `paco install`/编辑 Manifest）。
 

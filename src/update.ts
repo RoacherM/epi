@@ -9,7 +9,7 @@ import { passthroughHasFlag } from "./args.js";
 import { PacoArgumentError } from "./errors.js";
 
 // Shared with src/tui/share-commands.ts (/bug, /changelog): one place names Paco's GitHub repo.
-export const PACO_REPO = "RoacherM/epi";
+export const PACO_REPO = "RoacherM/paco";
 const RELEASES_API = `https://api.github.com/repos/${PACO_REPO}/releases/latest`;
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 3_000;

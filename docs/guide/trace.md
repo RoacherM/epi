@@ -8,7 +8,7 @@
 - **步骤列表**（下面，占大部分高度）：一行一步，类型、对象、状态、耗时。
 - **详情**：选中一步看 Summary / Payload / Result / Schema / Timing 五个栏目。
 
-它是内置扩展 `paco:trace`，只在交互界面里加载，模型看不到它。设计见 [trace-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/trace-design.md)。
+它是内置扩展 `paco:trace`，只在交互界面里加载，模型看不到它。设计见 [trace-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/trace-design.md)。
 
 当前版本：**0.1.0**。
 

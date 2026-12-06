@@ -2,7 +2,7 @@
 
 [← 特性展示](../README.md)
 
-0.2.4 聚焦内置 `magpie` provider 的跨渠道与旧配置兼容（Issue #11，见 [magpie-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/magpie-design.md)）。
+0.2.4 聚焦内置 `magpie` provider 的跨渠道与旧配置兼容（Issue #11，见 [magpie-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/magpie-design.md)）。
 
 本版本**没有新增界面元素**，所以没有录屏：改动全部位于 `magpie` 请求链路与启动目录解析层。
 
