@@ -152,10 +152,10 @@ test(
   async (t) => {
     const dir = mkdtempSync(join(tmpdir(), "paco-concurrent-bash-"));
     const children = [];
-    const prevLedger = process.env.PACO_PGID_LEDGER;
+    const prevLedger = process.env.PI_DISPATCH_PGID_LEDGER;
     t.after(() => {
-      if (prevLedger === undefined) delete process.env.PACO_PGID_LEDGER;
-      else process.env.PACO_PGID_LEDGER = prevLedger;
+      if (prevLedger === undefined) delete process.env.PI_DISPATCH_PGID_LEDGER;
+      else process.env.PI_DISPATCH_PGID_LEDGER = prevLedger;
       for (const child of children) {
         try { process.kill(-child.pid, "SIGKILL"); } catch {}
       }
@@ -164,7 +164,7 @@ test(
 
     const ledgerPath = join(dir, "pgids.log");
     writeFileSync(ledgerPath, "");
-    process.env.PACO_PGID_LEDGER = ledgerPath;
+    process.env.PI_DISPATCH_PGID_LEDGER = ledgerPath;
 
     const assembly = {
       agentDir: "/fixture/paco/pi",

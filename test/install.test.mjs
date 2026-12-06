@@ -524,3 +524,59 @@ test("epi update skips Epi's private Bun even when it is first on PATH", (t) => 
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, new RegExp(`\\(runtime: ${homeBun}\\)`));
 });
+
+test("launcher prefers the Bun the installer chose over an existing older private Bun (F35)", (t) => {
+  const f = createFixture(t);
+  const privateBun = join(f.installDir, "runtime", "bun", "bin", "bun");
+  mkdirSync(dirname(privateBun), { recursive: true });
+  writeFileSync(privateBun, "#!/bin/sh\necho 'OLD-PRIVATE-BUN'\nexit 0\n");
+  chmodSync(privateBun, 0o755);
+
+  const systemBin = join(f.root, "system-bin");
+  mkdirSync(systemBin);
+  writeFakeBun(join(systemBin, "bun"), `paco ${pacoVersion}\\npi ${piVersion}\\n`);
+
+  const result = spawnSync("/bin/sh", [f.installerPath, "--dir", f.binDir], {
+    cwd: projectRoot,
+    encoding: "utf8",
+    env: {
+      PATH: `${systemBin}${delimiter}${SYSTEM_ONLY_PATH}`,
+      HOME: f.home,
+      PACO_INSTALL_DIR: f.installDir,
+      PACO_DOWNLOAD_URL: f.bundle.url,
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, new RegExp(`\\(runtime: ${systemBin}/bun\\)`));
+
+  const run = spawnSync(join(f.binDir, "paco"), ["--version"], {
+    encoding: "utf8",
+    env: { PATH: SYSTEM_ONLY_PATH, HOME: f.home },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, new RegExp(`paco ${pacoVersion}`));
+  assert.doesNotMatch(run.stdout, /OLD-PRIVATE-BUN/);
+});
+
+test("installer cleanup restores old_release_backup when target_release is missing after a failed swap (F35)", (t) => {
+  const f = createFixture(t);
+  const releasesDir = join(f.installDir, "releases");
+  const targetRelease = join(releasesDir, pacoVersion);
+  const backup = join(releasesDir, `.old-${pacoVersion}-12345`);
+  mkdirSync(backup, { recursive: true });
+  writeFileSync(join(backup, "marker.txt"), "previous-working-release");
+
+  // Extract the exact cleanup() function from install.sh and run it in the mid-swap failure state
+  // (old moved aside to backup, target_release absent).
+  const start = installTemplate.indexOf("cleanup() {");
+  const end = installTemplate.indexOf("\ntrap cleanup", start);
+  const cleanupFn = installTemplate.slice(start, end);
+  const res = spawnSync(
+    "/bin/sh",
+    ["-c", `set -eu\ntmp_dir="${join(f.root, "tmp")}"\nstage_dir=""\ntarget_release="${targetRelease}"\nold_release_backup="${backup}"\n${cleanupFn}\ncleanup\n`],
+    { encoding: "utf8", env: { PATH: SYSTEM_ONLY_PATH } },
+  );
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(existsSync(join(targetRelease, "marker.txt")), true, "old release must be restored");
+  assert.equal(existsSync(backup), false);
+});

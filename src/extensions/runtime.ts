@@ -217,7 +217,7 @@ function installRepeatGuard(pi: ExtensionAPI): () => void {
 function installBashExecutionGuard(pi: ExtensionAPI): () => void {
   const calls = new Map<string, { contract: BashContract; defaulted: boolean; managedAlternative: string }>();
   const activeCallIds = new Set<string>();
-  const ledgerPath = process.env.PI_DISPATCH_PGID_LEDGER ?? process.env.PACO_PGID_LEDGER;
+  const ledgerPath = process.env.PI_DISPATCH_PGID_LEDGER;
   const warnedPgids = new Set<number>();
   let ledgerOffset = initialLedgerOffset(ledgerPath);
 

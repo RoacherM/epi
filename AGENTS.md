@@ -4,7 +4,7 @@ Paco 是建在锁定版本 Pi SDK 之上的定制编码终端 Harness：拥有 C
 
 ```sh
 npm test            # 构建 + 离线单测
-npm run precheck    # 合并前门禁：dist 同步、lint、沙箱内全套测试（默认比对 main..HEAD）
+npm run precheck    # 合并前门禁：构建、lint、沙箱内全套测试（默认比对 main..HEAD）
 ```
 
 - 调付费真实模型、运行 `scripts/dev/local-ci.sh --release` 之前先问用户。

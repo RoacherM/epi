@@ -92,7 +92,7 @@ mv -n ~/.epi/epi.json ~/.paco/paco.json  # 全局 Manifest
 
 ```bash
 git clone --branch main https://github.com/RoacherM/paco.git
-cd epi
+cd paco
 bun install --frozen-lockfile --ignore-scripts --no-save
 npm run build
 npm test

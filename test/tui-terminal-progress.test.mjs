@@ -13,7 +13,7 @@ import test from "node:test";
 const harness = fileURLToPath(new URL("./fixtures/tui-harness.mjs", import.meta.url));
 const fixture = (name) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 
-function run(t, steps, { extension = "faux-echo.mjs", settings } = {}) {
+function run(t, steps, { extension = "faux-echo.mjs", settings, env = {} } = {}) {
   const root = mkdtempSync(join(tmpdir(), "paco-terminal-progress-"));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const home = join(root, "home");
@@ -27,6 +27,7 @@ function run(t, steps, { extension = "faux-echo.mjs", settings } = {}) {
     env: {
       PATH: process.env.PATH, HOME: home, PACO_HOME: join(home, ".paco"), PACO_OFFLINE: "1",
       PACO_TUI_HARNESS: JSON.stringify({ steps }),
+      ...env,
     },
     encoding: "utf8",
     timeout: 60_000,
@@ -53,9 +54,9 @@ test("terminal-progress on: progress shows while a turn runs and is cleared when
   const { marks, progress } = run(t, [
     ["waitReady"], ["rawMark", "before"],
     ["type", "go"], ["key", "enter"], ["waitFor", "SLOW-START"], ["rawMark", "during"],
-    ["waitFor", "SLOW-END", { timeoutMs: 40_000 }], ["wait", 300], ["rawMark", "after"],
+    ["waitFor", "SLOW-END", { timeoutMs: 15_000 }], ["wait", 300], ["rawMark", "after"],
     ...quit,
-  ], { extension: "faux-slow.mjs", settings: ENABLED });
+  ], { extension: "faux-slow.mjs", settings: ENABLED, env: { PACO_FAUX_SLOW_WORDS: "40" } });
   assert.equal(lastProgress(marks.before), undefined);
   assert.equal(lastProgress(marks.during), "on");
   assert.equal(lastProgress(marks.after), "off");

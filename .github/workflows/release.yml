@@ -35,8 +35,6 @@ jobs:
           bun-version: "1.4.5"
       - run: bun install --frozen-lockfile --ignore-scripts --no-save
       - run: npm run build
-      - name: Check dist/ is committed and matches the build
-        run: git diff --exit-code -- dist
       - run: npm test
       - run: npm run release
         env:

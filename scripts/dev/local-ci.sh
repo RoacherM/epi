@@ -41,8 +41,6 @@ set +e
   bun install --frozen-lockfile --ignore-scripts --no-save
   step "npm run build"
   npm run build
-  step "dist/ is committed and matches the build"
-  git diff --exit-code -- dist
   step "npm test"
   npm test
 } 2>&1 | tee "$log"

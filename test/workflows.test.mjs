@@ -52,7 +52,7 @@ test("flow-style YAML (valid GitHub Actions syntax) parses fine -- the old hand-
   assert.deepEqual(YAML.parse("on: [push, pull_request]"), { on: ["push", "pull_request"] });
 });
 
-test("ci.yml parses and runs build, the dist check, and the tests", () => {
+test("ci.yml parses and runs build and the tests", () => {
   const { doc, text } = loadWorkflow("ci.yml");
   assert.ok(doc.on !== undefined && "push" in doc.on && "pull_request" in doc.on);
   assert.equal(doc.permissions.contents, "read");
@@ -61,7 +61,7 @@ test("ci.yml parses and runs build, the dist check, and the tests", () => {
   assert.match(text, /oven-sh\/setup-bun@v2/);
   assert.match(runs, /bun install --frozen-lockfile --ignore-scripts --no-save/);
   assert.match(runs, /npm run build/);
-  assert.match(runs, /git diff --exit-code.*dist/);
+  assert.doesNotMatch(runs, /git diff --exit-code.*dist/);
   assert.match(runs, /npm test/);
   assert.match(text, /node-version-file: package\.json/);
   assert.match(text, /persist-credentials: false/);
@@ -110,6 +110,11 @@ test("pi-upgrade.yml parses, runs the gate, and branches on the result", () => {
   assert.match(prStep.run, /mergedAt == null/);
   assert.match(prStep.run, /\.title == \\"\$title\\"/);
   assert.doesNotMatch(prStep.run, /\.title \| contains/);
+  // F21: new Pi packages just ran `npm test` in this checkout; disable git hooks before commit/push
+  // with GH_TOKEN in scope. F16: dist/ is untracked and must not be staged.
+  assert.match(prStep.run, /git -c core\.hooksPath=\/dev\/null commit/);
+  assert.match(prStep.run, /git -c core\.hooksPath=\/dev\/null push/);
+  assert.doesNotMatch(prStep.run, /git add [^\n]*\bdist\b/);
 
   const issueStep = job.steps.find((step) => step.name === "Open or update the failure issue");
   // Comment only when the report actually changed (must-fix #5, refined by re-review N3): a
@@ -137,7 +142,7 @@ test("release.yml parses, runs the full gate before releasing, and serializes wi
   const joined = runs.join("\n");
   assert.match(joined, /bun install --frozen-lockfile --ignore-scripts --no-save/);
   assert.match(joined, /npm run build/);
-  assert.match(joined, /git diff --exit-code.*dist/);
+  assert.doesNotMatch(joined, /git diff --exit-code.*dist/);
   assert.match(joined, /npm test/);
   assert.match(joined, /npm run release/);
 

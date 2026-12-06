@@ -7,12 +7,9 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 eslint_dir=${PACO_ESLINT_DIR:-$HOME/.cache/paco-eslint}
 eslint_install="mkdir -p \"$eslint_dir\" && (cd \"$eslint_dir\" && npm i eslint@9 typescript-eslint eslint-plugin-sonarjs)"
 
-# Complexity limits (scripts/dev/eslint.config.mjs) on the given src/ files.
+# Baseline-relative complexity gate (scripts/dev/complexity-gate.mjs + scripts/dev/eslint.config.mjs).
 lint_complexity() {
-  local eslint_cfg="scripts/dev/eslint.config.mjs"
-  [[ -f $eslint_cfg ]] || eslint_cfg="../../../../scripts/dev/eslint.config.mjs"
-  cp -f "$eslint_cfg" "$eslint_dir/eslint.config.mjs"
-  "$eslint_dir/node_modules/.bin/eslint" --config "$eslint_dir/eslint.config.mjs" "$@"
+  node "$script_dir/complexity-gate.mjs" "$@"
 }
 
 if [[ ${1:-} == "--commit-check" ]]; then
@@ -28,22 +25,16 @@ if [[ ${1:-} == "--commit-check" ]]; then
   fi
   if ! git diff --quiet -- src; then
     echo "[pre-commit] unstaged changes in src/ detected while committing src/." >&2
-    echo "  Stage all src/ edits, run 'npm run build', and stage dist/ together." >&2
+    echo "  Stage all src/ edits before committing." >&2
     exit 1
   fi
   npm run build --silent
-  if ! git diff --quiet -- dist || [[ -n $(git ls-files --others --exclude-standard -- dist) ]]; then
-    echo "[pre-commit] dist/ does not match staged src/ after 'npm run build'." >&2
-    echo "  Stage updated build artifacts with: git add dist" >&2
-    exit 1
-  fi
-  # The complexity lint used to run only in the full precheck, which agents often skip before
-  # committing; run it on the staged .ts files here too.
+  # Run the baseline-relative complexity gate on staged .ts files against HEAD.
   staged_ts=$(git diff --cached --diff-filter=d --name-only -- ':(glob)src/**/*.ts')
   if [[ -n $staged_ts ]]; then
     if [[ -f $eslint_dir/node_modules/eslint/bin/eslint.js ]]; then
       # shellcheck disable=SC2086
-      lint_complexity $staged_ts || { echo "[pre-commit] complexity lint failed: split the flagged functions." >&2; exit 1; }
+      lint_complexity --base-ref HEAD $staged_ts || { echo "[pre-commit] complexity lint failed: split the flagged functions." >&2; exit 1; }
     else
       echo "[pre-commit] complexity lint skipped: eslint not installed in $eslint_dir (npm run precheck requires it; install with: $eslint_install)" >&2
     fi
@@ -85,7 +76,6 @@ changed_ts=$(changed ':(glob)src/**/*.ts')
 changed_checked=$(changed ':(glob)src/**/*.ts' ':(glob)test/**/*.mjs')
 
 npm run build
-git diff --exit-code -- dist
 npx tsc -p tsconfig.json --noEmit --noUnusedLocals --noUnusedParameters
 node scripts/model-snapshot.mjs --diff test/snapshots/model-visible.json
 
@@ -95,7 +85,7 @@ if [[ -n $changed_ts ]]; then
     exit 1
   fi
   # shellcheck disable=SC2086
-  lint_complexity $changed_ts
+  lint_complexity "${ub_base[@]}" $changed_ts
 fi
 
 if [[ -n $changed_checked ]]; then

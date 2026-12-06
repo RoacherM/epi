@@ -310,6 +310,7 @@ umask 077
 tmp_root=${TMPDIR:-/tmp}
 tmp_dir=$(mktemp -d "${tmp_root%/}/paco-install.XXXXXX") || die "could not create a temporary directory"
 stage_dir=""
+target_release=""
 old_release_backup=""
 cleanup() {
   rm -rf "$tmp_dir"
@@ -317,7 +318,11 @@ cleanup() {
     rm -rf "$stage_dir"
   fi
   if [ -n "$old_release_backup" ]; then
-    rm -rf "$old_release_backup"
+    if [ -n "$target_release" ] && [ ! -e "$target_release" ] && [ -e "$old_release_backup" ]; then
+      mv "$old_release_backup" "$target_release" 2>/dev/null || true
+    else
+      rm -rf "$old_release_backup"
+    fi
   fi
 }
 trap cleanup 0 HUP INT TERM
@@ -387,12 +392,12 @@ INSTALL_DIR=${quoted_install_dir}
 DETECTED_BUN=${quoted_bun_bin}
 if [ -n "\${PACO_BUN:-}" ] && [ -x "\$PACO_BUN" ]; then
   BUN_BIN="\$PACO_BUN"
+elif [ -x "\$DETECTED_BUN" ]; then
+  BUN_BIN="\$DETECTED_BUN"
 elif [ -x "\$INSTALL_DIR/runtime/bun/bin/bun" ]; then
   BUN_BIN="\$INSTALL_DIR/runtime/bun/bin/bun"
 elif command -v bun >/dev/null 2>&1; then
   BUN_BIN=\$(command -v bun)
-elif [ -x "\$DETECTED_BUN" ]; then
-  BUN_BIN="\$DETECTED_BUN"
 elif [ -x "\$HOME/.bun/bin/bun" ]; then
   BUN_BIN="\$HOME/.bun/bin/bun"
 else

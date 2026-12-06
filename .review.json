@@ -42,7 +42,7 @@
     "src/assembly.ts",
     "src/host.ts",
     "src/update.ts",
-    "scripts/dev/run-review.sh",
+    "scripts/dev/complexity-gate.mjs",
     "scripts/dev/precheck.sh",
     "scripts/dev/ub-gate.mjs",
     "scripts/dev/test-sandbox.sb",

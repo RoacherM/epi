@@ -3,7 +3,8 @@ import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { registerFaux } from "./faux-register.mjs";
 
 export default function (pi) {
-  const long = Array.from({ length: 400 }, (_, index) => `word${index}`).join(" ");
+  const words = Number(process.env.PACO_FAUX_SLOW_WORDS) || 400;
+  const long = Array.from({ length: words }, (_, index) => `word${index}`).join(" ");
   registerFaux(pi, {
     models: ["slow"],
     tokensPerSecond: 20,
