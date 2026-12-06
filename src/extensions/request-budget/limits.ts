@@ -52,13 +52,9 @@ const KNOWN_CLOUD_PROVIDERS = new Set([
   "vercel-ai-gateway",
 ]);
 
-/** Transport APIs that merge consecutive toolResult messages into a single provider user message. */
-const GROUPING_APIS = new Set([
-  "bedrock-converse-stream",
-  "anthropic-messages",
-  "google-generative-ai",
-  "google-vertex",
-]);
+const GOOGLE_APIS = new Set(["google-generative-ai", "google-vertex"]);
+const ALWAYS_GROUPING_APIS = new Set(["bedrock-converse-stream", "anthropic-messages"]);
+const VIRTUAL_MODEL_API = "pi-virtual";
 
 const CLOUD_ONLY_APIS = new Set([
   "anthropic-messages",
@@ -115,8 +111,8 @@ function isCodexOrOpenAiProxy(model: ModelRef): boolean {
 function claudeFallbackImageLimit(modelId: string): number {
   const lower = modelId.toLowerCase();
   if (/claude-3/.test(lower)) return 100;
-  // pi-ai@1.8.0 anthropic.json sets 600 for Claude 4.6+ / 5.x, and 100 for 3.x / 4.0–4.5.
-  const match = /claude-(?:haiku|sonnet|opus)-4(?:-(\d{1,2})\b)?/.exec(lower);
+  // pi-ai@1.8.0 sets 600 for Claude 4.6+ / 5.x (both hyphen & OpenRouter dot notation), 100 for 3.x / 4.0–4.5.
+  const match = /claude-(?:haiku|sonnet|opus)-4(?:[-.](\d{1,2})\b)?/.exec(lower);
   if (match) {
     const minor = match[1] === undefined ? 0 : Number(match[1]);
     return minor <= 5 ? 100 : 600;
@@ -127,7 +123,7 @@ function claudeFallbackImageLimit(modelId: string): number {
 type RawLimits = Omit<EffectiveInputLimits, "source">;
 
 function familyFallbackLimits(model: ModelRef): RawLimits | undefined {
-  if (!isKnownCloudTarget(model)) return undefined;
+  if (model.api === VIRTUAL_MODEL_API || !isKnownCloudTarget(model)) return undefined;
   if (isBedrockModel(model)) return { maxRequestBytes: 25 * MIB, maxImagesPerMessage: 20 };
   if (isGeminiModel(model)) return { maxRequestBytes: 20 * MIB, maxImagesPerRequest: 3600 };
   if (isGrokModel(model)) return { maxRequestBytes: 32 * MIB, maxImagesPerRequest: 10 };
@@ -225,11 +221,21 @@ export function computeBudget(
   };
 }
 
+function googleGroupsToolResults(modelId: string): boolean {
+  // Matches pi-ai/dist/api/google-shared.js supportsMultimodalFunctionResponse:
+  // Gemini 3+ merges toolResult images into one user content; Gemini 1.x/2.x emits separate contents.
+  const match = /gemini(?:-live)?-(\d+)/i.exec(modelId);
+  if (!match) return true;
+  return Number.parseInt(match[1]!, 10) >= 3;
+}
+
 /** Whether the model's wire transport merges consecutive toolResult messages into a single
- * provider user message (Bedrock Converse, Anthropic Messages, Google Gemini / Vertex). */
+ * provider user message (Bedrock Converse, Anthropic Messages, Google Gemini 3+ / Vertex). */
 export function groupsConsecutiveToolResults(
   model: Pick<Model<Api>, "provider" | "api" | "id"> | undefined,
 ): boolean {
   if (model === undefined) return false;
-  return GROUPING_APIS.has(model.api);
+  if (ALWAYS_GROUPING_APIS.has(model.api)) return true;
+  if (GOOGLE_APIS.has(model.api)) return googleGroupsToolResults(model.id);
+  return false;
 }

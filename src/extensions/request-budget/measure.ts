@@ -83,13 +83,25 @@ function estimateBlockBytes(block: ContentBlockLike): { bytes: number; isImage: 
 interface PiSpecialMessageLike {
   readonly role?: string;
   readonly content?: unknown;
+  readonly sections?: Record<string, string | null | undefined>;
   readonly summary?: unknown;
   readonly command?: unknown;
   readonly output?: unknown;
   readonly excludeFromContext?: unknown;
 }
 
+function measureSystemMessage(record: PiSpecialMessageLike): MessageMeasure {
+  let tb = typeof record.content === "string" ? scaledTextBytes(record.content) : 0;
+  if (record.sections && typeof record.sections === "object") {
+    for (const value of Object.values(record.sections)) {
+      if (typeof value === "string" && value.length > 0) tb += scaledTextBytes(value);
+    }
+  }
+  return { bytes: MESSAGE_ENVELOPE_BYTES + tb, imageCount: 0, imageBytes: 0, textBytes: tb };
+}
+
 function measurePiSpecialMessage(record: PiSpecialMessageLike): MessageMeasure | undefined {
+  if (record.role === "system") return measureSystemMessage(record);
   if (record.role === "compactionSummary" || record.role === "branchSummary") {
     const tb = typeof record.summary === "string" ? scaledTextBytes(record.summary) : 0;
     return { bytes: MESSAGE_ENVELOPE_BYTES + tb, imageCount: 0, imageBytes: 0, textBytes: tb };
@@ -140,21 +152,32 @@ export function measureMessage(message: AgentMessage): MessageMeasure {
   return { bytes, imageCount, imageBytes, textBytes };
 }
 
-function resolveInitialOverhead(messages: readonly AgentMessage[], options: MeasureOptions): number {
+function resolveInitialOverhead(
+  messages: readonly AgentMessage[],
+  perMessage: readonly MessageMeasure[],
+  options: MeasureOptions,
+): number {
   if (options.systemOverheadBytes !== undefined) return options.systemOverheadBytes;
-  const hasProjectedSystem = messages.some((m) => (m as { role?: string }).role === "system");
-  const promptBytes = hasProjectedSystem ? 0 : (options.systemPromptBytes ?? 0);
-  return promptBytes + (options.toolSchemaBytes ?? 0);
+  let projectedSystemTextBytes = 0;
+  for (let i = 0; i < messages.length; i += 1) {
+    if ((messages[i] as { role?: string }).role === "system") {
+      projectedSystemTextBytes += perMessage[i]!.textBytes;
+    }
+  }
+  // If projected system messages already carry the rendered prompt (via content or sections),
+  // avoid double-counting; if they render shorter than external systemPromptBytes, add only the delta.
+  const promptDelta = Math.max(0, (options.systemPromptBytes ?? 0) - projectedSystemTextBytes);
+  return promptDelta + (options.toolSchemaBytes ?? 0);
 }
 
-/** Measure canonical messages, accounting for transports (Bedrock, Anthropic, Gemini) that merge
+/** Measure canonical messages, accounting for transports (Bedrock, Anthropic, Gemini 3+) that merge
  * consecutive toolResult messages into one provider user message for maxImagesPerMessage. */
 export function measureConversation(
   messages: readonly AgentMessage[],
   options: MeasureOptions = {},
 ): ConversationMeasure {
   const perMessage = messages.map(measureMessage);
-  let totalBytes = resolveInitialOverhead(messages, options);
+  let totalBytes = resolveInitialOverhead(messages, perMessage, options);
   let totalImages = 0;
   let maxImagesInAnyProviderMessage = 0;
   let currentToolGroupImages = 0;
@@ -239,16 +262,32 @@ export function imagePlaceholderText(filePath: string | undefined): string {
     : "[image omitted to stay within provider request budget]";
 }
 
+export function collectImageFingerprints(messages: readonly AgentMessage[]): Set<string> {
+  const fps = new Set<string>();
+  for (const message of messages) {
+    const content = (message as { content?: unknown }).content;
+    if (!Array.isArray(content)) continue;
+    for (const block of content) {
+      const fp = imageFingerprint(block);
+      if (fp !== undefined) fps.add(fp);
+    }
+  }
+  return fps;
+}
+
 export function replaceAllImagesInContent(
   content: readonly unknown[],
   filePath: string | undefined,
-  skipFingerprints?: ReadonlySet<string>,
+  options: { readonly allowFingerprints?: ReadonlySet<string>; readonly skipFingerprints?: ReadonlySet<string> } = {},
 ): { readonly changed: boolean; readonly removedCount: number; readonly content: unknown[] } {
   let removedCount = 0;
   const next: unknown[] = [];
   for (const block of content) {
     const fp = imageFingerprint(block);
-    if (fp !== undefined && !(skipFingerprints?.has(fp) === true)) {
+    const allowed = fp !== undefined
+      && (options.allowFingerprints === undefined || options.allowFingerprints.has(fp))
+      && !(options.skipFingerprints?.has(fp) === true);
+    if (allowed) {
       removedCount += 1;
       next.push({ type: "text", text: imagePlaceholderText(filePath) });
     } else {

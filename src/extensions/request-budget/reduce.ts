@@ -44,8 +44,9 @@ export interface ContextReductionResult {
 }
 
 export interface TurnEndReductionOptions extends MeasureOptions {
-  /** Image fingerprints omitted in the preceding `context` pass (never delivered to model). */
-  readonly undeliveredFingerprints?: ReadonlySet<string>;
+  /** Positive allowlist of image fingerprints confirmed surviving in at least one sent `context`
+   * request during this session. Images not in this set are preserved in the session projection. */
+  readonly deliveredFingerprints?: ReadonlySet<string>;
 }
 
 const MIN_KEEP_TEXT_CHARS = 512;
@@ -90,6 +91,30 @@ function messageFilePath(message: AgentMessage, pathMap: ReadonlyMap<string, str
   return pathMap.get(record.toolCallId);
 }
 
+function buildEntryImageEdit(
+  projected: TurnEndEvent["context"]["contextEntries"][number],
+  pathMap: ReadonlyMap<string, string>,
+  deliveredFingerprints: ReadonlySet<string> | undefined,
+): { readonly draft: ContextEditEntryDraft; readonly removedImages: number; readonly savedBytes: number } | undefined {
+  const source = projected.sourceEntry;
+  if (!EDITABLE_ENTRY_TYPES.has(source.type)) return undefined;
+  const msg = projected.messages[0];
+  if (!msg) return undefined;
+  const content = (msg as unknown as { content?: unknown }).content;
+  if (!Array.isArray(content)) return undefined;
+  const replaced = replaceAllImagesInContent(content, messageFilePath(msg, pathMap), {
+    ...(deliveredFingerprints === undefined ? {} : { allowFingerprints: deliveredFingerprints }),
+  });
+  if (!replaced.changed) return undefined;
+  const before = measureMessage(msg).bytes;
+  const after = measureMessage(cloneWithContent(msg, replaced.content)).bytes;
+  return {
+    draft: { type: "context_edit", targetId: source.id, replacement: { content: replaced.content as never } },
+    removedImages: replaced.removedCount,
+    savedBytes: Math.max(0, before - after),
+  };
+}
+
 /** Build persistent `context_edit` drafts on a completed turn once soft watermark is reached.
  * Targets ONLY persisted branch entries strictly before the resolved current assistant entry
  * (never preview-only IDs, never unread `toolResultEntryIds`, never undelivered images). */
@@ -121,26 +146,13 @@ export function buildTurnEndImageEdits(
 
   for (let i = 0; i < currentAssistantIndex; i += 1) {
     const projected = entries[i]!;
-    const source = projected.sourceEntry;
-    if (!persistedBranchIds.has(source.id) || unreadIds.has(source.id)) continue;
-    if (!EDITABLE_ENTRY_TYPES.has(source.type)) continue;
-    const msg = projected.messages[0];
-    if (!msg) continue;
-    const content = (msg as unknown as { content?: unknown }).content;
-    if (!Array.isArray(content)) continue;
-    const pathHint = messageFilePath(msg, pathMap);
-    const replaced = replaceAllImagesInContent(content, pathHint, options.undeliveredFingerprints);
-    if (!replaced.changed) continue;
-    const before = measureMessage(msg).bytes;
-    const afterMsg = cloneWithContent(msg, replaced.content);
-    const after = measureMessage(afterMsg).bytes;
-    drafts.push({
-      type: "context_edit",
-      targetId: source.id,
-      replacement: { content: replaced.content as never },
-    });
-    removedImages += replaced.removedCount;
-    savedBytes += Math.max(0, before - after);
+    const sourceId = projected.sourceEntry.id;
+    if (!persistedBranchIds.has(sourceId) || unreadIds.has(sourceId)) continue;
+    const edit = buildEntryImageEdit(projected, pathMap, options.deliveredFingerprints);
+    if (edit === undefined) continue;
+    drafts.push(edit.draft);
+    removedImages += edit.removedImages;
+    savedBytes += edit.savedBytes;
   }
 
   return { drafts, removedImages, savedBytes };

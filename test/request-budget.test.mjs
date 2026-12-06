@@ -70,19 +70,31 @@ test("resolveEffectiveInputLimits honors explicit Model.inputLimits, fixes Claud
   assert.equal(anthropic?.maxImagesPerRequest, 600);
   assert.equal(anthropic?.source, "model");
 
-  // Claude 4.6 gets 600 images while Claude 4.5 gets 100.
+  // Claude 4.6 gets 600 images (both hyphen and OpenRouter dot notation) while Claude 4.5 gets 100.
   const claude46 = resolveEffectiveInputLimits({
     provider: "magpie",
     api: "anthropic-messages",
     id: "claude/claude-opus-4-6",
   });
   assert.equal(claude46?.maxImagesPerRequest, 600);
+  const openRouterClaude46 = resolveEffectiveInputLimits({
+    provider: "openrouter",
+    api: "openai-completions",
+    id: "anthropic/claude-opus-4.6",
+  });
+  assert.equal(openRouterClaude46?.maxImagesPerRequest, 600);
   const claude45 = resolveEffectiveInputLimits({
     provider: "magpie",
     api: "anthropic-messages",
     id: "claude/claude-sonnet-4-5",
   });
   assert.equal(claude45?.maxImagesPerRequest, 100);
+
+  // Virtual models (`api: "pi-virtual"`) never get guessed by alias name without explicit inputLimits.
+  assert.equal(
+    resolveEffectiveInputLimits({ provider: "routing", api: "pi-virtual", id: "claude-opus-4-6" }),
+    undefined,
+  );
 
   // AWS Bedrock: pi-ai declares maxPerMessage=20 without maxRequestBytes -> merged with 25 MiB fallback.
   const bedrock = resolveEffectiveInputLimits({
@@ -95,10 +107,12 @@ test("resolveEffectiveInputLimits honors explicit Model.inputLimits, fixes Claud
   assert.equal(bedrock?.maxImagesPerMessage, 20);
   assert.equal(bedrock?.source, "merged");
 
-  // Transport-based grouping: Bedrock, Anthropic, Gemini/Vertex group; OpenAI Completions does NOT.
+  // Transport-based grouping: Bedrock, Anthropic, Gemini 3+ group; Gemini 2.x and OpenAI Completions do NOT.
   assert.equal(groupsConsecutiveToolResults({ provider: "amazon-bedrock", api: "bedrock-converse-stream", id: "x" }), true);
-  assert.equal(groupsConsecutiveToolResults({ provider: "google", api: "google-generative-ai", id: "gemini-3-flash" }), true);
-  assert.equal(groupsConsecutiveToolResults({ provider: "google-vertex", api: "google-vertex", id: "gemini-3-flash" }), true);
+  assert.equal(groupsConsecutiveToolResults({ provider: "google", api: "google-generative-ai", id: "gemini-3-flash-preview" }), true);
+  assert.equal(groupsConsecutiveToolResults({ provider: "google-vertex", api: "google-vertex", id: "gemini-3-pro" }), true);
+  assert.equal(groupsConsecutiveToolResults({ provider: "google", api: "google-generative-ai", id: "gemini-2.5-flash" }), false);
+  assert.equal(groupsConsecutiveToolResults({ provider: "google-vertex", api: "google-vertex", id: "gemini-2.0-flash" }), false);
   assert.equal(groupsConsecutiveToolResults({ provider: "openrouter", api: "openai-completions", id: "anthropic/claude-opus-4-6" }), false);
 
   // Google Gemini & proxy Gemini via openai-completions -> 20 MiB.
@@ -151,17 +165,22 @@ test("computeBudget clamps safety margin proportionally so legal tiny maxRequest
   assert.equal(singleByte.softBytes, 1);
 });
 
-test("measureConversation accounts for compactionSummary, branchSummary, bashExecution, and avoids double-counting projected system messages", () => {
+test("measureConversation accounts for system sections, compactionSummary, branchSummary, bashExecution, and avoids double-counting projected system messages", () => {
   const big = "A".repeat(100_000);
   const measured = measureConversation([
-    { role: "system", content: "S".repeat(5_000) },
+    { role: "system", content: "", sections: { custom: "S".repeat(5_000) } },
     { role: "compactionSummary", summary: big, tokensBefore: 1000, timestamp: 1 },
     { role: "branchSummary", summary: "B".repeat(20_000), fromId: "x", timestamp: 2 },
     { role: "bashExecution", command: "echo hi", output: big, exitCode: 0, cancelled: false, truncated: false, timestamp: 3 },
     { role: "bashExecution", command: "secret", output: big, exitCode: 0, cancelled: false, truncated: false, excludeFromContext: true, timestamp: 4 },
   ], { systemPromptBytes: 5_000, toolSchemaBytes: 1_000 });
-  // Includes 5k system (counted ONCE, not twice) + 100k compaction + 20k branch + 100k bash (excludes excluded bash).
+  // Includes 5k system sections (counted ONCE, not twice, and never 96B) + 100k compaction + 20k branch + 100k bash.
   assert.ok(measured.totalBytes > 225_000 && measured.totalBytes < 260_000, `unexpected totalBytes=${measured.totalBytes}`);
+
+  const largeSections = measureConversation([
+    { role: "system", content: "", sections: { custom: "X".repeat(200_000) } },
+  ]);
+  assert.ok(largeSections.totalBytes > 200_000, `system sections must be measured, got ${largeSections.totalBytes}`);
 });
 
 test("buildTurnEndImageEdits skips failed/aborted turns, missing messageEntryId, undelivered images, preview-only IDs, and distinguishes real read paths", () => {
@@ -225,9 +244,13 @@ test("buildTurnEndImageEdits skips failed/aborted turns, missing messageEntryId,
     assert.equal(res.drafts.length, 0, `outcome=${outcome}, id=${messageEntryId} must not emit edits`);
   }
 
-  // Completed turn preserves undelivered IMG_C (never seen by model), replaces delivered seen images,
-  // skips preview_only and t_curr, and only emits `re-read` for genuine single-image `read`.
-  const undelivered = new Set([imageFingerprint({ type: "image", data: IMG_C, mimeType: "image/png" })]);
+  // Completed turn ONLY replaces positively confirmed delivered images (IMG_A and IMG_B),
+  // preserving undelivered IMG_C across turns, skipping preview_only and t_curr, and only emitting
+  // `re-read` for genuine single-image `read`.
+  const delivered = new Set([
+    imageFingerprint({ type: "image", data: IMG_A, mimeType: "image/png" }),
+    imageFingerprint({ type: "image", data: IMG_B, mimeType: "image/png" }),
+  ]);
   const res = buildTurnEndImageEdits(
     {
       type: "turn_end",
@@ -243,7 +266,7 @@ test("buildTurnEndImageEdits skips failed/aborted turns, missing messageEntryId,
     },
     persistedIds,
     budget,
-    { undeliveredFingerprints: undelivered },
+    { deliveredFingerprints: delivered },
   );
   assert.deepEqual(res.drafts.map((d) => d.targetId), ["u1", "t1"]);
   assert.equal(res.removedImages, 2);
@@ -364,10 +387,12 @@ test("reduceCanonicalContext keeps legal image count (1 of 2), trims logs before
   assert.equal(overRes.stillOverHardLimit, true);
 });
 
-test("standalone native Pi extension works end-to-end: preserves turn_end drafts, persists context_edit, serializes slow compaction before prompt() returns, and allows an immediate second prompt()", async (t) => {
+test("standalone native Pi extension works end-to-end: preserves turn_end drafts, persists context_edit, serializes slow compaction before prompt() returns, and allows an immediate next prompt()", async (t) => {
   const server = await startMagpieServer();
   const dir = mkdtempSync(join(tmpdir(), "paco-req-budget-e2e-"));
+  let releaseSlowHook = () => {};
   t.after(async () => {
+    releaseSlowHook();
     await server.close();
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
@@ -381,7 +406,8 @@ test("standalone native Pi extension works end-to-end: preserves turn_end drafts
     if (turn === 1) return res.end(sseToolRead(body.model, "m1", "tc1", "frames/f1.png"));
     if (turn === 2) return res.end(sseToolRead(body.model, "m2", "tc2", "frames/f2.png"));
     if (turn === 3) return res.end(sseText(body.model, "m3", "ALL_GOOD"));
-    return res.end(sseText(body.model, "m4", "SECOND_PROMPT_OK"));
+    if (turn === 4) return res.end(sseText(body.model, "m4", "SECOND_PROMPT_OK"));
+    return res.end(sseText(body.model, "m5", "THIRD_PROMPT_OK"));
   };
 
   const sessionPath = join(dir, "session.jsonl");
@@ -389,7 +415,6 @@ test("standalone native Pi extension works end-to-end: preserves turn_end drafts
   const sessionManager = SessionManager.open(sessionPath, dir, dir);
 
   let beforeCompactCount = 0;
-  let releaseSlowHook;
   let markHookEntered;
   const hookEntered = new Promise((resolve) => { markHookEntered = resolve; });
   const slowHookGate = new Promise((resolve) => { releaseSlowHook = resolve; });
@@ -448,21 +473,27 @@ test("standalone native Pi extension works end-to-end: preserves turn_end drafts
   await session.modelRuntime.refresh({ allowNetwork: true });
   await session.setModel(session.modelRuntime.getModel("magpie", "claude/claude-opus-test"));
 
-  let firstPromptResolved = false;
-  const firstPrompt = session.prompt("check two frames").then(() => { firstPromptResolved = true; });
+  // First user prompt (with tool calls): NO prior user turn to compact yet -> 0 compaction_start.
+  await session.prompt("check two frames");
+  assert.equal(beforeCompactCount, 0, "single user interaction with tool calls must not trigger settle compaction");
+
+  // Second user prompt: prior turn now has reclaimable history -> triggers serialized slow compaction!
+  let secondPromptResolved = false;
+  const secondPrompt = session.prompt("follow-up with prior history").then(() => { secondPromptResolved = true; });
   await Promise.race([
     hookEntered,
-    firstPrompt.then(() => { throw new Error("firstPrompt resolved before session_before_compact fired"); }),
+    secondPrompt.then(() => { throw new Error("secondPrompt resolved before session_before_compact fired"); }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error("timed out waiting for slow compaction hook")), 5_000).unref()),
   ]);
-  assert.equal(firstPromptResolved, false, "prompt() MUST NOT return while agent_settled compaction is still running");
+  assert.equal(secondPromptResolved, false, "prompt() MUST NOT return while agent_settled compaction is still running");
   assert.equal(session.isCompacting, true);
   releaseSlowHook();
-  await firstPrompt;
+  await secondPrompt;
   assert.equal(session.isCompacting, false, "compaction must be fully cleared when prompt() returns");
 
-  // Immediate second prompt() MUST succeed without 'Cannot submit a prompt while compaction is in progress'.
-  await session.prompt("follow-up right after settle");
-  assert.equal(seenBodies.length, 4);
+  // Immediate third prompt() MUST succeed without 'Cannot submit a prompt while compaction is in progress'.
+  await session.prompt("third prompt immediately after settle");
+  assert.equal(seenBodies.length, 5);
 
   const body2 = JSON.stringify(seenBodies[1]);
   const body3 = JSON.stringify(seenBodies[2]);
@@ -472,13 +503,94 @@ test("standalone native Pi extension works end-to-end: preserves turn_end drafts
   assert.ok(body3.includes(IMG_B), "turn 3 kept unread f2.png");
 
   const customEntries = sessionManager.getBranch().filter((e) => e.type === "custom" && e.customType === "earlier-ext");
-  assert.equal(customEntries.length, 4, "earlier turn_end drafts preserved across all turns");
+  assert.equal(customEntries.length, 5, "earlier turn_end drafts preserved across all turns");
 
   const reopened = SessionManager.open(sessionPath, dir, dir);
   assert.ok(JSON.stringify(reopened.buildSessionProjection().messages).includes("[image omitted: frames/f1.png — re-read if needed]"));
 
-  assert.equal(beforeCompactCount, 2, "compaction triggered cleanly on settle and respected veto");
+  assert.equal(beforeCompactCount, 2, "compaction triggered cleanly on settle after prior turns exist and respected veto");
   assert.equal(sessionManager.getBranch().filter((e) => e.type === "compaction").length, 0);
+  session.dispose();
+});
+
+test("undelivered image A survives across two consecutive turns and disk reopens under maxPerRequest=1, and headless overflow emits observable warning", async (t) => {
+  const server = await startMagpieServer();
+  const dir = mkdtempSync(join(tmpdir(), "paco-req-budget-undeliv-"));
+  t.after(async () => {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  });
+
+  const seenBodies = [];
+  server.state.inferenceHandler = (_req, res, body) => {
+    seenBodies.push(body);
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.end(sseText(body.model, `m_${seenBodies.length}`, "OK"));
+  };
+
+  const sessionPath = join(dir, "session.jsonl");
+  const settingsManager = SettingsManager.inMemory({ images: { autoResize: false }, compaction: { enabled: false } });
+  const sessionManager = SessionManager.open(sessionPath, dir, dir);
+  const warnings = [];
+
+  const loader = new DefaultResourceLoader({
+    cwd: dir,
+    agentDir: dir,
+    settingsManager,
+    noExtensions: true,
+    noSkills: true,
+    noPromptTemplates: true,
+    noThemes: true,
+    extensionFactories: [
+      (pi) => { pi.registerProvider(createMagpieProvider(server.baseUrl)); },
+      createRequestBudgetExtension({
+        resolveLimits: () => ({ maxRequestBytes: 18_000, maxImagesPerRequest: 1, source: "model" }),
+        onNotice: (msg, level) => { if (level === "warning") warnings.push(msg); },
+      }),
+    ],
+  });
+  await loader.reload();
+
+  const { session } = await createAgentSession({
+    cwd: dir,
+    agentDir: dir,
+    resourceLoader: loader,
+    sessionManager,
+    settingsManager,
+  });
+  await session.modelRuntime.refresh({ allowNetwork: true });
+  await session.setModel(session.modelRuntime.getModel("magpie", "claude/claude-opus-test"));
+
+  // Turn 1: submit A and B under maxPerRequest=1 -> HTTP sends ONLY B; reopen preserves undelivered A!
+  await session.prompt("turn 1", {
+    images: [
+      { type: "image", data: IMG_A, mimeType: "image/png" },
+      { type: "image", data: IMG_B, mimeType: "image/png" },
+    ],
+  });
+  const body1 = JSON.stringify(seenBodies[0]);
+  assert.ok(!body1.includes(IMG_A), "turn 1 omitted A to stay within maxPerRequest=1");
+  assert.ok(body1.includes(IMG_B), "turn 1 delivered B");
+  const reopen1 = JSON.stringify(SessionManager.open(sessionPath, dir, dir).buildSessionProjection().messages);
+  assert.ok(reopen1.includes(IMG_A), "reopen after turn 1 preserves undelivered A");
+  assert.ok(!reopen1.includes(IMG_B), "reopen after turn 1 cleared delivered B");
+
+  // Turn 2: submit C -> HTTP sends ONLY C; reopen MUST STILL preserve undelivered A!
+  await session.prompt("turn 2", {
+    images: [{ type: "image", data: IMG_C, mimeType: "image/png" }],
+  });
+  const body2 = JSON.stringify(seenBodies[1]);
+  assert.ok(!body2.includes(IMG_A), "turn 2 did not send A");
+  assert.ok(body2.includes(IMG_C), "turn 2 delivered C");
+  const reopen2 = JSON.stringify(SessionManager.open(sessionPath, dir, dir).buildSessionProjection().messages);
+  assert.ok(reopen2.includes(IMG_A), "reopen after turn 2 MUST STILL preserve never-delivered A");
+  assert.ok(!reopen2.includes(IMG_C), "reopen after turn 2 cleared delivered C");
+
+  // Turn 3: un-reducible 30KB pure user prompt still emits observable warning in headless mode!
+  const beforeWarnings = warnings.length;
+  await session.prompt("Q".repeat(30_000));
+  assert.ok(warnings.length > beforeWarnings, "headless overflow must emit warning notice");
+  assert.match(warnings[warnings.length - 1], /exceeds provider budget/);
   session.dispose();
 });
 
