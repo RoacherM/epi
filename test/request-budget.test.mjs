@@ -594,6 +594,78 @@ test("undelivered image A survives across two consecutive turns and disk reopens
   session.dispose();
 });
 
+test("imageFingerprint uses full SHA-256 (same-size/same-header images never collide) and downstream context filter prevents false turn_end erasure", async (t) => {
+  // Two identical-length base64 payloads with identical 64-byte head and tail, differing only in middle.
+  const head = "A".repeat(80);
+  const tail = "Z".repeat(80);
+  const imgRed = `${head}${"R".repeat(200)}${tail}`;
+  const imgGreen = `${head}${"G".repeat(200)}${tail}`;
+  assert.notEqual(
+    imageFingerprint({ type: "image", data: imgRed, mimeType: "image/png" }),
+    imageFingerprint({ type: "image", data: imgGreen, mimeType: "image/png" }),
+    "SHA-256 fingerprint must distinguish identical-length images with matching head/tail",
+  );
+
+  // Downstream context handler strips an image after request-budget runs -> turn_end must NOT erase it.
+  const server = await startMagpieServer();
+  const dir = mkdtempSync(join(tmpdir(), "paco-req-budget-downstream-"));
+  t.after(async () => {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  });
+  server.state.inferenceHandler = (_req, res, body) => {
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.end(sseText(body.model, "m_ds", "OK"));
+  };
+  const sessionPath = join(dir, "session.jsonl");
+  const settingsManager = SettingsManager.inMemory({ images: { autoResize: false }, compaction: { enabled: false } });
+  const sessionManager = SessionManager.open(sessionPath, dir, dir);
+  const loader = new DefaultResourceLoader({
+    cwd: dir,
+    agentDir: dir,
+    settingsManager,
+    noExtensions: true,
+    noSkills: true,
+    noPromptTemplates: true,
+    noThemes: true,
+    extensionFactories: [
+      (pi) => { pi.registerProvider(createMagpieProvider(server.baseUrl)); },
+      createRequestBudgetExtension({
+        resolveLimits: () => ({ maxRequestBytes: 4_000, maxImagesPerRequest: 10, source: "model" }),
+      }),
+      // Registered AFTER request-budget: strips all images before context_with_system.
+      (pi) => {
+        pi.on("context", (event) => ({
+          messages: event.messages.map((m) => (
+            Array.isArray(m.content)
+              ? { ...m, content: m.content.filter((b) => b.type !== "image") }
+              : m
+          )),
+        }));
+      },
+    ],
+  });
+  await loader.reload();
+  const { session } = await createAgentSession({
+    cwd: dir,
+    agentDir: dir,
+    resourceLoader: loader,
+    sessionManager,
+    settingsManager,
+  });
+  await session.modelRuntime.refresh({ allowNetwork: true });
+  await session.setModel(session.modelRuntime.getModel("magpie", "claude/claude-opus-test"));
+
+  await session.prompt("filtered downstream", {
+    images: [{ type: "image", data: IMG_A, mimeType: "image/png" }],
+  });
+  const edits = sessionManager.getBranch().filter((e) => e.type === "context_edit");
+  assert.equal(edits.length, 0, "downstream-filtered image must not be persistently erased by turn_end");
+  const reopened = JSON.stringify(SessionManager.open(sessionPath, dir, dir).buildSessionProjection().messages);
+  assert.ok(reopened.includes(IMG_A), "original image remains intact in reopened projection");
+  session.dispose();
+});
+
 test("agent_settled respects compaction.enabled=false, skips single-turn zero-reclaimable spikes, and avoids spurious compaction after image cleanup", async (t) => {
   const server = await startMagpieServer();
   const dir = mkdtempSync(join(tmpdir(), "paco-req-budget-settle-"));

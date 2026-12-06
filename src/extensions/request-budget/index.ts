@@ -72,7 +72,6 @@ export interface RequestBudgetOptions extends RequestBudgetThresholds {
 }
 
 const DEFAULT_MIN_RECLAIMABLE_RATIO = 0.2;
-const VIRTUAL_MODEL_API = "pi-virtual";
 
 function isDisabledByEnv(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.PACO_REQUEST_BUDGET === "0" || env.PI_REQUEST_BUDGET === "0";
@@ -123,43 +122,21 @@ function isAutoCompactionEnabled(pi: ExtensionAPI): boolean {
   return pi.getSettings()?.compaction?.enabled !== false;
 }
 
-/** For a virtual model (`api === "pi-virtual"`) without explicit inputLimits, resolve the latest
- * known physical response model from the conversation so subsequent turns enforce its limits. */
-function resolveEffectiveModel(
-  ctx: ExtensionContext,
-  messages: readonly AgentMessage[],
-): ExtensionContext["model"] {
-  const model = ctx.model;
-  if (model === undefined || model.api !== VIRTUAL_MODEL_API || model.inputLimits !== undefined) {
-    return model;
-  }
-  const registry = ctx.modelRegistry;
-  if (typeof registry?.find !== "function") return model;
-  for (let i = messages.length - 1; i >= 0; i -= 1) {
-    const msg = messages[i] as { role?: string; stopReason?: string; provider?: string; model?: string };
-    if (msg.role !== "assistant" || msg.stopReason === "error" || msg.stopReason === "aborted") continue;
-    if (typeof msg.provider === "string" && typeof msg.model === "string") {
-      const physical = registry.find(msg.provider, msg.model);
-      if (physical !== undefined && physical.api !== VIRTUAL_MODEL_API) return physical;
-    }
-  }
-  return model;
-}
-
+/** Resolve effective limits for the active model. Virtual models (`api === "pi-virtual"`) only
+ * activate when they declare explicit `inputLimits` or the host provides `options.resolveLimits`,
+ * avoiding stale caps when a router switches physical targets across turns. */
 function resolveForContext(
   pi: ExtensionAPI,
   ctx: ExtensionContext,
   options: RequestBudgetOptions,
-  messages: readonly AgentMessage[],
 ) {
-  const effectiveModel = resolveEffectiveModel(ctx, messages);
-  const limits = (options.resolveLimits ?? resolveEffectiveInputLimits)(effectiveModel);
+  const limits = (options.resolveLimits ?? resolveEffectiveInputLimits)(ctx.model);
   if (limits === undefined) return undefined;
   const budget = computeBudget(limits, options);
   const measureOptions: MeasureOptions = {
     systemPromptBytes: estimateSystemPromptBytes(ctx.getSystemPrompt()),
     toolSchemaBytes: estimateToolSchemaBytes(activeToolCount(pi)),
-    groupToolResults: groupsConsecutiveToolResults(effectiveModel),
+    groupToolResults: groupsConsecutiveToolResults(ctx.model),
   };
   return { limits, budget, measureOptions };
 }
@@ -214,8 +191,7 @@ function mountRequestBudget(pi: ExtensionAPI, options: RequestBudgetOptions = {}
 
   pi.on("turn_end", (event, ctx) => {
     lastTurnOutcome = event.outcome;
-    const contextMessages = event.context.contextEntries.flatMap((entry) => entry.messages);
-    const resolved = resolveForContext(pi, ctx, options, contextMessages);
+    const resolved = resolveForContext(pi, ctx, options);
     if (resolved === undefined) return undefined;
     const persistedIds = new Set(ctx.sessionManager.getBranch().map((entry) => entry.id));
     const result = buildTurnEndImageEdits(event, persistedIds, resolved.budget, {
@@ -236,17 +212,21 @@ function mountRequestBudget(pi: ExtensionAPI, options: RequestBudgetOptions = {}
   });
 
   pi.on("context", (event, ctx) => {
-    const resolved = resolveForContext(pi, ctx, options, event.messages);
-    if (resolved === undefined) {
-      for (const fp of collectImageFingerprints(event.messages)) deliveredFingerprints.add(fp);
-      return undefined;
-    }
+    const resolved = resolveForContext(pi, ctx, options);
+    if (resolved === undefined) return undefined;
     const reduced = reduceCanonicalContext(event.messages, resolved.budget, resolved.measureOptions);
-    const sentMessages = reduced.changed ? reduced.messages : event.messages;
-    for (const fp of collectImageFingerprints(sentMessages)) deliveredFingerprints.add(fp);
     if (!reduced.changed && !reduced.stillOverHardLimit) return undefined;
     emitNotice(ctx, options, formatContextNotice(reduced), "warning");
     return reduced.changed ? { messages: reduced.messages } : undefined;
+  });
+
+  // Record positively delivered image hashes AFTER all `context` handlers (including downstream
+  // filters) have run so images removed by later extensions are never marked as seen on turn_end.
+  pi.on("context_with_system", (event) => {
+    for (const fp of collectImageFingerprints(event.messages)) {
+      deliveredFingerprints.add(fp);
+    }
+    return undefined;
   });
 
   if (options.compactOnSettle !== false) {
@@ -257,7 +237,7 @@ function mountRequestBudget(pi: ExtensionAPI, options: RequestBudgetOptions = {}
       const leaf = branch[branch.length - 1];
       if (!leaf || leaf.type === "compaction" || leaf.id === lastCompactedLeafId) return;
       const messages = ctx.sessionManager.buildSessionProjection().messages;
-      const resolved = resolveForContext(pi, ctx, options, messages);
+      const resolved = resolveForContext(pi, ctx, options);
       if (resolved === undefined || resolved.budget.softBytes === undefined || resolved.budget.maxRequestBytes === undefined) {
         return;
       }

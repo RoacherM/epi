@@ -1,6 +1,7 @@
 // Canonical message byte and image accounting without serializing Pi-only metadata (usage,
 // timestamps, tool details) or mis-measuring Uint8Array image buffers. Covers Pi's visible
 // summary/bashExecution message shapes as well as provider thought/text signatures.
+import { createHash } from "node:crypto";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ProjectedSessionEntry } from "@earendil-works/pi-coding-agent";
 
@@ -221,9 +222,9 @@ export function imageFingerprint(block: unknown): string | undefined {
   if (typeof block !== "object" || block === null) return undefined;
   const img = block as { type?: unknown; data?: unknown; mimeType?: unknown };
   if (img.type !== "image" || typeof img.data !== "string") return undefined;
-  const head = img.data.slice(0, 48);
-  const tail = img.data.length > 48 ? img.data.slice(-16) : "";
-  return `${typeof img.mimeType === "string" ? img.mimeType : ""}:${img.data.length}:${head}:${tail}`;
+  const mime = typeof img.mimeType === "string" ? img.mimeType : "";
+  const digest = createHash("sha256").update(mime).update("\0").update(img.data).digest("base64url");
+  return `${mime}:${img.data.length}:${digest}`;
 }
 
 function extractFileReadCall(block: unknown): { readonly id: string; readonly path: string } | undefined {
