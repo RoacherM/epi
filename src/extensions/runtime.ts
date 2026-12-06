@@ -359,7 +359,9 @@ function showStartupUpdateNotice(
     }
   };
   show(updateNotice(readUpdateCache(pacoHome), currentVersion));
-  void refreshUpdateCache({ pacoHome }).then((cache) => show(updateNotice(cache, currentVersion)));
+  void refreshUpdateCache({ pacoHome })
+    .then((cache) => show(updateNotice(cache, currentVersion)))
+    .catch(() => undefined);
 }
 
 function reloadAssemblyState(

@@ -12,8 +12,8 @@ export interface HostSurface {
   readonly tui: TUI;
   readonly theme: Theme;
   /** Put a component where the editor is and focus it (or `focus`, for a component whose own
-   * keyboard handling lives on a child); returns a function restoring the editor. */
-  takeEditorSlot(component: Component, focus?: Component): () => void;
+   * keyboard handling lives on a child); returns a function restoring the previous slot/editor. */
+  takeEditorSlot(component: Component, focus?: Component, onDismiss?: () => void): () => void;
   setHeader(component: Component | undefined): void;
   setFooter(component: Component | undefined): void;
   setWidget(key: string, component: Component | undefined, placement: "aboveEditor" | "belowEditor"): void;
@@ -38,6 +38,16 @@ export interface HostSurface {
  * restores the built-in default. */
 export interface PacoExtensionUIContext extends ExtensionUIContext {
   setStatusLine(format: StatusLineFormatter | undefined): void;
+  /** Drop live input listeners, overlays, and custom components when a session ends or reloads (F20). */
+  reset(): void;
+}
+
+function disposeComponent(component: Component | undefined): void {
+  if (component === undefined) return;
+  const disposable = component as { dispose?: unknown };
+  if (typeof disposable.dispose === "function") {
+    try { (disposable as { dispose(): void }).dispose(); } catch { /* best effort */ }
+  }
 }
 
 function unsupported(surface: HostSurface, member: string): void {
@@ -45,6 +55,8 @@ function unsupported(surface: HostSurface, member: string): void {
 }
 
 export function createExtensionUIContext(surface: HostSurface): PacoExtensionUIContext {
+  const inputDisposers = new Set<() => void>();
+  const activeCustom = new Set<() => void>();
   const ui: PacoExtensionUIContext = {
     select: (title, options, opts) => selectInEditorSlot(surface, title, options, opts),
     confirm: (title, message, opts) => confirmInEditorSlot(surface, title, message, opts),
@@ -52,7 +64,15 @@ export function createExtensionUIContext(surface: HostSurface): PacoExtensionUIC
       dialog<string | undefined>(surface, (done) => new ExtensionInputComponent(title, placeholder, done, () => done(undefined)), undefined, opts),
     editor: (title, prefill) => editInEditorSlot(surface, title, prefill),
     notify: (message, type) => surface.notify(message, type ?? "info"),
-    onTerminalInput: (handler) => surface.tui.addInputListener(handler),
+    onTerminalInput: (handler) => {
+      const dispose = surface.tui.addInputListener(handler);
+      const wrapped = () => {
+        if (!inputDisposers.delete(wrapped)) return;
+        dispose();
+      };
+      inputDisposers.add(wrapped);
+      return wrapped;
+    },
     setStatus: (key, text) => surface.setStatus(key, text),
     setStatusLine: (format) => surface.setStatusLine(format),
     setWorkingMessage: (message) => surface.setWorking({ message }),
@@ -80,28 +100,59 @@ export function createExtensionUIContext(surface: HostSurface): PacoExtensionUIC
     setHeader: (factory) => surface.setHeader(factory === undefined ? undefined : factory(surface.tui, surface.theme)),
     setTitle: (title) => surface.setTitle(title),
     custom: (factory, options) =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
         let finished = false;
         let finish: (() => void) | undefined;
-        const component = factory(surface.tui, surface.theme, piTui.getKeybindings() as never, (result) => {
+        let mounted: Component | undefined;
+        const cleanup = () => {
+          activeCustom.delete(forceClose);
+          finish?.();
+          finish = undefined;
+          disposeComponent(mounted);
+          mounted = undefined;
+        };
+        const complete = (result: unknown) => {
           if (finished) return;
           finished = true;
-          finish?.();
-          resolve(result);
-        });
-        void Promise.resolve(component).then((resolved) => {
-          // done() may run before the component is mounted; mounting it then would wedge the editor slot.
+          cleanup();
+          resolve(result as never);
+        };
+        const fail = (error: unknown) => {
           if (finished) return;
+          finished = true;
+          cleanup();
+          reject(error);
+        };
+        const forceClose = () => complete(undefined);
+        activeCustom.add(forceClose);
+        let component: Component | Promise<Component>;
+        try {
+          component = factory(surface.tui, surface.theme, piTui.getKeybindings() as never, complete);
+        } catch (error) {
+          fail(error);
+          return;
+        }
+        void Promise.resolve(component).then((resolved) => {
+          // done() or reset() may run before the component is mounted; mounting it then would wedge the editor slot.
+          if (finished) {
+            disposeComponent(resolved);
+            return;
+          }
+          mounted = resolved;
           if (options?.overlay) {
             const overlayOptions = typeof options.overlayOptions === "function" ? options.overlayOptions() : options.overlayOptions;
             const handle = surface.tui.showOverlay(resolved, overlayOptions);
             options.onHandle?.(handle);
             finish = () => handle.hide();
           } else {
-            finish = surface.takeEditorSlot(resolved);
+            finish = surface.takeEditorSlot(resolved, undefined, forceClose);
           }
-        });
+        }, fail);
       }),
+    reset: () => {
+      for (const dispose of [...inputDisposers]) dispose();
+      for (const close of [...activeCustom]) close();
+    },
     pasteToEditor: (text) => surface.setEditorText(surface.getEditorText() + text),
     setEditorText: (text) => surface.setEditorText(text),
     getEditorText: () => surface.getEditorText(),

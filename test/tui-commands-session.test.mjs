@@ -264,3 +264,49 @@ test("/reload re-runs extension factories, refreshes the command list, and keeps
   assert.match(marks.afterReloadReply.slice(marks.dropdownAfter.length), /ECHO:after reload/);
   assert.match(out, /EXIT=0/);
 });
+
+test("session lifecycle refuses concurrent /new, preserves prompt during transition, and drops old onTerminalInput listeners (F20)", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "paco-f20-lifecycle-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const logPath = join(dir, "events.log");
+  const extPath = join(dir, "lifecycle-probe.mjs");
+  writeFileSync(extPath, `
+import { appendFileSync } from "node:fs";
+let counter = 0;
+export default function (pi) {
+  counter += 1;
+  const inst = counter;
+  pi.on("session_start", (_e, ctx) => {
+    appendFileSync(${JSON.stringify(logPath)}, "start inst=" + inst + "\\n");
+    ctx.ui.onTerminalInput((data) => {
+      if (data === "Z") appendFileSync(${JSON.stringify(logPath)}, "key inst=" + inst + "\\n");
+      return undefined;
+    });
+  });
+  pi.on("session_shutdown", async (e) => {
+    appendFileSync(${JSON.stringify(logPath)}, "shutdown inst=" + inst + " reason=" + e.reason + "\\n");
+    if (e.reason === "new") await new Promise((r) => setTimeout(r, 300));
+  });
+}
+`);
+  const { text: out, marks } = runApp(t, [extPath], [
+    ["waitReady"],
+    // Trigger /new (takes ~300ms in session_shutdown), immediately send a second /new AND a draft prompt:
+    ["type", "/new"], ["key", "enter"], ["wait", 50],
+    ["type", "/new"], ["key", "enter"], ["wait", 50],
+    ["type", "kept draft"], ["key", "enter"], ["wait", 500], ["mark", "afterFirstNew"],
+    // Clear draft, run a second clean /new, then press Z once and verify only ONE instance sees it:
+    ["key", "ctrl+c"], ["wait", 50],
+    ["type", "/new"], ["key", "enter"], ["wait", 500], ["mark", "afterSecondNew"],
+    ["type", "Z"], ["wait", 100],
+    ["key", "ctrl+c"], ["wait", 50], ["key", "ctrl+d"],
+  ]);
+  assert.match(out, /EXIT=0/);
+  assert.match(marks.afterFirstNew, /Session transition is in progress/);
+  assert.match(marks.afterFirstNew, /kept draft/);
+  const events = readFileSync(logPath, "utf8").trim().split("\n");
+  // inst=1 shut down ONCE (not twice), no orphan inst=2 without shutdown, and Z hit only the active inst=3!
+  assert.equal(events.filter((l) => l === "shutdown inst=1 reason=new").length, 1, `events: ${events.join(", ")}`);
+  assert.equal(events.filter((l) => l.startsWith("key ")).length, 1, `stale onTerminalInput listener leaked: ${events.join(", ")}`);
+  assert.equal(events.filter((l) => l === "key inst=3").length, 1, `events: ${events.join(", ")}`);
+});

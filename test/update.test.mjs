@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -294,4 +294,29 @@ export default function (pi) {
     timeout: 60_000,
   });
   assert.deepEqual(JSON.parse(readFileSync(out, "utf8")), { skip: "1" });
+});
+
+test("refreshUpdateCache tolerates null JSON cache and unwritable cache directory without throwing (F02)", async (t) => {
+  const home = tempHome(t);
+  writeFileSync(join(home, "update-check.json"), "null\n");
+  assert.equal(readUpdateCache(home), undefined);
+
+  const day0 = new Date("2026-10-01T00:00:00Z");
+  const first = await refreshUpdateCache({ pacoHome: home, now: day0, fetchImpl: releaseFetch("v0.2.0") });
+  assert.equal(first.latestVersion, "0.2.0");
+
+  // Unwritable path (file where directory is expected): must resolve cleanly instead of rejecting.
+  const fileAsDir = join(home, "not-a-dir");
+  writeFileSync(fileAsDir, "block");
+  const blocked = await refreshUpdateCache({ pacoHome: join(fileAsDir, "sub"), now: day0, fetchImpl: releaseFetch("v0.2.1") });
+  assert.equal(blocked.latestVersion, "0.2.1");
+
+  if (process.platform !== "win32" && process.getuid?.() !== 0) {
+    const roDir = join(home, "ro-home");
+    mkdirSync(roDir);
+    chmodSync(roDir, 0o500);
+    t.after(() => { try { chmodSync(roDir, 0o700); } catch {} });
+    const roResult = await refreshUpdateCache({ pacoHome: roDir, now: day0, fetchImpl: releaseFetch("v0.2.2") });
+    assert.equal(roResult.latestVersion, "0.2.2");
+  }
 });

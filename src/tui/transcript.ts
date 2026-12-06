@@ -15,6 +15,7 @@ import { BlockInspectorOverlay, type InspectTarget } from "./buffer/inspector.js
 import { fit, formatDuration, messageText, UserMessageBlock } from "./chrome.js";
 import { writeClipboardText } from "./clipboard.js";
 import { rewritePiText } from "../pi-output.js";
+import { sanitizeTerminalText } from "../terminal-sanitize.js";
 import { imageLabelNumbers } from "./paste-chips.js";
 import { piTui } from "./pi-tui.js";
 import type { SpineMember } from "./spine.js";
@@ -207,6 +208,7 @@ export class Transcript {
   setThinkingExpanded(expanded: boolean): void {
     this.thinkingExpanded = expanded;
     for (const block of this.assistantBlocks) block.setGlobalExpanded(expanded);
+    this.groupedMessages.invalidate();
   }
 
   /**
@@ -215,8 +217,9 @@ export class Transcript {
    */
   notice(text: string, tone: "info" | "warning" | "error" = "info"): void {
     const color = tone === "error" ? "error" : tone === "warning" ? "warning" : "muted";
-    // Every notice passes here, including Pi's errors ("No API key found for ...", dogfood D55).
-    this.add(new piTui.Text(this.theme.fg(color, rewritePiText(text)), 1, 0), true, false);
+    // Every notice passes here, including Pi's errors ("No API key found for ...", dogfood D55)
+    // and remote changelog/extension messages (F05).
+    this.add(new piTui.Text(this.theme.fg(color, rewritePiText(sanitizeTerminalText(text))), 1, 0), true, false);
     this.tui.requestRender();
   }
 

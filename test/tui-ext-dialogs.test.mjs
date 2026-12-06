@@ -93,3 +93,20 @@ test("a dialog closed by its timeout gives the prompt its keys back (e2e K1: Shi
   assert.match(after(marks, "closed", "cycled"), /thinker \(high\)/);
   assert.match(after(marks, "cycled", "pasted"), /❯ PASTED-AFTER-DIALOG/);
 });
+
+test("concurrent editor-slot dialogs stack and settle both promises instead of stranding the first (F20)", (t) => {
+  const { marks } = runApp(t, [
+    ["waitReady"], ["mark", "start"],
+    ["type", "/ask-stacked"], ["key", "enter"], ["waitFor", "STACK-B"], ["mark", "topOpen"],
+    // Dismiss STACK-B (Esc -> false): STACK-A must reappear on top.
+    ["key", "esc"], ["waitFor", "STACK-A"], ["mark", "secondOpen"],
+    // Accept STACK-A (Enter -> true): Promise.all settles with [true, false].
+    ["key", "enter"], ["waitFor", "ask-stacked result: [true,false]"], ["mark", "settled"],
+    ["type", "back"], ["wait", 150], ["mark", "editorBack"],
+    ["key", "ctrl+c"], ["wait", 100], ["key", "ctrl+d"],
+  ]);
+  assert.match(after(marks, "start", "topOpen"), /STACK-B/);
+  assert.match(after(marks, "topOpen", "secondOpen"), /STACK-A/);
+  assert.match(after(marks, "secondOpen", "settled"), /ask-stacked result: \[true,false\]/);
+  assert.match(after(marks, "settled", "editorBack"), /❯ back/);
+});

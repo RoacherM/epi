@@ -8,8 +8,9 @@ import { piTui } from "./pi-tui.js";
 /** The part of HostSurface / CommandHost a dialog needs. */
 interface EditorSlotHost {
   readonly tui: TUI;
-  /** Shows `component` in the editor slot; the returned function gives the editor back, focus included. */
-  takeEditorSlot(component: Component): () => void;
+  /** Shows `component` in the editor slot; the returned function gives the editor back, focus included.
+   * `onDismiss` (optional) runs if the host force-closes the slot during a session transition. */
+  takeEditorSlot(component: Component, focus?: Component, onDismiss?: () => void): () => void;
 }
 
 type DialogOptions = { signal?: AbortSignal; timeout?: number } | undefined;
@@ -42,7 +43,7 @@ export function dialog<T>(
     }
     options?.signal?.addEventListener("abort", onAbort, { once: true });
     if (options?.timeout !== undefined) timer = setTimeout(onAbort, options.timeout);
-    restore = host.takeEditorSlot(build(done));
+    restore = host.takeEditorSlot(build(done), undefined, onAbort);
   });
 }
 

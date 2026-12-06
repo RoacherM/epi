@@ -10,7 +10,7 @@ import { pad } from "./draw.js";
 import { diffTexts, displayLines, type FileDiff } from "./diff.js";
 import type { ReviewNote, ReviewNoteStore } from "./notes.js";
 import { applyMotion, type Motion, MotionKeys } from "../../tui/buffer/motion-keys.js";
-import { Finder, LinePrompt } from "../../tui/buffer/search.js";
+import { Finder, LinePrompt, printable } from "../../tui/buffer/search.js";
 import type { ReviewFile, ReviewSourceKind } from "./source.js";
 
 const { matchesKey, truncateToWidth, visibleWidth } = piTui;
@@ -513,7 +513,7 @@ export class ReviewPage {
   }
 
   private plainRow(row: DisplayRow): string {
-    if (row.kind === "header") return `${row.file.path}`;
+    if (row.kind === "header") return printable(row.file.path);
     if (row.kind === "note" || row.kind === "annotation") return row.text;
     if (row.kind === "gap") return `${row.gapCount} unchanged lines`;
     return row.text;
@@ -535,7 +535,9 @@ export class ReviewPage {
     const notes = this.options.notes.forPath(file.source, file.path).length;
     const mark = STATUS_MARK[file.status];
     const arrow = collapsed ? "▸" : "▾";
-    const name = `${arrow} ${mark}  ${file.path}${file.oldPath !== undefined ? `  (from ${file.oldPath})` : ""}`;
+    const safePath = printable(file.path);
+    const safeOldPath = file.oldPath === undefined ? undefined : printable(file.oldPath);
+    const name = `${arrow} ${mark}  ${safePath}${safeOldPath !== undefined ? `  (from ${safeOldPath})` : ""}`;
     const right = `${th.fg("toolDiffAdded", `+${stats.added}`)} ${th.fg("toolDiffRemoved", `-${stats.removed}`)}${read ? th.fg("success", "  ✓ read") : ""}${notes > 0 ? th.fg("warning", `  ${notes} note${notes === 1 ? "" : "s"}`) : ""} `;
     const gap = Math.max(1, width - visibleWidth(name) - visibleWidth(right));
     const body = `${name}${" ".repeat(gap)}${right}`;

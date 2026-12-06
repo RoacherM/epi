@@ -7,6 +7,7 @@
 import type { AgentToolResult, ToolRenderers as PiToolRenderers, Theme, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { Component, TuiMouseEvent, TuiMouseEventResult } from "@earendil-works/pi-tui";
 
+import { sanitizeTerminalLine } from "../../terminal-sanitize.js";
 import type { InspectTarget } from "../buffer/inspector.js";
 import { GLYPHS, type MarkerState, paintMarker, takePhase } from "../glyphs.js";
 import { piTui } from "../pi-tui.js";
@@ -116,7 +117,7 @@ function unwrap(context: ToolRenderContext): ToolRenderContext {
 }
 
 function fallbackCall(toolName: string, theme: Theme): Component {
-  return new piTui.Text(theme.fg("toolTitle", theme.bold(toolName)), 0, 0);
+  return new piTui.Text(theme.fg("toolTitle", theme.bold(sanitizeTerminalLine(toolName))), 0, 0);
 }
 
 function hasMalformedContent(result: AgentToolResult<unknown>): boolean {

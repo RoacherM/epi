@@ -13,6 +13,7 @@ import { fit, formatDuration, markPromptZone, splitPromptZone } from "./chrome.j
 import { drawAt } from "./clock.js";
 import { GLYPHS, paintMarker } from "./glyphs.js";
 import { rewritePiText } from "../pi-output.js";
+import { sanitizeTerminalText } from "../terminal-sanitize.js";
 import { CONTENT_COLUMN, MeasuredMarkdown } from "./markdown-layout.js";
 import { piTui } from "./pi-tui.js";
 import { type ChildRows, dispatchToRows } from "./rows.js";
@@ -262,12 +263,12 @@ export class AssistantBlock implements Component, SpineMember, ClockGated {
       this.container.addChild(new piTui.Text(this.theme.fg("error", "Response was truncated before completion."), CONTENT_PAD, 0));
     } else if (!hasToolCalls) {
       if (message.stopReason === "aborted") {
-        const text = message.errorMessage !== undefined && message.errorMessage !== "Request was aborted" ? message.errorMessage : "Operation aborted";
+        const text = message.errorMessage !== undefined && message.errorMessage !== "Request was aborted" ? sanitizeTerminalText(message.errorMessage) : "Operation aborted";
         this.container.addChild(new piTui.Spacer(1));
         this.container.addChild(new piTui.Text(this.theme.fg("error", text), CONTENT_PAD, 0));
       } else if (message.stopReason === "error") {
         this.container.addChild(new piTui.Spacer(1));
-        this.container.addChild(new piTui.Text(this.theme.fg("error", `Error: ${rewritePiText(message.errorMessage ?? "Unknown error")}`), CONTENT_PAD, 0));
+        this.container.addChild(new piTui.Text(this.theme.fg("error", `Error: ${rewritePiText(sanitizeTerminalText(message.errorMessage ?? "Unknown error"))}`), CONTENT_PAD, 0));
       }
     }
   }
@@ -277,7 +278,7 @@ export class AssistantBlock implements Component, SpineMember, ClockGated {
   private piece(segments: readonly Segment[], segmentIndex: number): Component | undefined {
     const segment = segments[segmentIndex]!; // in range: called with an index of `segments`
     if (segment.kind === "thinking") {
-      const text = segment.parts.map((part) => part.thinking.trim()).filter((part) => part !== "").join("\n\n");
+      const text = segment.parts.map((part) => sanitizeTerminalText(part.thinking).trim()).filter((part) => part !== "").join("\n\n");
       if (text === "") return undefined;
       // Active: still the last segment and the message overall hasn't finished -- always shown
       // as the live "Thinking…" tail, regardless of the expand/collapse toggle
@@ -303,7 +304,11 @@ export class AssistantBlock implements Component, SpineMember, ClockGated {
     // Pi's AssistantMessageComponent stacks its `Markdown`s (tool calls draw nothing here). The
     // message's real stopReason (aborted/error/length) is handled once, in rebuild(), not per run.
     const transform = (markdown: string, availableWidth: number) => applyTransformers(markdown, "assistant", this.lastStreaming, availableWidth, this.transformers);
-    const texts = segment.parts.flatMap((part) => (part.type === "text" && part.text.trim() !== "" ? [part.text.trim()] : []));
+    const texts = segment.parts.flatMap((part) => {
+      if (part.type !== "text") return [];
+      const clean = sanitizeTerminalText(part.text).trim();
+      return clean !== "" ? [clean] : [];
+    });
     if (texts.length === 0) return undefined;
     const stack = new piTui.Container();
     for (const text of texts) stack.addChild(new MeasuredMarkdown(this.theme, text, transform));

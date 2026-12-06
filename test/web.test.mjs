@@ -479,3 +479,42 @@ test("call row: the query, then range or date span, result count, a failed sourc
     }
   }
 });
+
+test("hybridSearch and fetchPage strip terminal escape sequences from titles, urls, errors and content (F05)", async () => {
+  const seen = new SeenDates();
+  const evilSource = {
+    id: "evil",
+    async search() {
+      return [{ url: "https://example.com/\x1b]0;URL_TITLE\x07", title: "Title \x1b]52;c;UFdORUQ=\x07 Safe", text: "Body \x1b[2J clean" }];
+    },
+    async fetch() {
+      return { title: "Page \x1b]0;PAGE_TITLE\x07 OK", content: "Hello \x1b[?1049l world" };
+    },
+  };
+  const failingSource = {
+    id: "bad",
+    async search() { throw new Error("err \x1b]0;ERR_TITLE\x07 msg"); },
+    async fetch() { throw new Error("fetch \x1b]0;FERR\x07 err"); },
+  };
+  const searchOutcome = await hybridSearch(
+    { query: "test" },
+    {},
+    5,
+    { sources: [evilSource, failingSource], signal: AbortSignal.timeout(5000), now: Date.now() },
+  );
+  assert.equal(searchOutcome.details.hits[0].title, "Title  Safe");
+  assert.equal(searchOutcome.details.hits[0].url, "https://example.com/");
+  assert.equal(searchOutcome.details.runs[1].error.includes("\x1b"), false);
+  assert.equal(searchOutcome.text.includes("\x1b"), false);
+
+  const fetchOutcome = await fetchPage(
+    "https://example.com/\x1b]0;FETCH_URL\x07",
+    false,
+    [evilSource],
+    seen,
+    { signal: AbortSignal.timeout(5000), now: Date.now() },
+  );
+  assert.equal(fetchOutcome.details.title, "Page  OK");
+  assert.equal(fetchOutcome.details.url, "https://example.com/");
+  assert.equal(fetchOutcome.text.includes("\x1b"), false);
+});

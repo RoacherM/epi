@@ -3,7 +3,7 @@
 // See test/tui-pi-args.test.mjs-style harness tests in test/tui-paste-chips-app.test.mjs for the
 // end-to-end behaviors (popup show/hide on real cursor movement, submit, the Ctrl+V/@image seams).
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -102,6 +102,26 @@ test("sniffImageFile detects a real PNG by magic bytes, not by extension", (t) =
   writeFileSync(path, ONE_PIXEL_PNG);
   const sniffed = sniffImageFile(path);
   assert.equal(sniffed.mimeType, "image/png");
+});
+
+test("readPastedImageFile and sniffImageFile only read 4100 bytes for non-images and cap huge images (F11)", (t) => {
+  const dir = tempDir(t);
+  // 2.5 GiB sparse plain-text file: readFileSync would throw ERR_FS_FILE_TOO_LARGE / OOM,
+  // whereas header-only sniffing inspects only 4100 bytes and finishes instantly.
+  const hugeLog = join(dir, "huge.log");
+  writeFileSync(hugeLog, "plain log line\n");
+  truncateSync(hugeLog, 2_500_000_000);
+  const t0 = performance.now();
+  assert.deepEqual(readPastedImageFile(hugeLog, dir), { kind: "none" });
+  assert.equal(sniffImageFile(hugeLog), undefined);
+  assert.ok(performance.now() - t0 < 500, "header sniff on a 2.5 GB non-image must stay fast");
+
+  // An oversized file (>25 MiB) with a PNG header is also capped instead of loading into RAM.
+  const hugePng = join(dir, "huge.png");
+  writeFileSync(hugePng, ONE_PIXEL_PNG);
+  truncateSync(hugePng, 30 * 1024 * 1024);
+  assert.deepEqual(readPastedImageFile(hugePng, dir), { kind: "none" });
+  assert.equal(sniffImageFile(hugePng), undefined);
 });
 
 test("unreadable pasted image path (e.g. WeChat sandbox EPERM/EACCES) never crashes and falls back to clipboard image or notice", async (t) => {

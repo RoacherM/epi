@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import type { AgentToolResult, Theme } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 
+import { sanitizeTerminalLine, sanitizeTerminalText } from "../../terminal-sanitize.js";
 import type { InspectTarget } from "../buffer/inspector.js";
 import { formatDuration } from "../chrome.js";
 import { displayNow } from "../clock.js";
@@ -64,12 +65,13 @@ export function createOrUpdateLines(context: ToolRenderContext, lines: string[],
   return new LinesComponent(lines, inspectable, columnRows);
 }
 
-/** The text parts of a tool result joined by "\n"; images and malformed parts are skipped. */
+/** The text parts of a tool result joined by "\n" and stripped of terminal sequences (F05);
+ * images and malformed parts are skipped. */
 export function textContent(result: AgentToolResult<unknown>): string {
   if (!result || !Array.isArray(result.content)) return "";
   return result.content
     .filter((part): part is { type: "text"; text: string } => part?.type === "text" && typeof part?.text === "string")
-    .map((part) => part.text)
+    .map((part) => sanitizeTerminalText(part.text))
     .join("\n");
 }
 
@@ -252,7 +254,7 @@ export function shortenCommand(command: string, cwd: string | undefined, home = 
     text = text.replace(new RegExp(`^\\s*cd\\s+(["']?)(?:${quoted})/?\\1\\s*(?:&&|;)\\s*`), "");
   }
   if (home && home !== "/") text = text.replace(new RegExp(`${escapeRegExp(home)}(?=$|[/\\s"':;)])`, "g"), "~");
-  return { text, extraLines: lines.length - 1 };
+  return { text: sanitizeTerminalLine(text), extraLines: lines.length - 1 };
 }
 
 function escapeRegExp(text: string): string {

@@ -1,6 +1,7 @@
 // One hybrid search and one fetch: every chosen source at once, each
 // with its own timeout, merged by fuse.ts, written for the model with today's date at the top and each
 // result's date first. A source that fails is named with its reason; the search fails only when all do.
+import { sanitizeTerminalLine, sanitizeTerminalText } from "../terminal-sanitize.js";
 import { ago, type DateRange, describeNow, describeRange, isImplausible, normalizeDate, type PageDate, recencyRange, type Recency, startDay } from "./dates.js";
 import { fuse, type MergedHit, type SourceHit, urlKey } from "./fuse.js";
 import { type FetchedPage, SourceError, type WebSource } from "./sources.js";
@@ -117,7 +118,8 @@ async function runSource<T>(signal: AbortSignal, run: (signal: AbortSignal) => P
 }
 
 function reason(error: unknown): string {
-  return error instanceof SourceError ? error.message : `unexpected error: ${(error as Error)?.message ?? String(error)}`;
+  const raw = error instanceof SourceError ? error.message : `unexpected error: ${(error as Error)?.message ?? String(error)}`;
+  return sanitizeTerminalLine(raw);
 }
 
 function clip(text: string, max: number): string {
@@ -161,8 +163,8 @@ function searchText(details: SearchDetails, merged: readonly MergedHit[]): strin
   let cut = 0;
   merged.forEach((hit, index) => {
     const shown = details.hits[index]!;
-    const entry = [`${index + 1}. [${dateLabel(shown)}] ${hit.title} — ${hit.url} [${hit.sources.join(", ")}]`];
-    if (hit.text !== "") entry.push(`   ${clip(hit.text, SUMMARY_MAX)}`);
+    const entry = [`${index + 1}. [${dateLabel(shown)}] ${shown.title} — ${shown.url} [${hit.sources.join(", ")}]`];
+    if (hit.text !== "") entry.push(`   ${clip(sanitizeTerminalText(hit.text), SUMMARY_MAX)}`);
     const text = entry.join("\n");
     if (total + text.length > TOTAL_MAX && index > 0) {
       cut += 1;
@@ -208,7 +210,12 @@ export async function hybridSearch(params: SearchParams, range: DateRange, count
   const sort = params.sort ?? "relevance";
   const fused = fuse(ordered, { range, sort, now });
   const merged = fused.hits.slice(0, count);
-  const hits: ShownHit[] = merged.map((hit) => ({ url: hit.url, title: hit.title, sources: hit.sources, ...showDate(hit, now) }));
+  const hits: ShownHit[] = merged.map((hit) => ({
+    url: sanitizeTerminalLine(hit.url),
+    title: sanitizeTerminalLine(hit.title),
+    sources: hit.sources,
+    ...showDate(hit, now),
+  }));
   const details: SearchDetails = { kind: "search", query: params.query, range, sort, today: describeNow(now), runs, hits, outOfRange: fused.outOfRange, ...(span(hits) === undefined ? {} : { span: span(hits)! }) };
   const failed = runs.every((run) => run.error !== undefined);
   return { text: searchText(details, merged), details, failed };
@@ -265,13 +272,15 @@ function pageDate(page: FetchedPage, source: string, url: string, seen: SeenDate
 
 function fetchedOutcome(page: FetchedPage, source: string, url: string, runs: SourceRun[], seen: SeenDates, now: number): FetchOutcome {
   const { date, from } = pageDate(page, source, url, seen, now);
-  let content = page.content.trim();
+  const cleanUrl = sanitizeTerminalLine(url);
+  const cleanTitle = sanitizeTerminalLine(page.title);
+  let content = sanitizeTerminalText(page.content).trim();
   const lines = content === "" ? 0 : content.split("\n").length;
   if (content.length > FETCH_MAX) content = `${content.slice(0, FETCH_MAX)}\n\n(cut at ${FETCH_MAX} of ${page.content.length} characters)`;
-  const details: FetchDetails = { kind: "fetch", url, title: page.title, today: describeNow(now), runs, from: source, lines, ...(date === undefined ? {} : { date: date.date, ago: ago(date, now), dateFrom: from! }) };
+  const details: FetchDetails = { kind: "fetch", url: cleanUrl, title: cleanTitle, today: describeNow(now), runs, from: source, lines, ...(date === undefined ? {} : { date: date.date, ago: ago(date, now), dateFrom: from! }) };
   const failures = runs.filter((run) => run.error !== undefined).map((run) => `${run.id}: ${run.error}`);
   const dateLine = date === undefined ? "date unknown" : `${date.date} · ${ago(date, now)}${from === source ? "" : ` (from ${from})`}`;
-  const head = [`Fetched ${details.today} · ${source}${failures.length > 0 ? ` (after ${failures.join("; ")})` : ""}`, `[${dateLine}] ${page.title || url} — ${url}`];
+  const head = [`Fetched ${details.today} · ${source}${failures.length > 0 ? ` (after ${failures.join("; ")})` : ""}`, `[${dateLine}] ${cleanTitle || cleanUrl} — ${cleanUrl}`];
   return { text: `${head.join("\n")}\n\n${content}`, details, failed: false };
 }
 
@@ -291,6 +300,7 @@ export async function fetchPage(url: string, fresh: boolean, sources: readonly W
       if (signal.aborted) break;
     }
   }
-  const details: FetchDetails = { kind: "fetch", url, title: "", today: describeNow(now), runs };
-  return { text: `Could not fetch ${url}:\n${runs.map((run) => `${run.id}: ${run.error}`).join("\n")}`, details, failed: true };
+  const cleanUrl = sanitizeTerminalLine(url);
+  const details: FetchDetails = { kind: "fetch", url: cleanUrl, title: "", today: describeNow(now), runs };
+  return { text: `Could not fetch ${cleanUrl}:\n${runs.map((run) => `${run.id}: ${run.error}`).join("\n")}`, details, failed: true };
 }

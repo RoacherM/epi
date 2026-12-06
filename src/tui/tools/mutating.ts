@@ -5,6 +5,7 @@ import { relative, resolve } from "node:path";
 import type { AgentToolResult, Theme } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 
+import { sanitizeTerminalLine, sanitizeTerminalText } from "../../terminal-sanitize.js";
 import type { InspectTarget } from "../buffer/inspector.js";
 import { CallLine, failureRow, isErrorResult, LinesComponent, RUNNING_SLICE_ROWS, setCallSummary, shortenCommand, textContent, truncateOutputLines } from "./common.js";
 import type { ToolRenderContext, ToolRenderers } from "./types.js";
@@ -45,7 +46,7 @@ function callPath(args: any, context?: ToolRenderContext): string {
   const rawPath = typeof args?.path === "string" ? args.path : typeof args?.file_path === "string" ? args.file_path : "";
   if (!rawPath) return "";
   const cwd = context?.cwd;
-  return cwd ? relative(cwd, resolve(cwd, rawPath)) : rawPath;
+  return sanitizeTerminalLine(cwd ? relative(cwd, resolve(cwd, rawPath)) : rawPath);
 }
 
 function callLine(verb: string, args: any, theme: Theme, context: ToolRenderContext, extra = ""): CallLine {
@@ -77,7 +78,7 @@ interface ParsedDiff {
 
 /** Exported for test/pi-internals.test.mjs's `edit-diff-format` check (docs/pi-internals.md). */
 export function parseDiffString(diffStr: string): ParsedDiff {
-  const rawLines = diffStr.replace(/\r\n/g, "\n").split("\n");
+  const rawLines = sanitizeTerminalText(diffStr).replace(/\r\n/g, "\n").split("\n");
   const lines: DiffLine[] = [];
   let additions = 0;
   let removals = 0;
@@ -324,7 +325,7 @@ function renderWriteNewFileResult(
 
 /** The file's lines as written, without the final newline most files end with. */
 function writtenLines(content: string): string[] {
-  const clean = content.replace(/\r\n/g, "\n").replace(/\n$/, "");
+  const clean = sanitizeTerminalText(content).replace(/\r\n/g, "\n").replace(/\n$/, "");
   return clean.length > 0 ? clean.split("\n") : [];
 }
 

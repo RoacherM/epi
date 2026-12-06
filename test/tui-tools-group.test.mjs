@@ -573,3 +573,48 @@ test("grep and find in one run name the shared verb once, even when a read sits 
   assert.match(line, /Searched 1 pattern, 2 paths, Read 1 file/);
   assert.doesNotMatch(line, /Searched.*Searched/);
 });
+
+test("GroupedMessages caches settled earlier turns across repeated frames and invalidates on width or fold changes (F38)", async () => {
+  const { GroupedMessages } = await import("../dist/tui/tools/group.js");
+  const messages = new piTui.Container();
+  let turn1Renders = 0;
+  let turn2Renders = 0;
+  const user1 = { render: () => ["user 1"], invalidate() {} };
+  const turn1Block = {
+    spineRole: "trunk",
+    render: (w) => { turn1Renders += 1; return [`   turn 1 w=${w}`]; },
+    invalidate() {},
+  };
+  const user2 = { render: () => ["user 2"], invalidate() {} };
+  const turn2Block = {
+    spineRole: "trunk",
+    render: (w) => { turn2Renders += 1; return [`   turn 2 w=${w}`]; },
+    invalidate() {},
+  };
+  messages.addChild(user1);
+  messages.addChild(turn1Block);
+  messages.addChild(user2);
+  messages.addChild(turn2Block);
+
+  const grouped = new GroupedMessages(messages, stubTui(), theme, () => true);
+  const frame1 = grouped.render(80);
+  assert.equal(turn1Renders, 1);
+  assert.equal(turn2Renders, 1);
+
+  // Repeated frames at the same width repaint only the active last turn, not the settled prefix.
+  const frame2 = grouped.render(80);
+  const frame3 = grouped.render(80);
+  assert.deepEqual(frame2, frame1);
+  assert.deepEqual(frame3, frame1);
+  assert.equal(turn1Renders, 1, "settled turn 1 must be served from prefix cache");
+  assert.equal(turn2Renders, 3, "active turn 2 repaints on each frame");
+
+  // Width change invalidates the prefix cache.
+  grouped.render(100);
+  assert.equal(turn1Renders, 2);
+
+  // Ctrl+O / toolsExpanded toggle invalidates the prefix cache.
+  grouped.setToolsExpanded(true);
+  grouped.render(100);
+  assert.equal(turn1Renders, 3);
+});

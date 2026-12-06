@@ -136,9 +136,23 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
   let workingMessage: string | undefined;
   let workingVisible = true;
   let branch = readGitBranch(cwd);
-  // True while a dialog/selector (ui.select, /model, /login, …) occupies the editor slot; the app
-  // key table and the shortcuts bar both read it (the bar follows focus).
-  let editorSlotHasDialog = false;
+  // Explicit TUI session lifecycle state machine (F20).
+  type AppPhase = "starting" | "idle" | "running" | "replacing" | "reloading" | "quitting";
+  let phase: AppPhase = "starting";
+  const currentPhase = (): AppPhase => phase;
+  // Stack of dialogs/selectors occupying the editor slot (F20): concurrent calls stack cleanly
+  // instead of overwriting and stranding earlier promises.
+  const editorSlotStack: Array<{ id: symbol; component: Component; focus?: Component; onDismiss?: () => void }> = [];
+  const hasEditorSlotDialog = (): boolean => editorSlotStack.length > 0;
+  let currentHeader: Component | undefined;
+  let currentFooter: Component | undefined;
+  function disposeIfPossible(component: Component | undefined): void {
+    if (component === undefined) return;
+    const disposable = component as { dispose?: unknown };
+    if (typeof disposable.dispose === "function") {
+      try { (disposable as { dispose(): void }).dispose(); } catch { /* best effort */ }
+    }
+  }
 
   // ── layout (grok notes 2.2): header, transcript, turn status, prompt, shortcuts ──
   const widgetsAbove: Container = new piTui.Container();
@@ -206,7 +220,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
   // table), even though chipAtCursor() alone no longer counts that position as "on the chip"
   // (Enter must send there, like grok, not expand).
   // A click on a text chip's popup opens its full text in the inspector, where `e` edits it.
-  const pastePreviewWidget = pastePreview(theme, () => (editorSlotHasDialog ? undefined : editor.chipForPopup()), (chip) => viewTextChip({
+  const pastePreviewWidget = pastePreview(theme, () => (hasEditorSlotDialog() ? undefined : editor.chipForPopup()), (chip) => viewTextChip({
     tui,
     inspect: (target) => transcript.inspect(target),
     takeEditorSlot: (component) => surface.takeEditorSlot(component),
@@ -228,7 +242,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     () => tui.requestRender(),
   );
   const defaultFooter = shortcutsBar(theme, () => {
-    const shortcuts: Shortcut[] = editorSlotHasDialog
+    const shortcuts: Shortcut[] = hasEditorSlotDialog()
       ? [{ key: "↑↓", label: "select" }, { key: "Enter", label: "confirm" }, { key: "Esc", label: "cancel" }]
       // The caret is genuinely on a text chip (not merely just past one right after pasting, per
       // chipAtCursor()'s strict span check): Enter expands it instead of submitting, and Shift+Enter
@@ -354,6 +368,27 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     }
   }
 
+  function syncEditorSlot(): void {
+    editorSlot.clear();
+    const top = editorSlotStack[editorSlotStack.length - 1];
+    if (top !== undefined) {
+      editorSlot.addChild(top.component);
+      tui.setFocus(top.focus ?? top.component);
+    } else {
+      editorSlot.addChild(prompt);
+      tui.setFocus(editor);
+    }
+    tui.requestRender();
+  }
+
+  function closeAllEditorSlotDialogs(): void {
+    const open = editorSlotStack.splice(0, editorSlotStack.length);
+    for (const entry of open.reverse()) {
+      try { entry.onDismiss?.(); } catch { /* best effort */ }
+    }
+    syncEditorSlot();
+  }
+
   // ── extension host ────────────────────────────────────────────────────────
   const surface: HostSurface = {
     tui,
@@ -362,31 +397,43 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     // (UserMessageSelectorComponent's handleInput is only on its inner getMessageList(), unlike
     // e.g. TreeSelectorComponent, which delegates internally) -- Pi's own showSelector supports
     // the same {component, focus} split (session-tree-commands.ts's /fork).
-    takeEditorSlot(component, focus) {
-      editorSlot.clear();
-      editorSlot.addChild(component);
-      tui.setFocus(focus ?? component);
-      editorSlotHasDialog = true;
-      tui.requestRender();
+    takeEditorSlot(component, focus, onDismiss) {
+      const id = Symbol("editor-slot");
+      editorSlotStack.push({
+        id,
+        component,
+        ...(focus === undefined ? {} : { focus }),
+        ...(onDismiss === undefined ? {} : { onDismiss }),
+      });
+      syncEditorSlot();
+      let restored = false;
       return () => {
-        editorSlot.clear();
-        editorSlot.addChild(prompt);
-        tui.setFocus(editor);
-        editorSlotHasDialog = false;
-        tui.requestRender();
+        if (restored) return;
+        restored = true;
+        const index = editorSlotStack.findIndex((entry) => entry.id === id);
+        if (index >= 0) editorSlotStack.splice(index, 1);
+        syncEditorSlot();
       };
     },
     setHeader(component) {
+      if (currentHeader !== component) disposeIfPossible(currentHeader);
+      currentHeader = component;
       transcript.header.clear();
       if (component !== undefined) transcript.header.addChild(component);
       tui.requestRender();
     },
     setFooter(component) {
+      if (currentFooter !== component) disposeIfPossible(currentFooter);
+      currentFooter = component;
       footerSlot.clear();
       footerSlot.addChild(component ?? defaultFooter);
       tui.requestRender();
     },
     setWidget(key, component, placement) {
+      const prevAbove = widgets.aboveEditor.get(key);
+      const prevBelow = widgets.belowEditor.get(key);
+      if (prevAbove !== undefined && prevAbove !== component) disposeIfPossible(prevAbove);
+      if (prevBelow !== undefined && prevBelow !== component) disposeIfPossible(prevBelow);
       widgets.aboveEditor.delete(key);
       widgets.belowEditor.delete(key);
       if (component !== undefined) widgets[placement].set(key, component);
@@ -442,7 +489,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     runtime,
     projectIdentity: options.projectIdentity,
     session: () => session,
-    takeEditorSlot: (component, focus) => surface.takeEditorSlot(component, focus),
+    takeEditorSlot: (component, focus, onDismiss) => surface.takeEditorSlot(component, focus, onDismiss),
     notice: (text, tone) => transcript.notice(text, tone ?? "info"),
     flash: (text) => tui.flash(text),
     addBlock: (component) => transcript.addBlock(component),
@@ -500,11 +547,19 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
   };
 
   // ── lifecycle ─────────────────────────────────────────────────────────────
-  let exiting = false;
   let resolveRun!: (code: number) => void;
   const finished = new Promise<number>((resolve) => {
     resolveRun = resolve;
   });
+
+  function enterPhase(next: AppPhase): void {
+    const previous = phase;
+    phase = next;
+    if ((previous === "idle" || previous === "running") && (next === "replacing" || next === "reloading" || next === "quitting")) {
+      closeAllEditorSlotDialogs();
+      if (next === "reloading") resetSessionRuntimeState();
+    }
+  }
 
   /** Leaves the alternate screen with the normal screen as it was. TuiAltScreen's default stop
    * re-renders the whole document onto the normal screen, which left the last frame behind after
@@ -544,8 +599,8 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
    * turn, compaction or branch summary. The caller exits the process right after (host.ts), as
    * Pi's process.exit(0) does, so a request that ignores its abort can't keep it alive (D35). */
   async function exit(code = 0): Promise<void> {
-    if (exiting) return;
-    exiting = true;
+    if (phase === "quitting") return;
+    enterPhase("quitting");
     let exitCode = code;
     try {
       await terminal.drainInput(1000);
@@ -578,29 +633,42 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     }
   }
 
+  let crashing = false;
   const onSignal = () => void exit(0);
   const onCrash = (error: unknown) => {
+    if (crashing) return;
+    crashing = true;
+    enterPhase("quitting");
     // Leave the alternate screen before the stack trace, or the user's terminal stays wrecked.
     stopTui();
     process.stderr.write(`paco: ${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
-    process.exit(1);
+    // F02: give session_shutdown handlers their bounded cleanup window before exiting.
+    void disposeRuntime(1).finally(() => process.exit(1));
   };
   process.on("SIGTERM", onSignal);
   process.on("SIGHUP", onSignal);
   process.on("uncaughtException", onCrash);
   process.on("unhandledRejection", onCrash);
 
-  // ── session-replacement guard (bugs 4, 7) ───────────────────────────────────
-  // True for the duration of an actual runtime.newSession/switchSession/fork call (teardown through
-  // rebind), not any UI shown around it (e.g. the missing-cwd confirm below runs before any
-  // teardown, so a compaction ending naturally during it must still flush normally).
-  let sessionReplacementInFlight = false;
-  async function withSessionReplacement<T>(action: () => Promise<T>): Promise<T> {
-    sessionReplacementInFlight = true;
+  // ── session-replacement guard (bugs 4, 7; F06, F20) ─────────────────────────
+  // `teardownStarted` flips true only inside runtime's `beforeSessionInvalidate` hook: errors
+  // thrown before teardown (e.g. unsaved session on /clone or /fork, missing cwd, missing import
+  // file) leave the active session intact and must NOT call `fatal()` (F06).
+  let teardownStarted = false;
+  async function withSessionReplacement<T>(action: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; refused: true }> {
+    if (phase !== "idle" && phase !== "running") {
+      if (phase !== "quitting") {
+        transcript.notice("A session transition is already in progress; try again in a moment.", "warning");
+      }
+      return { ok: false, refused: true };
+    }
+    enterPhase("replacing");
+    teardownStarted = false;
     try {
-      return await action();
+      const value = await action();
+      return { ok: true, value };
     } finally {
-      sessionReplacementInFlight = false;
+      if (currentPhase() === "replacing") enterPhase(session.isStreaming ? "running" : "idle");
     }
   }
   /** Mirrors Pi's handleFatalRuntimeError (interactive-mode.js ~1557): once a session-replacing
@@ -609,69 +677,77 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
    * through `exit()`: that calls `runtime.dispose()`, which would dispose an already-disposed
    * session. */
   function fatal(prefix: string, error: unknown): never {
-    if (!exiting) {
-      exiting = true;
+    if (phase !== "quitting") {
+      enterPhase("quitting");
       stopTui();
       process.stderr.write(`paco: ${prefix}: ${errorText(error)}\n`);
     }
     process.exit(1);
   }
-  // Wrapping these three in one place covers every call site that can replace the session --
-  // app.ts's own commandContextActions below, Paco's /new builtin (builtins.ts calls
-  // host.runtime.newSession() directly), and session-commands.ts's /resume -- without each of them
-  // repeating the same failure handling.
   const originalNewSession = runtime.newSession.bind(runtime);
   const originalFork = runtime.fork.bind(runtime);
   const originalSwitchSession = runtime.switchSession.bind(runtime);
   const originalImportFromJsonl = runtime.importFromJsonl.bind(runtime);
   runtime.newSession = async (newSessionOptions) => {
     try {
-      return await withSessionReplacement(() => originalNewSession(newSessionOptions));
+      const run = await withSessionReplacement(() => originalNewSession(newSessionOptions));
+      return run.ok ? run.value : { cancelled: true };
     } catch (error) {
+      if (!teardownStarted) throw error;
       return fatal("Failed to create session", error);
     }
   };
   runtime.fork = async (entryId, forkOptions) => {
     try {
-      return await withSessionReplacement(() => originalFork(entryId, forkOptions));
+      const run = await withSessionReplacement(() => originalFork(entryId, forkOptions));
+      return run.ok ? run.value : { cancelled: true };
     } catch (error) {
+      if (!teardownStarted) throw error;
       return fatal("Failed to fork session", error);
     }
   };
   runtime.switchSession = async (sessionPath, switchOptions) => {
     try {
-      return await withSessionReplacement(() => originalSwitchSession(sessionPath, switchOptions));
+      const run = await withSessionReplacement(() => originalSwitchSession(sessionPath, switchOptions));
+      return run.ok ? run.value : { cancelled: true };
     } catch (error) {
       // Thrown by assertSessionCwdExists before any teardown (agent-session-runtime.js): the
       // current session is untouched, so this offers a retry instead of treating it as fatal (Pi's
       // handleResumeSession, interactive-mode.js ~4658-4691).
       const issue = missingSessionCwdIssue(error);
-      if (issue === undefined) return fatal("Failed to switch session", error);
+      if (issue === undefined) {
+        if (!teardownStarted) throw error;
+        return fatal("Failed to switch session", error);
+      }
       const selectedCwd = await confirmMissingSessionCwd(commandHost, issue);
       if (selectedCwd === undefined) return { cancelled: true };
       try {
-        return await withSessionReplacement(() => originalSwitchSession(sessionPath, { ...switchOptions, cwdOverride: selectedCwd }));
+        const retry = await withSessionReplacement(() => originalSwitchSession(sessionPath, { ...switchOptions, cwdOverride: selectedCwd }));
+        return retry.ok ? retry.value : { cancelled: true };
       } catch (retryError) {
+        if (!teardownStarted) throw retryError;
         return fatal("Failed to switch session", retryError);
       }
     }
   };
-  // /import (bug 1): same guard as newSession/fork/switchSession, mirroring Pi's
-  // handleImportCommand (interactive-mode.js ~5271-5311). Pi's SessionImportFileNotFoundError is
-  // thrown by importFromJsonl before any teardown (agent-session-runtime.js), so it stays a plain,
-  // recoverable notice for the caller (export-commands.ts) instead of going through `fatal`.
   runtime.importFromJsonl = async (inputPath, cwdOverride) => {
     try {
-      return await withSessionReplacement(() => originalImportFromJsonl(inputPath, cwdOverride));
+      const run = await withSessionReplacement(() => originalImportFromJsonl(inputPath, cwdOverride));
+      return run.ok ? run.value : { cancelled: true };
     } catch (error) {
       if (error instanceof Error && error.name === "SessionImportFileNotFoundError") throw error;
       const issue = missingSessionCwdIssue(error);
-      if (issue === undefined) return fatal("Failed to import session", error);
+      if (issue === undefined) {
+        if (!teardownStarted) throw error;
+        return fatal("Failed to import session", error);
+      }
       const selectedCwd = await confirmMissingSessionCwd(commandHost, issue);
       if (selectedCwd === undefined) return { cancelled: true };
       try {
-        return await withSessionReplacement(() => originalImportFromJsonl(inputPath, selectedCwd));
+        const retry = await withSessionReplacement(() => originalImportFromJsonl(inputPath, selectedCwd));
+        return retry.ok ? retry.value : { cancelled: true };
       } catch (retryError) {
+        if (!teardownStarted) throw retryError;
         return fatal("Failed to import session", retryError);
       }
     }
@@ -684,6 +760,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     const now = Date.now();
     switch (event.type) {
       case "agent_start":
+        if (phase === "idle") phase = "running";
         turn = { startedAt: now, phaseStartedAt: now, activity: "Waiting for response…", outputTokens: 0, committedOutput: 0, estimated: false };
         inAgentLoop = true;
         break;
@@ -759,7 +836,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
         // replacement (teardownCurrent aborts any running compaction before disposing the session) --
         // flushing then would send into a session about to be disposed. bind()'s unconditional
         // `compactionQueue = []` already covers dropping it (bug 4).
-        if (!sessionReplacementInFlight) void flushCompactionQueue();
+        if (phase === "idle" || phase === "running") void flushCompactionQueue();
         break;
       case "auto_retry_start":
         turn = turn === undefined
@@ -776,6 +853,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
         // recovery compaction and retry, so neither should still be running; if one somehow is,
         // leave its status to its own compaction_end/auto_retry_end.
         inAgentLoop = false;
+        if (phase === "running") phase = "idle";
         if (!session.isCompacting && !session.isRetrying) turn = undefined;
         break;
       default:
@@ -786,10 +864,13 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
 
   async function bind(next: AgentSession): Promise<void> {
     session = next;
-    // Pi's renderCurrentSessionState (interactive-mode.js ~1615), called on every rebind: a message
-    // queued during the outgoing session's compaction belongs to a session that no longer exists.
-    compactionQueue = [];
+    // Reset per-session transient state cleanly on every bind (F20).
+    turn = undefined;
     inAgentLoop = false;
+    clearTerminalProgress();
+    workingMessage = undefined;
+    workingVisible = true;
+    compactionQueue = [];
     branch = readGitBranch(session.sessionManager.getCwd());
     unsubscribe?.();
     unsubscribe = session.subscribe(onEvent);
@@ -865,10 +946,26 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     tui.requestRender();
   }
 
-  /** Widget/header/footer/status state an extension sets up again on `session_start`; cleared
-   * before that fires so nothing stale from the old session lingers. */
+  /** Reset transient turn/queue/progress state and all extension UI state (F20). */
+  function resetSessionRuntimeState(): void {
+    turn = undefined;
+    inAgentLoop = false;
+    clearTerminalProgress();
+    workingMessage = undefined;
+    workingVisible = true;
+    queued = { steering: [], followUp: [] };
+    compactionQueue = [];
+    clearExtensionUiState();
+  }
+
+  /** Widget/header/footer/status/input-listener/overlay state an extension sets up again on
+   * `session_start`; disposed and cleared before that fires so nothing stale lingers (F20). */
   function clearExtensionUiState(): void {
+    uiContext.reset();
+    closeAllEditorSlotDialogs();
     statuses.clear();
+    for (const widget of widgets.aboveEditor.values()) disposeIfPossible(widget);
+    for (const widget of widgets.belowEditor.values()) disposeIfPossible(widget);
     widgets.aboveEditor.clear();
     widgets.belowEditor.clear();
     rebuildWidgets();
@@ -876,39 +973,48 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     surface.setFooter(undefined);
     // Pi's resetExtensionUI calls setWorkingIndicator() too: the next session starts on the built-in.
     turnStatus.setIndicator(undefined);
+    workingMessage = undefined;
+    workingVisible = true;
     autocompleteWrappers = [];
     // Pi's resetExtensionUI order: detach the old session's wrappers from the editor now, before
     // their captured ctx goes stale, not only when bind()/reloadSession() finish.
     resetAutocomplete();
   }
-  runtime.setBeforeSessionInvalidate(clearExtensionUiState);
+  runtime.setBeforeSessionInvalidate(() => {
+    teardownStarted = true;
+    resetSessionRuntimeState();
+  });
   runtime.setRebindSession(bind);
 
   // `session.reload()` keeps the same AgentSession instance (no `switchSession`/`newSession`
   // replacement), so `setBeforeSessionInvalidate`/`setRebindSession` never fire for it; Pi's own
   // handleReloadCommand does the equivalent host-side work inline, which this mirrors.
   async function reloadSession(): Promise<void> {
-    clearExtensionUiState();
-    // The message components already in the transcript hold markdown transformers and tool
-    // renderers captured from the extension runner reload() is about to replace; rebuild them
-    // against the new one, like Pi's handleReloadCommand's own beforeSessionStart callback does.
-    await session.reload({ beforeSessionStart: () => transcript.reset(session) });
-    // Re-registering extension providers on reload can race an un-awaited auth refresh, same as bind().
-    await runtime.services.modelRuntime.refresh({ allowNetwork: false });
-    keybindings.reload();
-    // Pi's handleReloadCommand: applyRuntimeSettings after session.reload() re-read settings.json.
-    applyRuntimeSettings();
-    resetAutocomplete();
-    tui.requestRender();
+    if (phase !== "idle" && phase !== "running") {
+      if (phase !== "quitting") {
+        transcript.notice("A session transition is already in progress; try again in a moment.", "warning");
+      }
+      return;
+    }
+    enterPhase("reloading");
+    try {
+      // The message components already in the transcript hold markdown transformers and tool
+      // renderers captured from the extension runner reload() is about to replace; rebuild them
+      // against the new one, like Pi's handleReloadCommand's own beforeSessionStart callback does.
+      await session.reload({ beforeSessionStart: () => transcript.reset(session) });
+      // Re-registering extension providers on reload can race an un-awaited auth refresh, same as bind().
+      await runtime.services.modelRuntime.refresh({ allowNetwork: false });
+      keybindings.reload();
+      // Pi's handleReloadCommand: applyRuntimeSettings after session.reload() re-read settings.json.
+      applyRuntimeSettings();
+      resetAutocomplete();
+      tui.requestRender();
+    } finally {
+      if (currentPhase() === "reloading") enterPhase(session.isStreaming ? "running" : "idle");
+    }
   }
 
   // ── input ─────────────────────────────────────────────────────────────────
-  // Pi's setupEditorSubmitHandler is only installed once startup (managed-tool setup, then
-  // rebindCurrentSession) finishes; until then defaultEditor.onSubmit is handleStartupSubmit,
-  // which just puts the text back with a status line instead of racing session.prompt() against
-  // a session whose extensions aren't bound yet. `ready` mirrors that gate; flips true once the
-  // first bind() below resolves.
-  let ready = false;
 
   /** Pi's isExtensionCommand (interactive-mode.js ~3788-3795): an extension-registered slash
    * command, which runs immediately even during compaction instead of queuing. */
@@ -1016,7 +1122,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
     tui.requestRender();
     const restoreQueue = (error: unknown): void => {
       session.clearQueue();
-      compactionQueue = messages;
+      compactionQueue = [...messages, ...compactionQueue];
       tui.requestRender();
       transcript.notice(`Failed to send queued message${messages.length > 1 ? "s" : ""}: ${errorText(error)}`, "error");
     };
@@ -1050,10 +1156,14 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
   async function submit(text: string, images: ImageContent[] = []): Promise<void> {
     const trimmed = text.trim();
     if (trimmed === "" && images.length === 0) return;
-    if (!ready) {
-      // Mirrors Pi's handleStartupSubmit.
+    if (phase === "quitting") return;
+    if (phase === "starting" || phase === "replacing" || phase === "reloading") {
       editor.setText(editor.restoreDraftImages(text, images));
-      transcript.notice("Startup is still in progress; try again in a moment.");
+      transcript.notice(
+        phase === "starting"
+          ? "Startup is still in progress; try again in a moment."
+          : "Session transition is in progress; try again in a moment.",
+      );
       return;
     }
     editor.addToHistory(text);
@@ -1104,6 +1214,16 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
   }
   /** Alt+Enter while streaming: into the running turn. */
   async function steer(text: string, images: ImageContent[]): Promise<void> {
+    if (phase === "quitting") return;
+    if (phase === "starting" || phase === "replacing" || phase === "reloading") {
+      editor.setText(editor.restoreDraftImages(text, images));
+      transcript.notice(
+        phase === "starting"
+          ? "Startup is still in progress; try again in a moment."
+          : "Session transition is in progress; try again in a moment.",
+      );
+      return;
+    }
     editor.clearDraft();
     transcript.noteImageLabels(text);
     warnUnattachedImages(text, images);
@@ -1154,7 +1274,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
   // still running must not wait for its prompt to settle (a request can ignore its abort, D35).
   const sendInitialMessages = async (): Promise<void> => {
     for (const [index, message] of (options.initialMessages ?? []).entries()) {
-      if (exiting) break;
+      if (phase === "quitting") break;
       const images = index === 0 ? options.initialImages ?? [] : [];
       try {
         await session.prompt(message, images.length > 0 ? { images } : undefined);
@@ -1168,8 +1288,8 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
   let resumeCancelled = false;
   const startup = async (): Promise<void> => {
     await bind(session);
-    if (exiting) return;
-    ready = true;
+    if (phase === "quitting") return;
+    enterPhase(session.isStreaming ? "running" : "idle");
     if (options.resumeOnStart === true) {
       // Bug 8: Pi's own --resume exits with "No session selected" when nothing is picked (main.js
       // ~327-336's selectSession/process.exit(0)); Paco used to just carry on in the fresh default
@@ -1180,7 +1300,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
         resumeCancelled = true;
         await exit(0);
       }
-      if (exiting) return;
+      if (currentPhase() === "quitting") return;
     }
     void sendInitialMessages();
   };
@@ -1194,7 +1314,7 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
   // does with its own process.exit (dogfood D41).
   void startup().catch(async (error: unknown) => {
     // A step failing because quitting already disposed the session isn't a startup failure.
-    if (exiting) return;
+    if (phase === "quitting") return;
     startupError = error;
     await exit(1);
   });

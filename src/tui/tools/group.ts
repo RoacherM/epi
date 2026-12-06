@@ -281,6 +281,22 @@ export class GroupedMessages implements Component {
    * run as one row and as its members, and the two must not take each other's place in the tip. */
   private readonly runKeys = new WeakMap<ToolEntry, Component>();
 
+  /** Cached pre-painted prefix of settled turns (F38): avoids re-rendering and re-painting the
+   * spine for every earlier turn on every 80 ms animation tick during a long session. */
+  private prefixCache:
+    | {
+        width: number;
+        toolsExpanded: boolean;
+        version: number;
+        prefixEnd: number;
+        lastChild: Component;
+        lines: string[];
+        rows: ChildRows[];
+        drawnKeys: Component[];
+      }
+    | undefined;
+  private cacheVersion = 0;
+
   constructor(
     private readonly messages: Container,
     private readonly tui: TUI,
@@ -293,6 +309,8 @@ export class GroupedMessages implements Component {
   ) {}
 
   invalidate(): void {
+    this.cacheVersion += 1;
+    this.prefixCache = undefined;
     this.messages.invalidate();
   }
 
@@ -301,12 +319,16 @@ export class GroupedMessages implements Component {
     this.toolsExpanded = expanded;
     this.unfolded.clear();
     this.revealed.clear();
+    this.cacheVersion += 1;
+    this.prefixCache = undefined;
   }
 
   /** Ctrl+O on one run: a click's unfold/reveal of it is dropped, so closing it again folds it. */
   forget(anchor: ToolEntry): void {
     this.unfolded.delete(anchor);
     this.revealed.delete(anchor);
+    this.cacheVersion += 1;
+    this.prefixCache = undefined;
   }
 
   /** The most recent tool block, newest last: one tool, or every member of the read-only run it
@@ -333,16 +355,44 @@ export class GroupedMessages implements Component {
     this.revealed.clear();
     this.drawn.clear();
     this.inTip.clear();
+    this.prefixCache = undefined;
+    this.cacheVersion += 1;
   }
 
-  render(width: number): string[] {
-    const placed: Placed[] = [];
-    const children = this.messages.children;
-    for (const child of children) {
-      if (isClockGated(child)) child.clockLive = !this.drawn.has(child) || this.inTip.has(child);
+  /** Index separating settled earlier turns (`0..prefixEnd`) from the active/last turn (`prefixEnd..`).
+   * A split is valid at a non-spine block (e.g. a user message or notice) that cuts earlier turns,
+   * provided every tool in the prefix has settled and finished its landing/flash animations. */
+  private settledPrefixEnd(children: readonly Component[], now: number): number {
+    let split = 0;
+    for (let i = children.length - 1; i > 0; i -= 1) {
+      const child = children[i]!;
+      const isNonMember = !(child instanceof piTui.Spacer) && spineMember(child) === undefined;
+      if (isNonMember) {
+        split = i;
+        break;
+      }
     }
-    let i = 0;
-    while (i < children.length) {
+    if (split <= 0) return 0;
+    for (let i = 0; i < split; i += 1) {
+      const child = children[i]!;
+      if (child instanceof ToolEntry) {
+        if (child.status === "running" || isFlashing(child.flash)) return 0;
+        if (child.endedAt !== undefined && now - child.endedAt <= 600) return 0;
+      }
+    }
+    return split;
+  }
+
+  private placeSlice(children: readonly Component[], start: number, end: number, width: number, forceHeld: boolean): Placed[] {
+    const placed: Placed[] = [];
+    for (let k = start; k < end; k += 1) {
+      const child = children[k]!;
+      if (isClockGated(child)) {
+        child.clockLive = forceHeld ? false : (!this.drawn.has(child) || this.inTip.has(child));
+      }
+    }
+    let i = start;
+    while (i < end) {
       const first = children[i]!; // guarded by the `while` bound above
       if (isGroupable(first)) {
         const members: ToolEntry[] = [first];
@@ -351,7 +401,7 @@ export class GroupedMessages implements Component {
         // Bridge children that render zero lines (an assistant turn with only tool calls, no
         // visible text/thinking): the spec breaks a run on "other tool, text or thinking", not on
         // the (usually empty) assistant message every tool call is nested under.
-        while (j < children.length) {
+        while (j < end) {
           const candidate = children[j]!; // guarded by the `while` bound above
           if (isGroupable(candidate)) {
             members.push(candidate);
@@ -368,7 +418,7 @@ export class GroupedMessages implements Component {
         if (members.length > 1) {
           const anchor = members[0]!;
           if (!this.toolsExpanded && !this.isOpen(anchor) && !this.unfolded.has(anchor)) {
-            placed.push(this.summaryLine(anchor, members, width));
+            placed.push(this.summaryLine(anchor, members, width, forceHeld));
           } else {
             this.renderUnfolded(anchor, members, width, placed);
           }
@@ -381,12 +431,63 @@ export class GroupedMessages implements Component {
       i += 1;
     }
     joinToolRuns(placed);
+    return placed;
+  }
+
+  render(width: number): string[] {
+    const children = this.messages.children;
+    const now = Date.now();
+    const prefixEnd = this.settledPrefixEnd(children, now);
+    let prefixLines: string[] = [];
+    let prefixRows: ChildRows[] = [];
+    let prefixDrawnKeys: Component[] = [];
+
+    if (prefixEnd > 0) {
+      const hit = this.prefixCache;
+      if (
+        hit !== undefined &&
+        hit.width === width &&
+        hit.toolsExpanded === this.toolsExpanded &&
+        hit.version === this.cacheVersion &&
+        hit.prefixEnd === prefixEnd &&
+        hit.lastChild === children[prefixEnd - 1]
+      ) {
+        prefixLines = hit.lines;
+        prefixRows = hit.rows;
+        prefixDrawnKeys = hit.drawnKeys;
+      } else {
+        const prefixPlaced = this.placeSlice(children, 0, prefixEnd, width, true);
+        // Every turn in the prefix is cut by the non-member at `prefixEnd`; paint once as settled
+        // (by adding a synthetic non-member sentinel so `paintSpine` marks the final prefix turn cut).
+        const sentinel: SpineBlock = { lines: ["x"], member: undefined };
+        paintSpine(this.theme, [...prefixPlaced, sentinel], width, false, now);
+        prefixLines = prefixPlaced.flatMap((block) => block.lines);
+        prefixRows = prefixPlaced.map(({ component, lines, skipped }) => ({ component, height: lines.length, skipped }));
+        prefixDrawnKeys = prefixPlaced.map((block) => block.clockKey ?? block.component);
+        this.prefixCache = {
+          width,
+          toolsExpanded: this.toolsExpanded,
+          version: this.cacheVersion,
+          prefixEnd,
+          lastChild: children[prefixEnd - 1]!,
+          lines: prefixLines,
+          rows: prefixRows,
+          drawnKeys: prefixDrawnKeys,
+        };
+      }
+    } else {
+      this.prefixCache = undefined;
+    }
+
+    const tailPlaced = this.placeSlice(children, prefixEnd, children.length, width, false);
     // Before the spine paints: it fills a blank row with `│`, which would read as the clock row.
-    this.noteTip(placed);
-    this.holdOutsideTip(placed);
-    paintSpine(this.theme, placed, width, this.turnRunning());
-    this.mouseLayout = { width, rows: placed.map(({ component, lines, skipped }) => ({ component, height: lines.length, skipped })) };
-    return placed.flatMap((block) => block.lines);
+    this.noteTip(tailPlaced, prefixDrawnKeys);
+    this.holdOutsideTip(tailPlaced);
+    paintSpine(this.theme, tailPlaced, width, this.turnRunning(), now);
+    const tailRows = tailPlaced.map(({ component, lines, skipped }) => ({ component, height: lines.length, skipped }));
+    const tailLines = tailPlaced.flatMap((block) => block.lines);
+    this.mouseLayout = { width, rows: prefixRows.length === 0 ? tailRows : [...prefixRows, ...tailRows] };
+    return prefixLines.length === 0 ? tailLines : [...prefixLines, ...tailLines];
   }
 
   /** Whether a block may move with the clock is judged from the last frame's layout. A block drawn
@@ -408,9 +509,9 @@ export class GroupedMessages implements Component {
 
   /** Which blocks this frame drew, and which have their clock row -- the first row with text, where
    * a call's duration bar is -- in the last TIP_ROWS rows. */
-  private noteTip(placed: readonly Placed[]): void {
+  private noteTip(placed: readonly Placed[], prefixDrawnKeys: readonly Component[] = []): void {
     const total = placed.reduce((rows, block) => rows + block.lines.length, 0);
-    this.drawn = new Set();
+    this.drawn = new Set(prefixDrawnKeys);
     this.inTip = new Set();
     let start = 0;
     for (const block of placed) {
@@ -426,7 +527,12 @@ export class GroupedMessages implements Component {
   handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
     if (event.y < 0 || event.y >= event.height) return undefined;
     if (this.mouseLayout?.width !== event.width) this.render(event.width);
-    return dispatchToRows(this.mouseLayout!.rows, event);
+    const result = dispatchToRows(this.mouseLayout!.rows, event);
+    if (event.type === "click") {
+      this.cacheVersion += 1;
+      this.prefixCache = undefined;
+    }
+    return result;
   }
 
   /**
@@ -442,7 +548,7 @@ export class GroupedMessages implements Component {
     const visible = capped ? members.slice(-MAX_UNFOLDED_MEMBERS) : members;
     if (capped) {
       const hidden = members.length - visible.length;
-      const reveal = clickTarget(() => { this.revealed.add(anchor); this.tui.requestRender(); });
+      const reveal = clickTarget(() => { this.revealed.add(anchor); this.cacheVersion += 1; this.prefixCache = undefined; this.tui.requestRender(); });
       placed.push({ component: reveal, lines: [leadLine(this.theme, `◈ ${hidden} more`)], skipped: 0, member: TRUNK, toolish: true });
     }
     for (const member of visible) placed.push(place(member, member.render(width), width));
@@ -450,6 +556,8 @@ export class GroupedMessages implements Component {
       const fold = clickTarget(() => {
         this.unfolded.delete(anchor);
         this.revealed.delete(anchor);
+        this.cacheVersion += 1;
+        this.prefixCache = undefined;
         this.tui.requestRender();
       });
       placed.push({ component: fold, lines: [leadLine(this.theme, "◈ fold")], skipped: 0, member: TRUNK, toolish: true });
@@ -465,20 +573,20 @@ export class GroupedMessages implements Component {
    * can (and in the real app, does) coalesce a fast run's frames so no such render ever happens,
    * which a wall-clock read of `isFlashing()` doesn't care about.
    */
-  private summaryLine(anchor: ToolEntry, members: ToolEntry[], width: number): Placed {
+  private summaryLine(anchor: ToolEntry, members: ToolEntry[], width: number, forceHeld = false): Placed {
     const running = members.some((member) => member.status === "running");
     const flash = (): FlashState | undefined => {
       if (running) return undefined;
       const flashing = members.filter((member) => isFlashing(member.flash));
       return (flashing.find((member) => member.flash.tone === "error") ?? flashing[0])?.flash;
     };
-    const unfold = clickTarget(() => { this.unfolded.add(anchor); this.tui.requestRender(); });
+    const unfold = clickTarget(() => { this.unfolded.add(anchor); this.cacheVersion += 1; this.prefixCache = undefined; this.tui.requestRender(); });
     let key = this.runKeys.get(anchor);
     if (key === undefined) {
       key = { render: () => [], invalidate: noop };
       this.runKeys.set(anchor, key);
     }
-    const live = !this.drawn.has(key) || this.inTip.has(key);
+    const live = !forceHeld && (!this.drawn.has(key) || this.inTip.has(key));
     if (live) this.runShownAt.set(key, Date.now());
     if (running) this.runShownRunning.add(anchor);
     const shown = this.runShownRunning.has(anchor) ? members : members.map(({ groupKind, status, durationMs }) => ({ groupKind, status, durationMs }));

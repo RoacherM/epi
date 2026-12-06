@@ -75,7 +75,11 @@ function cachePath(pacoHome: string): string {
 
 export function readUpdateCache(pacoHome: string): UpdateCache | undefined {
   try {
-    return JSON.parse(readFileSync(cachePath(pacoHome), "utf8")) as UpdateCache;
+    const parsed: unknown = JSON.parse(readFileSync(cachePath(pacoHome), "utf8"));
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+    const record = parsed as Record<string, unknown>;
+    if (typeof record["checkedAt"] !== "string") return undefined;
+    return parsed as UpdateCache;
   } catch {
     return undefined;
   }
@@ -102,8 +106,12 @@ export async function refreshUpdateCache(options: {
       error: error instanceof Error ? error.message : String(error),
     };
   }
-  mkdirSync(options.pacoHome, { recursive: true });
-  writeFileSync(cachePath(options.pacoHome), `${JSON.stringify(next, null, 2)}\n`);
+  try {
+    mkdirSync(options.pacoHome, { recursive: true });
+    writeFileSync(cachePath(options.pacoHome), `${JSON.stringify(next, null, 2)}\n`);
+  } catch {
+    // Read-only home, root-owned cache file, or full disk: never crash startup over an update hint (F02).
+  }
   return next;
 }
 

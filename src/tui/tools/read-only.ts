@@ -8,6 +8,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { Component } from "@earendil-works/pi-tui";
 
+import { sanitizeTerminalLine } from "../../terminal-sanitize.js";
 import { piTui } from "../pi-tui.js";
 import { CallLine, createOrUpdateLines, failureRow, type Inspectable, isErrorResult, setCallSummary, textContent } from "./common.js";
 import type { ToolRenderContext, ToolRenderers } from "./types.js";
@@ -18,11 +19,11 @@ function formatRelativePath(filePath: string | undefined, cwd: string): string {
   if (isAbsolute(filePath)) {
     const rel = relative(cwd, filePath).replace(/\\/g, "/");
     if (!rel.startsWith("..") && !isAbsolute(rel)) {
-      return rel || ".";
+      return sanitizeTerminalLine(rel || ".");
     }
-    return normalized;
+    return sanitizeTerminalLine(normalized);
   }
-  return normalized.replace(/^\.\//, "") || ".";
+  return sanitizeTerminalLine(normalized.replace(/^\.\//, "") || ".");
 }
 
 function replaceTabs(text: string): string {
@@ -244,13 +245,13 @@ export const readRenderers: ToolRenderers = {
 // -----------------------------------------------------------------------------
 
 function renderGrepCall(args: any, theme: Theme, context: ToolRenderContext): Component {
-  const pattern = args?.pattern ? `/${args.pattern}/` : "[missing pattern]";
+  const pattern = args?.pattern ? `/${sanitizeTerminalLine(String(args.pattern))}/` : "[missing pattern]";
   let what = theme.fg("toolOutput", pattern);
   if (args?.path) {
     what += theme.fg("toolOutput", ` in ${formatRelativePath(args.path, context.cwd)}`);
   }
   if (args?.glob) {
-    what += ` ${theme.fg("muted", `(${args.glob})`)}`;
+    what += ` ${theme.fg("muted", `(${sanitizeTerminalLine(String(args.glob))})`)}`;
   }
   return callLine(theme, context, "grep", what);
 }
@@ -318,7 +319,7 @@ function entryListResult(
 }
 
 function renderFindCall(args: any, theme: Theme, context: ToolRenderContext): Component {
-  const pattern = args?.pattern ?? "";
+  const pattern = sanitizeTerminalLine(String(args?.pattern ?? ""));
   const where = args?.path ? ` in ${formatRelativePath(args.path, context.cwd)}` : "";
   return callLine(theme, context, "find", theme.fg("toolOutput", `${pattern}${where}`));
 }

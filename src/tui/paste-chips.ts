@@ -48,7 +48,7 @@
 // chip is meant to be one unit. `snapOutOfChipSpan` corrects that after every such move: if the
 // caret landed strictly inside a span, it's stepped the rest of the way to whichever boundary the
 // move was heading toward, so typing never lands mid-label.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -237,12 +237,34 @@ export function resolveImagePath(candidate: string, cwd: string): string | undef
   }
 }
 
+const IMAGE_SNIFF_BYTES = 4100;
+const MAX_PASTED_IMAGE_BYTES = 25 * 1024 * 1024;
+
+/** Read only the leading header bytes first so pasting a huge non-image path never loads the whole
+ * file into memory (F11). Only reads the full file when magic bytes match a supported image and
+ * the file is within `MAX_PASTED_IMAGE_BYTES`. */
+function readSniffedImage(absolute: string): { bytes: Buffer; mimeType: string } | undefined {
+  const stats = statSync(absolute);
+  if (!stats.isFile()) return undefined;
+  const header = Buffer.allocUnsafe(Math.min(IMAGE_SNIFF_BYTES, Math.max(0, stats.size)));
+  let bytesRead = 0;
+  if (header.length > 0) {
+    const fd = openSync(absolute, "r");
+    try {
+      bytesRead = readSync(fd, header, 0, header.length, 0);
+    } finally {
+      closeSync(fd);
+    }
+  }
+  const mimeType = detectSupportedImageMimeType(header.subarray(0, bytesRead));
+  if (!mimeType || stats.size > MAX_PASTED_IMAGE_BYTES) return undefined;
+  return { bytes: readFileSync(absolute), mimeType };
+}
+
 /** Sniffs a file's first bytes for a supported image format; undefined if it isn't one or cannot be read. */
 export function sniffImageFile(path: string): { bytes: Buffer; mimeType: string } | undefined {
   try {
-    const bytes = readFileSync(path);
-    const mimeType = detectSupportedImageMimeType(bytes.subarray(0, 4100));
-    return mimeType ? { bytes, mimeType } : undefined;
+    return readSniffedImage(path);
   } catch {
     return undefined;
   }
@@ -260,10 +282,8 @@ export function readPastedImageFile(candidate: string, cwd: string): PastedImage
   const absolute = expandPastedPath(candidate, cwd);
   if (absolute === undefined) return { kind: "none" };
   try {
-    if (!statSync(absolute).isFile()) return { kind: "none" };
-    const bytes = readFileSync(absolute);
-    const mimeType = detectSupportedImageMimeType(bytes.subarray(0, 4100));
-    return mimeType ? { kind: "image", bytes, mimeType } : { kind: "none" };
+    const sniffed = readSniffedImage(absolute);
+    return sniffed ? { kind: "image", bytes: sniffed.bytes, mimeType: sniffed.mimeType } : { kind: "none" };
   } catch (error) {
     const code = (error as NodeJS.ErrnoException | undefined)?.code;
     if ((code === "EPERM" || code === "EACCES") && PASTED_IMAGE_EXT_RE.test(absolute)) {

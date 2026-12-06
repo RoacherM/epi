@@ -23,7 +23,7 @@ export interface CommandHost {
   /** Show a component where the editor is; the returned function puts the editor back. `focus`
    * targets keyboard input at a child instead of `component` itself, for a component (like Pi's
    * UserMessageSelectorComponent) whose own handleInput lives only on a sub-component. */
-  takeEditorSlot(component: Component, focus?: Component): () => void;
+  takeEditorSlot(component: Component, focus?: Component, onDismiss?: () => void): () => void;
   notice(text: string, tone?: NoticeTone): void;
   /** A one-second message in the corner (TuiAltScreen.flash), for key feedback that shouldn't stay
    * in the transcript. */

@@ -18,4 +18,8 @@ export default function (pi) {
     return ui.select("ABORT-TITLE", ["one", "two"], { signal: controller.signal });
   });
   probe("ask-preaborted", (ui) => ui.select("PREABORTED-TITLE", ["one", "two"], { signal: AbortSignal.abort() }));
+  probe("ask-stacked", (ui) => Promise.all([
+    ui.confirm("STACK-A", "first dialog"),
+    ui.confirm("STACK-B", "second dialog"),
+  ]));
 }
