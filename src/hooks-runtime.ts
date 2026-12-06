@@ -81,18 +81,21 @@ function terminateProcess(processHandle: ChildProcessWithoutNullStreams): void {
     processHandle.kill("SIGTERM");
   }
   const timer = setTimeout(() => {
-    if (processHandle.exitCode !== null || processHandle.signalCode !== null) {
-      return;
-    }
     if (process.platform !== "win32") {
       try {
         process.kill(-pid, "SIGKILL");
       } catch {
-        processHandle.kill("SIGKILL");
+        if (processHandle.exitCode === null && processHandle.signalCode === null) {
+          processHandle.kill("SIGKILL");
+        }
       }
-    } else {
+    } else if (processHandle.exitCode === null && processHandle.signalCode === null) {
       processHandle.kill("SIGKILL");
     }
+    // Destroy stdio pipes after the SIGKILL escalation so a grandchild that somehow survived cannot
+    // keep the command promise waiting on `close`.
+    processHandle.stdout.destroy();
+    processHandle.stderr.destroy();
   }, KILL_GRACE_MS);
   timer.unref();
 }
@@ -511,6 +514,9 @@ export class HooksRuntime {
     cwd: string,
     signal: AbortSignal,
   ): Promise<string> {
+    if (signal.aborted) {
+      throw new Error("hook command was cancelled");
+    }
     const input = serializePayload(payload);
     const child = spawn(handler.command, handler.args, {
       cwd: handler.cwd ?? cwd,
@@ -524,6 +530,14 @@ export class HooksRuntime {
       error?: Error;
     }>();
     let spawnError: Error | undefined;
+    let settled = false;
+    let exitDrainTimer: ReturnType<typeof setTimeout> | undefined;
+    const settle = (code: number | null) => {
+      if (settled) return;
+      settled = true;
+      if (exitDrainTimer !== undefined) clearTimeout(exitDrainTimer);
+      resolveExit({ code, ...(spawnError === undefined ? {} : { error: spawnError }) });
+    };
     let outputBytes = 0;
     const output: Buffer[] = [];
     child.stdout.on("data", (chunk: Buffer) => {
@@ -554,11 +568,22 @@ export class HooksRuntime {
     child.once("error", (error) => {
       spawnError = error;
     });
+    child.once("exit", (code) => {
+      // Allow a short drain for buffered stdout/stderr chunks, then settle even if a background
+      // grandchild inherited the pipe file descriptors (F24).
+      exitDrainTimer = setTimeout(() => {
+        child.stdout.destroy();
+        child.stderr.destroy();
+        settle(code);
+      }, 50);
+      exitDrainTimer.unref();
+    });
     child.once("close", (code) => {
-      resolveExit({ code, ...(spawnError === undefined ? {} : { error: spawnError }) });
+      settle(code);
     });
     const abort = () => terminateProcess(child);
     signal.addEventListener("abort", abort, { once: true });
+    child.stdin.on("error", () => undefined);
     child.stdin.end(input);
     try {
       const result = await exited;

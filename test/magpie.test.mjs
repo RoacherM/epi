@@ -890,7 +890,7 @@ test("fixGatewayPayload strips cross-channel signatures, __ts*__ tool IDs and cl
   assert.deepEqual(anthropicTwice, anthropicOut);
   assert.equal(JSON.stringify(anthropicTwice).includes("\u200b\u200b"), false);
 
-  // Steer after tool call on antigravity/claude-sonnet-4-6 strips __ts*__ first, then prefixes paco_
+  // Steer after tool call on antigravity/claude-sonnet-4-6 strips __ts*__ without renaming to paco_ (F27: rename is claude/ route only)
   const steeredAnthropic = fixGatewayPayload({
     messages: [
       ...anthropicOut.messages.slice(0, 1),
@@ -899,8 +899,8 @@ test("fixGatewayPayload strips cross-channel signatures, __ts*__ tool IDs and cl
       { role: "user", content: [{ type: "text", text: "steer" }] },
     ],
   }, { id: "antigravity/claude-sonnet-4-6", api: "anthropic-messages" });
-  assert.equal(steeredAnthropic.messages[1].content[0].id, "paco_call_1");
-  assert.equal(steeredAnthropic.messages[2].content[0].tool_use_id, "paco_call_1");
+  assert.equal(steeredAnthropic.messages[1].content[0].id, "call_1");
+  assert.equal(steeredAnthropic.messages[2].content[0].tool_use_id, "call_1");
   assert.match(JSON.stringify(steeredAnthropic.system), /\{\{NAME_ab23cd45\}\}/);
 
   // Non-antigravity Anthropic Messages (e.g. factory/claude-opus-5-5):
@@ -1321,5 +1321,48 @@ test("legacy static providers.magpie in models.json does not break per-protocol 
   assert.equal(byId.get("other/chat")?.compat?.sendSessionAffinityHeaders, true);
   assert.equal(byId.get("codex/gpt-test")?.compat?.sendSessionAffinityHeaders, undefined);
   assert.equal(byId.get("antigravity/gemini-3-flash")?.compat?.sendSessionAffinityHeaders, undefined);
+});
+
+test("resolveMagpieModel preserves user modelOverrides while enforcing catalog api and baseUrl (F14)", () => {
+  const catalog = parseMagpieModels(
+    { data: [{ id: "glm/glm-x", context_window: 128000, max_tokens: 4096 }] },
+    "https://gateway.example",
+  );
+  const overridden = {
+    ...catalog[0],
+    name: "My GLM",
+    api: "openai-completions",
+    baseUrl: "https://gateway.example/v1",
+    contextWindow: 64000,
+    maxTokens: 2048,
+    cost: { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 0.2 },
+  };
+  const resolved = resolveMagpieModel(overridden, catalog, "https://gateway.example");
+  assert.equal(resolved.name, "My GLM");
+  assert.equal(resolved.contextWindow, 64000);
+  assert.equal(resolved.maxTokens, 2048);
+  assert.deepEqual(resolved.cost, { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 0.2 });
+  assert.equal(resolved.api, catalog[0].api);
+  assert.equal(resolved.baseUrl, catalog[0].baseUrl);
+});
+
+test("fixGatewayPayload renames steer tool IDs only on Magpie's claude/ route, not other Anthropic routes (F27)", () => {
+  const steerPayload = {
+    messages: [
+      { role: "user", content: [{ type: "text", text: "go" }] },
+      { role: "assistant", content: [{ type: "tool_use", id: "toolu_1", name: "bash", input: {} }] },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "ok" }] },
+      { role: "user", content: [{ type: "text", text: "steer" }] },
+    ],
+  };
+  const claudeFixed = fixGatewayPayload(steerPayload, { id: "claude/claude-sonnet-4-5", api: "anthropic-messages" });
+  assert.equal(claudeFixed.messages[1].content[0].id, "paco_toolu_1");
+  const glmFixed = fixGatewayPayload(steerPayload, { id: "glm/glm-5", api: "anthropic-messages" });
+  assert.equal(
+    glmFixed.messages[1].content[0].id,
+    "toolu_1",
+    "non-claude Anthropic routes should keep original tool IDs for prompt caching",
+  );
+  assert.equal(glmFixed.messages[2].content[0].tool_use_id, "toolu_1");
 });
 

@@ -369,3 +369,75 @@ test("runtime prompt tailors content to interactive-root, headless-root, and sub
   assert.doesNotMatch(subagent.systemPrompt, /<paco_runtime_inventory>/);
   assert.doesNotMatch(subagent.systemPrompt, /Manifest edits|\/reload/);
 });
+
+test("runtime prompt omits duplicate skill descriptions and filePaths while /paco keeps them (F01)", async () => {
+  const { assembly, identity } = fixture();
+  const manySkills = Array.from({ length: 40 }, (_, i) => ({
+    name: `skill-${i}`,
+    description: `Long description ${i}: ${"x".repeat(400)}`,
+    filePath: `/fixture/paco/skills/skill-${i}/SKILL.md`,
+    baseDir: `/fixture/paco/skills/skill-${i}`,
+    source: "path",
+    disableModelInvocation: i % 2 === 0,
+  }));
+  const handlers = new Map();
+  startPacoRuntime(createPacoRuntimeExtensions(identity, assembly), {
+    on(event, handler) { handlers.set(event, handler); },
+    registerCommand() {},
+  });
+  const result = await handlers.get("before_agent_start")({
+    type: "before_agent_start",
+    prompt: "hi",
+    systemPrompt: SDK_DEFAULT_PROMPT,
+    systemPromptOptions: promptOptions({ skills: manySkills }),
+  });
+  const inventoryMatch = result.systemPrompt.match(/<paco_runtime_inventory>\n([\s\S]*?)\n<\/paco_runtime_inventory>/);
+  assert.ok(inventoryMatch);
+  const inventory = JSON.parse(inventoryMatch[1]);
+  assert.equal(inventory.loadedSkills.length, 40);
+  assert.deepEqual(Object.keys(inventory.loadedSkills[0]).sort(), ["modelInvocable", "name"]);
+  assert.ok(Buffer.byteLength(inventoryMatch[1]) < 6000, "inventory must not duplicate skill descriptions");
+});
+
+test("paco:system-prompt keeps the forced head stable when mcp_servers changes mid-session (F28)", async () => {
+  const { assembly, identity } = fixture();
+  const handlers = new Map();
+  startPacoRuntime(createPacoRuntimeExtensions(identity, assembly), {
+    on(event, handler) { handlers.set(event, handler); },
+    registerCommand() {},
+  });
+  const beforeAgentStart = handlers.get("before_agent_start");
+  const first = await beforeAgentStart({
+    type: "before_agent_start",
+    prompt: "turn 1",
+    systemPrompt: SDK_DEFAULT_PROMPT,
+    systemPromptOptions: promptOptions({ sections: { mcp_servers: "- mcp__docs (codemode)" } }),
+  });
+  assert.equal(first.message, undefined);
+  assert.match(first.systemPrompt, /<mcp_servers>\n- mcp__docs \(codemode\)\n<\/mcp_servers>/);
+
+  // Background MCP server finishes connecting and adds server instructions.
+  const second = await beforeAgentStart({
+    type: "before_agent_start",
+    prompt: "turn 2",
+    systemPrompt: SDK_DEFAULT_PROMPT,
+    systemPromptOptions: promptOptions({
+      sections: { mcp_servers: "- mcp__docs (codemode): Search the product docs." },
+    }),
+  });
+  assert.equal(second.systemPrompt, first.systemPrompt, "forced system prompt head must stay byte-identical");
+  assert.equal(second.message?.display, false);
+  assert.match(second.message?.content ?? "", /Search the product docs\./);
+
+  // Unchanged on turn 3: still stable head and no duplicate update message.
+  const third = await beforeAgentStart({
+    type: "before_agent_start",
+    prompt: "turn 3",
+    systemPrompt: SDK_DEFAULT_PROMPT,
+    systemPromptOptions: promptOptions({
+      sections: { mcp_servers: "- mcp__docs (codemode): Search the product docs." },
+    }),
+  });
+  assert.equal(third.systemPrompt, first.systemPrompt);
+  assert.equal(third.message, undefined);
+});

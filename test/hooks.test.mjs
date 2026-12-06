@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -1108,4 +1109,58 @@ test("hooksForChild drops agent handlers and the task lifecycle events", () => {
   assert.deepEqual(filtered.map((entry) => entry.event), ["tool_call", "session_start"]);
   assert.deepEqual(filtered[0].handlers.map((handler) => handler.type), ["command"]);
   assert.deepEqual(filtered[1].handlers.map((handler) => handler.type), ["command"]);
+});
+
+test("command hook bounds TERM-ignoring grandchild, settles when child exits with open pipe, and skips pre-aborted signal (F24)", { skip: process.platform === "win32" }, async (t) => {
+  const root = createFixture(t);
+  const context = createContext(root);
+
+  // 1. TERM-ignoring grandchild must be killed promptly on timeout (not wait 4s)
+  const runtime1 = createRuntime(t, root, [hook("tool_call", [{
+    type: "command",
+    command: "/bin/sh",
+    args: ["-c", "(trap '' TERM; sleep 4) & wait"],
+    timeoutMs: 300,
+  }])]);
+  const t0 = Date.now();
+  await assert.rejects(
+    () => runtime1.run({ type: "tool_call", cwd: root, toolName: "bash", input: {} }, context),
+    /timed out/,
+  );
+  const elapsed1 = Date.now() - t0;
+  assert.ok(elapsed1 < 2500, `expected bounded timeout kill (<2500ms), got ${elapsed1}ms`);
+
+  // 2. Hook that prints valid JSON and exits 0 while a background grandchild keeps stdout open
+  const runtime2 = createRuntime(t, root, [hook("tool_call", [{
+    type: "command",
+    command: "/bin/sh",
+    args: ["-c", "sleep 3 & printf '{\"action\":\"continue\"}\\n'"],
+    timeoutMs: 1500,
+  }])]);
+  const t1 = Date.now();
+  const res2 = await runtime2.run({ type: "tool_call", cwd: root, toolName: "bash", input: {} }, context);
+  const elapsed2 = Date.now() - t1;
+  assert.equal(res2.action, "continue", "valid continue decision should succeed even with open grandchild pipe");
+  assert.ok(elapsed2 < 1000, `expected quick settle (<1000ms), got ${elapsed2}ms`);
+
+  // 3. Pre-aborted signal must not spawn the command at all
+  const marker = join(root, "ran.txt");
+  const runtime3 = createRuntime(t, root, [hook("tool_call", [{
+    type: "command",
+    command: "/bin/sh",
+    args: ["-c", `printf ran > "${marker}"`],
+    timeoutMs: 1000,
+  }])]);
+  const ac = new AbortController();
+  ac.abort();
+  await assert.rejects(
+    () => runtime3.executeCommand(
+      { type: "command", command: "/bin/sh", args: ["-c", `printf ran > "${marker}"`], timeoutMs: 1000 },
+      { event: "tool_call", sessionId: "s", cwd: root },
+      root,
+      ac.signal,
+    ),
+    /cancelled/,
+  );
+  assert.equal(existsSync(marker), false, "pre-aborted signal must prevent spawning the hook command");
 });

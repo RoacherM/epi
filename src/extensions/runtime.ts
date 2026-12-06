@@ -286,25 +286,61 @@ function installBashExecutionGuard(pi: ExtensionAPI): () => void {
 function createSystemPromptExtension(
   getState: () => { assembly: ResolvedAssembly; identity: PacoRuntimeIdentity },
   role: "root" | "subagent",
+  onSessionReset: (reset: () => void) => void,
 ): InlineExtension {
   // Returning `systemPrompt` makes the SDK force the prompt text (core/extensions/runner.js
   // emitBeforeAgentStart), so `sections` edits by any later before_agent_start handler -- the MCP
   // `mcp_servers` list among them -- never reach the model. Hence a separate extension placed last.
   // The base is Paco's own prompt rebuilt from `systemPromptOptions` (src/system-prompt.ts), never
   // the SDK's default text.
+  //
+  // F28: keep the forced head prefix-stable across background MCP connects. Freeze the first
+  // `mcp_servers` section seen in a session inside the head, and deliver any later change once as
+  // a tail message so prompt caching is not invalidated when a server finishes connecting.
   return {
     name: "paco:system-prompt",
     factory(pi) {
+      let frozenMcpServers: string | null | undefined;
+      let lastDeliveredMcpServers: string | undefined;
+      const resetFrozenMcp = () => {
+        frozenMcpServers = undefined;
+        lastDeliveredMcpServers = undefined;
+      };
+      onSessionReset(resetFrozenMcp);
+      pi.on("session_compact", resetFrozenMcp);
       pi.on("before_agent_start", (event, ctx) => {
         const { assembly, identity } = getState();
         const loadedSkills = normalizeLoadedSkills(event.systemPromptOptions.skills);
         const audience: PacoPromptAudience = role === "subagent"
           ? "subagent"
           : ctx?.mode === "print" || ctx?.mode === "json" ? "headless-root" : "interactive-root";
-        const promptParts = [renderPacoBasePrompt(event.systemPromptOptions)];
+        const currentMcp = event.systemPromptOptions.sections?.mcp_servers;
+        let renderOptions = event.systemPromptOptions;
+        let mcpUpdateMessage: { customType: string; content: string; display: false } | undefined;
+        if (frozenMcpServers === undefined) {
+          frozenMcpServers = currentMcp ?? null;
+          lastDeliveredMcpServers = currentMcp;
+        } else if (currentMcp !== (frozenMcpServers ?? undefined)) {
+          const nextSections = { ...event.systemPromptOptions.sections };
+          if (frozenMcpServers === null) delete nextSections.mcp_servers;
+          else nextSections.mcp_servers = frozenMcpServers;
+          renderOptions = { ...event.systemPromptOptions, sections: nextSections };
+          if (currentMcp && currentMcp !== lastDeliveredMcpServers) {
+            lastDeliveredMcpServers = currentMcp;
+            mcpUpdateMessage = {
+              customType: "paco-mcp-servers-update",
+              content: `<mcp_servers>\n${currentMcp}\n</mcp_servers>`,
+              display: false,
+            };
+          }
+        }
+        const promptParts = [renderPacoBasePrompt(renderOptions)];
         if (assembly.rulesText.length > 0) promptParts.push(assembly.rulesText);
         promptParts.push(renderPacoRuntimePrompt(identity, loadedSkills, audience));
-        return { systemPrompt: promptParts.join("\n\n") };
+        return {
+          systemPrompt: promptParts.join("\n\n"),
+          ...(mcpUpdateMessage === undefined ? {} : { message: mcpUpdateMessage }),
+        };
       });
     },
   };
@@ -382,6 +418,7 @@ export function createPacoRuntimeExtensions(
   // assembly, not fall back to the startup one.
   let activeAssembly = initialAssembly;
   let activeIdentity = initialIdentity;
+  let resetSystemPromptState: () => void = () => undefined;
   // The project this process was launched in; a switch may never leave it (see below). Read at
   // the first switch, with the launch cwd taken now: Pi changes the cwd when a session moves.
   const launchCwd = process.cwd();
@@ -412,6 +449,7 @@ export function createPacoRuntimeExtensions(
       pi.on("session_start", (event, context) => {
         resetRepeatGuard();
         resetBashGuard();
+        resetSystemPromptState();
         if (event.reason !== "startup") {
           const next = reloadAssemblyState(initialIdentity, initialAssembly, resolveAssembly, context, event.reason === "reload");
           if (next !== undefined) ({ assembly: activeAssembly, identity: activeIdentity } = next);
@@ -450,6 +488,10 @@ export function createPacoRuntimeExtensions(
     },
   };
 
-  const systemPrompt = createSystemPromptExtension(() => ({ assembly: activeAssembly, identity: activeIdentity }), role);
+  const systemPrompt = createSystemPromptExtension(
+    () => ({ assembly: activeAssembly, identity: activeIdentity }),
+    role,
+    (reset) => { resetSystemPromptState = reset; },
+  );
   return { runtime, systemPrompt };
 }

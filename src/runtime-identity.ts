@@ -189,7 +189,10 @@ export function renderPacoRuntimePrompt(
       BASH_CONTRACT_LINE,
     ].join("\n\n");
   }
-  const report = createPacoRuntimeReport(identity, loadedSkills);
+  const promptInventory = {
+    ...identity,
+    loadedSkills: loadedSkills.map(({ name, modelInvocable }) => ({ name, modelInvocable })),
+  };
   return [
     "# Paco Runtime Contract",
     `You are running in Paco, a terminal coding agent. When asked which runtime, harness or agent you are, answer Paco. Paco is configured through paco.json Manifests (global: ${identity.manifests.global.path}; per project: .paco/paco.json, loaded only once the project is trusted) and the \`paco\` command (\`paco --help\`, \`paco config\`, \`paco mcp\`).`,
@@ -202,7 +205,7 @@ export function renderPacoRuntimePrompt(
     BASH_CONTRACT_LINE,
     ...(audience === "headless-root" ? [HEADLESS_AUTONOMY_PARAGRAPH] : []),
     "<paco_runtime_inventory>",
-    JSON.stringify(report, null, 2),
+    JSON.stringify(promptInventory, null, 2),
     "</paco_runtime_inventory>",
   ].join("\n\n");
 }

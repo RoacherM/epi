@@ -265,7 +265,28 @@ function apiStreams(api: Api): ProviderStreams {
  * overlays a single top-level baseUrl (/v1) or api (openai-completions) onto the provider. */
 export function resolveMagpieModel(model: Model<Api>, catalog: readonly Model<Api>[], baseUrl: string): Model<Api> {
   const known = catalog.find((entry) => entry.id === model.id);
-  if (known) return known;
+  if (known) {
+    const compat = known.compat || model.compat
+      ? {
+          ...(known.compat as Record<string, unknown> | undefined),
+          ...(model.compat as Record<string, unknown> | undefined),
+        }
+      : undefined;
+    return {
+      ...known,
+      ...model,
+      api: known.api,
+      baseUrl: known.baseUrl,
+      reasoning: model.reasoning || known.reasoning,
+      ...(known.thinkingLevelMap !== undefined && model.thinkingLevelMap === undefined
+        ? { thinkingLevelMap: known.thinkingLevelMap }
+        : {}),
+      ...(known.promptCache !== undefined && model.promptCache === undefined
+        ? { promptCache: known.promptCache }
+        : {}),
+      ...(compat !== undefined ? { compat } : {}),
+    };
+  }
   const inferred = protocolFor({ id: model.id });
   const current = apiProtocol(model.api);
   const protocol = current === undefined || (current === "openai" && inferred !== "openai") ? inferred : current;
@@ -493,20 +514,24 @@ function resolveAnthropicSystem(
   return { changed: false };
 }
 
-function fixAnthropicPayload(payload: Record<string, unknown>, antigravity: boolean): unknown {
+function fixAnthropicPayload(
+  payload: Record<string, unknown>,
+  antigravity: boolean,
+  renameSteerIds: boolean,
+): unknown {
   const messages = Array.isArray(payload.messages) ? (payload.messages as AnthropicMessage[]) : undefined;
   const fixedMessages = messages?.map((message) => fixAnthropicMessage(message, antigravity));
   const messagesChanged = fixedMessages?.some((message, index) => message !== messages?.[index]) ?? false;
   const resolvedSystem = resolveAnthropicSystem(payload, antigravity, fixedMessages);
   if (!antigravity && !messagesChanged && !resolvedSystem.changed) {
-    return renameToolIdsAfterSteer(payload);
+    return renameSteerIds ? renameToolIdsAfterSteer(payload) : undefined;
   }
   const cleaned = {
     ...payload,
     ...(resolvedSystem.changed ? { system: resolvedSystem.system } : {}),
     ...(fixedMessages ? { messages: fixedMessages } : {}),
   };
-  return renameToolIdsAfterSteer(cleaned) ?? cleaned;
+  return renameSteerIds ? (renameToolIdsAfterSteer(cleaned) ?? cleaned) : cleaned;
 }
 
 function cleanExtraContent(extra: unknown): Record<string, unknown> | undefined {
@@ -806,7 +831,9 @@ export function fixGatewayPayload(payload: unknown, model: Pick<Model<Api>, "id"
   if (typeof payload !== "object" || payload === null) return undefined;
   const record = payload as Record<string, unknown>;
   const antigravity = isAntigravityModel(model.id);
-  if (model.api === "anthropic-messages") return fixAnthropicPayload(record, antigravity);
+  if (model.api === "anthropic-messages") {
+    return fixAnthropicPayload(record, antigravity, model.id.startsWith("claude/"));
+  }
   if (model.api === "google-generative-ai") return fixGeminiPayload(record, antigravity);
   if (!antigravity) return undefined;
   if (model.api === "openai-completions") return fixOpenAICompletionsPayload(record);
