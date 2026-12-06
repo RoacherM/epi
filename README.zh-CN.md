@@ -84,7 +84,7 @@ Paco 是可定制的终端编程助手。自有 grok 风格 TUI，组合 Skills�
 ## 快速开始
 
 ```bash
-curl -fsSL https://github.com/RoacherM/epi/releases/latest/download/install.sh | bash
+curl -fsSL https://github.com/RoacherM/paco/releases/latest/download/install.sh | bash
 paco
 ```
 
@@ -95,4 +95,4 @@ paco
 - [更新记录](CHANGELOG.md)：各版本变更说明（最新：`0.3.2`）
 - [使用文档](docs/guide/README.md)：[安装与升级](docs/guide/install.md) · [命令行](docs/guide/cli.md) · [配置](docs/guide/configuration.md) · [Preview](docs/guide/preview.md) · [Review](docs/guide/review.md) · [Trace](docs/guide/trace.md) · [Task](docs/guide/task.md) · [MCP](docs/guide/mcp.md) · [Hooks](docs/guide/hooks.md)
 - [特性展示](docs/showcase/README.md)：每个版本的录屏与截图
-- 开发：[架构设计（原则）](https://github.com/RoacherM/epi/blob/v0.3.1/docs/architecture.md) · [实现与契约](https://github.com/RoacherM/epi/blob/v0.3.1/docs/development.md) · [开发流程](https://github.com/RoacherM/epi/blob/v0.3.1/docs/dev-workflow.md)（[通用的工作流图（wayne-skills 的 workflow-graph skill）](https://github.com/RoacherM/Wayne-Skills/blob/main/skills/workflow-graph/SKILL.md)） · [设计决策](https://github.com/RoacherM/epi/blob/v0.3.1/docs/decisions.md)；给开发代理的入口是 [AGENTS.md](AGENTS.md)
+- 开发：[架构设计（原则）](https://github.com/RoacherM/paco/blob/v0.3.1/docs/architecture.md) · [实现与契约](https://github.com/RoacherM/paco/blob/v0.3.1/docs/development.md) · [开发流程](https://github.com/RoacherM/paco/blob/v0.3.1/docs/dev-workflow.md)（[通用的工作流图（wayne-skills 的 workflow-graph skill）](https://github.com/RoacherM/Wayne-Skills/blob/main/skills/workflow-graph/SKILL.md)） · [设计决策](https://github.com/RoacherM/paco/blob/v0.3.1/docs/decisions.md)；给开发代理的入口是 [AGENTS.md](AGENTS.md)

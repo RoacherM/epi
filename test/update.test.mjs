@@ -136,7 +136,7 @@ test("paco update runs the installer of the latest release", async () => {
     write: () => {},
   });
   assert.equal(code, 7, "the installer's exit code is returned");
-  assert.equal(calls[1], "https://github.com/RoacherM/epi/releases/download/v0.1.5/install.sh");
+  assert.equal(calls[1], "https://github.com/RoacherM/paco/releases/download/v0.1.5/install.sh");
   assert.match(script, /installer v0\.1\.5/);
 });
 

@@ -12,13 +12,13 @@
 一键安装（支持 `bash` 或 `sh`）：
 
 ```bash
-curl -fsSL https://github.com/RoacherM/epi/releases/latest/download/install.sh | bash
+curl -fsSL https://github.com/RoacherM/paco/releases/latest/download/install.sh | bash
 ```
 
 自定义安装目录（默认启动器落在 `~/.local/bin/paco`）：
 
 ```bash
-curl -fsSL https://github.com/RoacherM/epi/releases/latest/download/install.sh | sh -s -- --dir "$HOME/bin"
+curl -fsSL https://github.com/RoacherM/paco/releases/latest/download/install.sh | sh -s -- --dir "$HOME/bin"
 ```
 
 安装器执行以下步骤，全程不需要 `sudo`，也不会在安装时访问 npm registry：
@@ -91,7 +91,7 @@ mv -n ~/.epi/epi.json ~/.paco/paco.json  # 全局 Manifest
 本地开发与运行离线测试套件仍支持 Node.js `>=22.19.0` 与 Bun：
 
 ```bash
-git clone --branch main https://github.com/RoacherM/epi.git
+git clone --branch main https://github.com/RoacherM/paco.git
 cd epi
 bun install --frozen-lockfile --ignore-scripts --no-save
 npm run build
@@ -100,4 +100,4 @@ npm test
 
 需要让 Paco 加载本仓库开发规则时，可将 [开发配置模板](../../examples/development/paco.json) 复制到本地 `.paco/paco.json` 后显式信任项目；已有配置请手动合并，勿覆盖。模板路径以目标 `.paco/` 为基准，只引用 `AGENTS.md`（其余文档按需读取）；运行时 `.paco/` 不提交。
 
-开发文档：[产品与架构](https://github.com/RoacherM/epi/blob/v0.3.1/docs/development.md) · [开发流程](https://github.com/RoacherM/epi/blob/v0.3.1/docs/dev-workflow.md) · [设计决策](https://github.com/RoacherM/epi/blob/v0.3.1/docs/decisions.md) · [端到端验收](https://github.com/RoacherM/epi/blob/v0.3.1/docs/e2e-acceptance.md)。根目录 [AGENTS.md](../../AGENTS.md) 是给开发代理的简短入口，不是自动生效的 Paco 运行配置。
+开发文档：[产品与架构](https://github.com/RoacherM/paco/blob/v0.3.1/docs/development.md) · [开发流程](https://github.com/RoacherM/paco/blob/v0.3.1/docs/dev-workflow.md) · [设计决策](https://github.com/RoacherM/paco/blob/v0.3.1/docs/decisions.md) · [端到端验收](https://github.com/RoacherM/paco/blob/v0.3.1/docs/e2e-acceptance.md)。根目录 [AGENTS.md](../../AGENTS.md) 是给开发代理的简短入口，不是自动生效的 Paco 运行配置。

@@ -2,7 +2,7 @@
 
 [← 特性展示](../README.md) · 场景脚本 [scripts/docs/showcase/0.1.22.mjs](../../../scripts/docs/showcase/0.1.22.mjs) · 宣发文案 [announce.md](announce.md)
 
-0.1.22 重新排了对话区：一轮对话是一条脊柱，工具调用各占一行，正文按 76 列排版。到这个版本，配置装配、子任务、MCP、Hooks、文件预览、审查和执行轨迹都已齐备，是第一个可以当日常主力的版本。设计见 [tui-transcript-layout-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/tui-transcript-layout-design.md)。
+0.1.22 重新排了对话区：一轮对话是一条脊柱，工具调用各占一行，正文按 76 列排版。到这个版本，配置装配、子任务、MCP、Hooks、文件预览、审查和执行轨迹都已齐备，是第一个可以当日常主力的版本。设计见 [tui-transcript-layout-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/tui-transcript-layout-design.md)。
 
 演示内容：让 agent 把超过一百万的 token 数显示成 `M` / `B`。它读文件、编辑、跑测试，然后回复；之后依次打开 `/preview`、`/review`、`/trace`。
 

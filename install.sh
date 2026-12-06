@@ -5,7 +5,7 @@ set -eu
 # asset -- the repo copy is a template, never a real version/hash. Running the repo copy unrendered
 # fails the SHA-256 format check further down with a clear message.
 PACO_VERSION="__PACO_VERSION__"
-DEFAULT_DOWNLOAD_URL="https://github.com/RoacherM/epi/releases/download/v${PACO_VERSION}/paco-${PACO_VERSION}-bundle.tar.gz"
+DEFAULT_DOWNLOAD_URL="https://github.com/RoacherM/paco/releases/download/v${PACO_VERSION}/paco-${PACO_VERSION}-bundle.tar.gz"
 DEFAULT_PACKAGE_SHA256="__PACO_PACKAGE_SHA256__"
 
 # Pinned Bun runtime downloaded privately into <install-dir>/runtime/bun only when no usable Bun

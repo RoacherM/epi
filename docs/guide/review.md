@@ -2,7 +2,7 @@
 
 [← 使用文档](README.md)
 
-`/review` 打开一个整页的连续 diff：所有改动过的文件排在一页里，文件头之间直接是 diff，不用「打开文件 → 返回列表 → 打开下一个」。它是内置扩展 `paco:preview` 的一部分（同一扩展也提供 `/preview`），只在交互界面里加载，模型看不到它。设计见 [review-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/review-design.md)。
+`/review` 打开一个整页的连续 diff：所有改动过的文件排在一页里，文件头之间直接是 diff，不用「打开文件 → 返回列表 → 打开下一个」。它是内置扩展 `paco:preview` 的一部分（同一扩展也提供 `/preview`），只在交互界面里加载，模型看不到它。设计见 [review-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/review-design.md)。
 
 ## 打开与比较来源
 

@@ -2,7 +2,7 @@
 
 [← 特性展示](../README.md) · 场景脚本 [scripts/docs/showcase/0.1.24.mjs](../../../scripts/docs/showcase/0.1.24.mjs)
 
-0.1.24 三件事：混合网页检索 `paco:web`；统一图标和旋转的 x；对话区改用终端全宽。设计见 [web-search-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/web-search-design.md)、[tui-glyphs-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/tui-glyphs-design.md)。
+0.1.24 三件事：混合网页检索 `paco:web`；统一图标和旋转的 x；对话区改用终端全宽。设计见 [web-search-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/web-search-design.md)、[tui-glyphs-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/tui-glyphs-design.md)。
 
 演示内容：问 agent 项目用的 Pi 是不是最新的。它读 `package.json`，用 `web_search` 查最近一个月、按最新排序，再跑测试。
 

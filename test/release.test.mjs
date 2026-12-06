@@ -211,7 +211,7 @@ test("runRelease builds a Bun bundle, hashes it, renders install.sh, and publish
         assert.match(rendered, /PACO_VERSION="2\.5\.0"/);
         assert.match(rendered, /paco-\$\{PACO_VERSION\}-bundle\.tar\.gz/);
         assert.match(rendered, new RegExp(`DEFAULT_PACKAGE_SHA256="${expectedSha256}"`));
-        return { status: 0, stdout: "https://github.com/RoacherM/epi/releases/tag/v2.5.0\n", stderr: "" };
+        return { status: 0, stdout: "https://github.com/RoacherM/paco/releases/tag/v2.5.0\n", stderr: "" };
       },
     });
 

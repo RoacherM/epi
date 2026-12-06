@@ -2,7 +2,7 @@
 
 [← 使用文档](README.md)
 
-`paco:web` 给模型两个工具：`web_search`（检索）和 `web_fetch`（读一个网页）。和只接一个检索服务的做法不同，它**同时查所有配置了的检索源**，把结果合并去重，每条写明是哪些源找到的、什么时候发布的。设计见 [web-search-design.md](https://github.com/RoacherM/epi/blob/v0.3.1/docs/web-search-design.md)。
+`paco:web` 给模型两个工具：`web_search`（检索）和 `web_fetch`（读一个网页）。和只接一个检索服务的做法不同，它**同时查所有配置了的检索源**，把结果合并去重，每条写明是哪些源找到的、什么时候发布的。设计见 [web-search-design.md](https://github.com/RoacherM/paco/blob/v0.3.1/docs/web-search-design.md)。
 
 默认开启；没有配置任何检索源的 key 时，模型看不到这两个工具。不想要可以在 Manifest 里 `"disable": ["paco:web"]`。
 

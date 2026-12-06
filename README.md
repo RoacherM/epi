@@ -38,7 +38,7 @@ Paco is a customizable coding agent for the terminal. It has its own full-screen
 ## Quick start
 
 ```bash
-curl -fsSL https://github.com/RoacherM/epi/releases/latest/download/install.sh | bash
+curl -fsSL https://github.com/RoacherM/paco/releases/latest/download/install.sh | bash
 paco
 ```
 
@@ -113,4 +113,4 @@ The user guide and design documents are written in Chinese.
 - [Changelog](CHANGELOG.md): what changed in each release (latest: `0.3.2`)
 - [User guide](docs/guide/README.md): [install and upgrade](docs/guide/install.md) · [command line](docs/guide/cli.md) · [configuration](docs/guide/configuration.md) · [Preview](docs/guide/preview.md) · [Review](docs/guide/review.md) · [Trace](docs/guide/trace.md) · [Task](docs/guide/task.md) · [MCP](docs/guide/mcp.md) · [Hooks](docs/guide/hooks.md)
 - [Showcase](docs/showcase/README.md): recordings and screenshots for each release
-- Development: [architecture](https://github.com/RoacherM/epi/blob/v0.3.1/docs/architecture.md) · [implementation and contracts](https://github.com/RoacherM/epi/blob/v0.3.1/docs/development.md) · [workflow](https://github.com/RoacherM/epi/blob/v0.3.1/docs/dev-workflow.md) · [design decisions](https://github.com/RoacherM/epi/blob/v0.3.1/docs/decisions.md). Coding agents start at [AGENTS.md](AGENTS.md).
+- Development: [architecture](https://github.com/RoacherM/paco/blob/v0.3.1/docs/architecture.md) · [implementation and contracts](https://github.com/RoacherM/paco/blob/v0.3.1/docs/development.md) · [workflow](https://github.com/RoacherM/paco/blob/v0.3.1/docs/dev-workflow.md) · [design decisions](https://github.com/RoacherM/paco/blob/v0.3.1/docs/decisions.md). Coding agents start at [AGENTS.md](AGENTS.md).
