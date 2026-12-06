@@ -147,7 +147,7 @@ export class DispatchRuntime {
       gate: this.gate,
       footer: () => this.inFlightFooter(),
       activeSummary: () => this.registry.activeSummary(this.gate.sessionId(), true),
-      allowLowPriorityWake: () => this.drainHorizonAt === undefined || Date.now() < this.drainHorizonAt,
+      allowLowPriorityWake: () => this.allowLowPriorityWake(),
       onAcked: (entries) => this.onAcked(entries),
       onChange: () => this.emitUiChange(),
       onSendError: (error) => process.stderr.write(`dispatch: notification failed: ${error instanceof Error ? error.message : String(error)}\n`),
@@ -414,6 +414,18 @@ export class DispatchRuntime {
     const active = this.registry.listForSession(this.gate.sessionId()).filter((item) => item.active);
     if (active.length === 0) return undefined;
     return `In flight: ${active.slice(0, 8).map((item) => `${item.name ?? item.id} (${item.status})`).join(", ")}${active.length > 8 ? ", ..." : ""}`;
+  }
+
+  private allowLowPriorityWake(): boolean {
+    if (this.host.drainMaxMs === undefined) return true;
+    const ctx = this.gate.ctx;
+    if (ctx === undefined || !this.shouldDrain(ctx)) return true;
+    // Anchor the explicit drain horizon on the first low-priority continuation check so heartbeats
+    // arriving during `agent_before_settle` cannot chain indefinitely before `agent_settled`.
+    if (this.drainHorizonAt === undefined) {
+      this.drainHorizonAt = Date.now() + this.host.drainMaxMs;
+    }
+    return Date.now() < this.drainHorizonAt;
   }
 
   private onAcked(entries: readonly LedgerEntry[]): void {

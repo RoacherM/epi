@@ -368,7 +368,15 @@ class Worker {
     });
   }
 
+  private isDeadlineExpired(): boolean {
+    if (this.capsule.deadlineAt === undefined || Date.now() < this.capsule.deadlineAt) return false;
+    this.budgetStop ??= "timeout";
+    this.stopping = true;
+    return true;
+  }
+
   private async promptOnce(session: AgentSession, text: string, initial: boolean): Promise<void> {
+    if (this.stopping || this.interrupted || this.isDeadlineExpired()) return;
     this.inPrompt = true;
     try {
       await session.prompt(text, initial ? undefined : { expandPromptTemplates: false });
@@ -394,10 +402,14 @@ class Worker {
       || requestErrorOf(this.lastObservedAssistant, session.messages) !== undefined;
   }
 
+  private canContinueWork(): boolean {
+    return !this.stopping && !this.interrupted && this.budgetStop === undefined && !this.isDeadlineExpired();
+  }
+
   /** Re-prompt on a failing verifyCommand; the same failure twice exhausts the stall budget. */
   private async verifyGate(session: AgentSession): Promise<{ ok: boolean; attempts: number; output: string } | undefined> {
     const command = this.capsule.verifyCommand;
-    if (command === undefined || this.interrupted || this.budgetStop !== undefined || this.hasUnrecoveredOutcome(session)) return undefined;
+    if (command === undefined || !this.canContinueWork() || this.hasUnrecoveredOutcome(session)) return undefined;
     const seen = new Set<string>();
     for (let attempts = 1; ; attempts += 1) {
       const verifyTimeoutMs = this.capsule.deadlineAt === undefined
@@ -405,6 +417,7 @@ class Worker {
         : Math.max(1_000, Math.min(VERIFY_TIMEOUT_MS, this.capsule.deadlineAt - Date.now()));
       const result = await runVerify(command, this.capsule.cwd, verifyTimeoutMs);
       if (result.code === 0) return { ok: true, attempts, output: "" };
+      if (!this.canContinueWork()) return undefined;
       const output = tailLines(result.output, 60).slice(-VERIFY_OUTPUT_CHARS);
       const fingerprint = createHash("sha256").update(output).digest("hex");
       if (seen.has(fingerprint) || attempts >= MAX_VERIFY_ATTEMPTS || this.interrupted) return { ok: false, attempts, output };

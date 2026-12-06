@@ -593,4 +593,80 @@ setTimeout(() => {
   const idleStop = { type: "cache_warming_decision", action: "stop", continuationProbability: 0.15, missCost: 0.35, warmCost: 0.03 };
   assert.equal(cwHandler(idleStop, { sessionManager: { getSessionId: () => "sess-quiet" } }), undefined, "per-job notifyOnSettle=false must not force paid warming");
   await runtime.pool.cancel(quietJob.id, true);
+
+  // 4. TUI with foregroundBudgetSeconds=0 MUST NOT trigger headless heartbeat check-in handback!
+  const tuiRuntime = new DispatchRuntime({
+    stateDir: join(dir, "dispatch-tui"),
+    heartbeatIntervalMs: 40,
+    foregroundBudgetSeconds: 0,
+  }, "root");
+  t.after(async () => { await tuiRuntime.shutdown(); });
+  const tuiTools = new Map();
+  const tuiHandlers = new Map();
+  tuiRuntime.mount({
+    on(ev, fn) { tuiHandlers.set(ev, [...(tuiHandlers.get(ev) ?? []), fn]); },
+    registerTool(def) { tuiTools.set(def.name, def); },
+    registerCommand() {},
+    registerShortcut() {},
+    sendMessage() {},
+    getAllTools: () => [],
+  });
+  const tuiCtx = {
+    cwd: dir,
+    mode: "tui",
+    isIdle: () => true,
+    sessionManager: { getSessionId: () => "sess-tui", getEntries: () => [], getBranch: () => [] },
+    ui: { setStatus() {}, setWidget() {} },
+  };
+  for (const fn of tuiHandlers.get("session_start") ?? []) fn({ reason: "startup" }, tuiCtx);
+  const shortBg = tuiRuntime.bg.spawn({
+    command: "sleep 0.12; echo TUI_OK",
+    cwd: dir, env: process.env, stdin: false, isDaemon: false, lifetimeSeconds: 10, sessionId: "sess-tui",
+  });
+  tuiRuntime.bg.background(shortBg);
+  const tuiWait = await tuiTools.get("task_wait").execute("tw-tui", { ids: [shortBg.id] }, undefined, undefined, tuiCtx);
+  assert.equal(tuiWait.details.waitEnd, "settled", "TUI foregroundBudgetSeconds=0 must not hand back early on heartbeatIntervalMs");
+
+  // 5. Explicit drainMaxMs anchors horizon on the first low-priority continuation check BEFORE agent_settled,
+  // and resets cleanly on a fresh user prompt (`before_agent_start` messageType='user').
+  const boundedRuntime = new DispatchRuntime({
+    stateDir: join(dir, "dispatch-bounded"),
+    drainMaxMs: 60,
+    heartbeatIntervalMs: 0,
+  }, "root");
+  t.after(async () => { await boundedRuntime.shutdown(); });
+  const bHandlers = new Map();
+  boundedRuntime.mount({
+    on(ev, fn) { bHandlers.set(ev, [...(bHandlers.get(ev) ?? []), fn]); },
+    registerTool() {},
+    registerCommand() {},
+    registerShortcut() {},
+    sendMessage() {},
+    getAllTools: () => [],
+  });
+  const printCtx = {
+    cwd: dir,
+    mode: "print",
+    isIdle: () => true,
+    sessionManager: { getSessionId: () => "sess-print", getEntries: () => [], getBranch: () => [] },
+    ui: { setStatus() {}, setWidget() {} },
+  };
+  for (const fn of bHandlers.get("session_start") ?? []) fn({ reason: "startup" }, printCtx);
+  const realNow = Date.now;
+  let fakeNow = realNow();
+  Date.now = () => fakeNow;
+  try {
+    boundedRuntime.ledger.put("bg_x:hb", { text: "beat 1" }, { run: 1, lowPriority: true, originSessionId: "sess-print" });
+    assert.ok(boundedRuntime.ledger.takeUnsentPayload(true) !== undefined, "first heartbeat within drainMaxMs is allowed");
+    // Advance clock past the 60ms anchored horizon without ever calling agent_settled:
+    fakeNow += 120;
+    boundedRuntime.ledger.put("bg_x:hb", { text: "beat 2" }, { run: 2, lowPriority: true, originSessionId: "sess-print" });
+    assert.equal(boundedRuntime.ledger.takeUnsentPayload(true), undefined, "heartbeat past drainMaxMs horizon must be blocked even before agent_settled");
+    // New user prompt resets horizon:
+    for (const fn of bHandlers.get("before_agent_start") ?? []) fn({ messageType: "user", prompt: "new" }, printCtx);
+    boundedRuntime.ledger.put("bg_x:hb", { text: "beat 3" }, { run: 3, lowPriority: true, originSessionId: "sess-print" });
+    assert.ok(boundedRuntime.ledger.takeUnsentPayload(true) !== undefined, "fresh user prompt must restore drainMaxMs budget");
+  } finally {
+    Date.now = realNow;
+  }
 });

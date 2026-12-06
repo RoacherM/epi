@@ -122,8 +122,7 @@ function effectiveWaitBudgetMs(
   timeoutSeconds: number | undefined,
   deps: StatusToolDeps,
 ): number | undefined {
-  const tuiBudgetMs = foregroundBudgetMs(mode, deps.foregroundBudgetSeconds);
-  if (tuiBudgetMs !== undefined) return tuiBudgetMs;
+  if (mode === "tui") return foregroundBudgetMs(mode, deps.foregroundBudgetSeconds);
   if (timeoutSeconds !== undefined) return undefined;
   const checkInMs = normalizeHeartbeatIntervalMs(deps.heartbeatIntervalMs);
   return checkInMs > 0 ? checkInMs : undefined;
