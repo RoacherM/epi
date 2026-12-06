@@ -2,6 +2,16 @@
 
 记录 Paco（0.2.10 及以前叫 Epi）各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.zh-CN.md#benchmarkfrontierharness-eval-v11)。
 
+**0.3.6：可移植 `request-budget` 减载扩展、前台 `bash` 5 分钟窗口、长任务 10 分钟心跳与 Prompt Cache 保温**
+
+[→ 特性展示](docs/showcase/0.3.6/README.md)
+
+- **可移植 `request-budget` Pi 扩展（尽力保真减载 + 超预算可观测告警）**：新增独立可移植扩展 `src/extensions/request-budget/`（默认导出可直接被原生 `pi -e` 加载，Paco 在主会话与子代理全局装配）。按 Anthropic / OpenAI / Google Gemini / 通用提供商的请求体字节、图片张数与单图体积上限做保真减载——按需修剪已过旧的屏幕与工具图片（基于 SHA-256 指纹与 `context_with_system` 正向送达追踪，未送达图片不会误删）、裁剪超长旧工具输出日志，并在已尽力减载后仍超限时向 TUI 与无头 `stderr` 显式告警；单轮稳定后在尊重 `compaction.enabled` 的前提下可触发串行压缩。
+- **全局前台 `bash` 自动转后台窗口调整为 5 分钟**：`bg-bash` 默认同步窗口由 120s 提升至 300s（5 分钟），对主会话与全部子代理统一生效。
+- **子代理默认不设硬超时 + 10 分钟轻量心跳巡检**：移除子代理默认 600s 自动强杀（显式 `timeoutSeconds` 或 Agent 预设仍完整支持软停 → `partial` → 强杀）；运行中的子代理与长耗时 `bg-bash` 每 10 分钟通过合并槽位向所属会话送达一次轻量 `[heartbeat]` 状态回执——`bg-bash` 追踪原始 stdout/stderr 字节增量，区分「静默卡死」与「持续输出（疑似死循环）」并附带净化后的受限末尾日志与 `task_cancel` 恢复提示；无上限 `task_wait` 会在心跳周期主动交回控制权以便卡住的 Worker 自恢复。
+- **Prompt Cache TTL 智能续温（`cache_warming_decision`）**：接入 Pi 1.8 内置 `CacheWarmer`，当存在可唤醒的活跃有限期后台任务或子代理且续温成本显著低于缓存失效重算成本（`missCost - warmCost >= $0.05`）时，在缓存过期前主动续温。
+- **主会话与子代理双侧压缩后在途任务保活**：`session_compact` 时持久化会话作用域的 `dispatch:in-flight` 快照，并在压缩后首次 `context_with_system` 投影中一次性注入（按最新分支压缩点去重），确保主会话或子代理在自动/手动压缩后不会遗忘正在运行的 `bg_*` 与 `job_*` 句柄。
+
 **0.3.5：Magpie 路由身份识别修复（`pi` → `paco`）**
 
 [→ 特性展示](docs/showcase/0.3.5/README.md)

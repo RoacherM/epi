@@ -4,6 +4,7 @@
 
 | 版本 | 内容 |
 |---|---|
+| [0.3.6](0.3.6/README.md) | 新增可移植 `request-budget` 尽力保真减载扩展、全局前台 `bash` 5 分钟自动转后台窗口、子代理默认开放时长与 10 分钟 `[heartbeat]` 死循环/卡死巡检、Prompt Cache TTL 智能续温，以及主会话/子代理双侧压缩后在途任务保活。无界面变化 |
 | [0.3.5](0.3.5/README.md) | 修复 Magpie 路由将 Paco 误识别为 `pi` 的问题：在目录发现与全部 4 种协议请求中显式发送 `X-Magpie-Agent: paco` 与 `User-Agent: paco/<版本>`。无界面变化 |
 | [0.3.4](0.3.4/README.md) | Pi SDK 升级至 `1.8.0`：同步锁定全部 `@earendil-works/pi-*` 包，适配 `PI_BASH_COMMAND`（`commandTransport: "env"`）、移除已下线的 `PI_TELEMETRY`/`PACO_TELEMETRY`，对齐 `/settings` 与思考等级子菜单快捷键提示。无界面变化 |
 | [0.3.3](0.3.3/README.md) | 安全加固、TUI 生命周期状态机与弹窗栈、`/review` / `/trace` / 子任务 / 信任边界与性能全面修复（终端逃逸序列剥离、4.1 KB 图片头嗅探、已定稿轮次渲染缓存、子任务 600s 软超时与 resume 参数、停止跟踪 `dist/` 与基线增量复杂度门禁）。无界面变化 |
