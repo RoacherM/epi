@@ -2,6 +2,15 @@
 
 记录 Paco（0.2.10 及以前叫 Epi）各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.zh-CN.md#benchmarkfrontierharness-eval-v11)。
 
+**0.3.2：更开阔的启动页（决策 BR2）；`paco --help` 不再写入主目录**
+
+[→ 特性展示](docs/showcase/0.3.2/README.md)
+
+- **启动页去掉外框**：只留鹦鹉、名字和几条关键信息，下一步提示只在需要时出现；去掉 Welcome back、ASSEMBLY/COMPOSITION/CONFIGURE 小标题、装配示意图、身份行、重复的版本号、Tip 行和呼吸动效。
+- **`paco --help` 不再写文件**：在没用过 Paco 的机器上，`--help` 以前会建出 `~/.paco/state/` 和两个空的 `auth.json`、`models-store.json`；现在什么都不写。
+- **`paco config` 先检查编辑器**：没设 `$VISUAL`/`$EDITOR` 时直接报错，不再先建出一个 `~/.paco/paco.json`。
+- 开发者：仓库规则改由检查守卫（测试沙箱、`ub-gate`、`test/repo-hygiene.test.mjs`、提交钩子里的复杂度检查），`AGENTS.md` 精简到约 700 字节；经预注册的对照评测，设计与流程文档从仓库删除，旧版本见 `v0.3.1` 标签。
+
 **0.3.1：新 logo，蓝头金喙的像素鹦鹉（决策 BR1）**
 
 [→ 特性展示](docs/showcase/0.3.1/README.md)

@@ -1,12 +1,12 @@
 {
   "name": "paco",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
       "name": "paco",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "dependencies": {
         "@earendil-works/pi-agent-core": "1.6.1",
         "@earendil-works/pi-ai": "1.6.1",

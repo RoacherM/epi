@@ -110,7 +110,7 @@ On [FrontierHarness Eval v1.1](https://frontierharness.org) (62 tasks: 45 from T
 
 The user guide and design documents are written in Chinese.
 
-- [Changelog](CHANGELOG.md): what changed in each release (latest: `0.3.1`)
+- [Changelog](CHANGELOG.md): what changed in each release (latest: `0.3.2`)
 - [User guide](docs/guide/README.md): [install and upgrade](docs/guide/install.md) · [command line](docs/guide/cli.md) · [configuration](docs/guide/configuration.md) · [Preview](docs/guide/preview.md) · [Review](docs/guide/review.md) · [Trace](docs/guide/trace.md) · [Task](docs/guide/task.md) · [MCP](docs/guide/mcp.md) · [Hooks](docs/guide/hooks.md)
 - [Showcase](docs/showcase/README.md): recordings and screenshots for each release
 - Development: [architecture](https://github.com/RoacherM/epi/blob/v0.3.1/docs/architecture.md) · [implementation and contracts](https://github.com/RoacherM/epi/blob/v0.3.1/docs/development.md) · [workflow](https://github.com/RoacherM/epi/blob/v0.3.1/docs/dev-workflow.md) · [design decisions](https://github.com/RoacherM/epi/blob/v0.3.1/docs/decisions.md). Coding agents start at [AGENTS.md](AGENTS.md).
