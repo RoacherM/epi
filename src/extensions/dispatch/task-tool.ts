@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import type { AgentToolResult, AgentToolUpdateCallback, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
 
-import { DEFAULT_TASK_TIMEOUT_SECONDS, MAX_TASK_TIMEOUT_SECONDS, type AgentDefinition } from "./agents.js";
+import { MAX_TASK_TIMEOUT_SECONDS, type AgentDefinition } from "./agents.js";
 import type { NotificationGate, NotificationLedger } from "./notify-ledger.js";
 import { singleLine } from "./result.js";
 import type { DispatchHostAdapter, TaskLifecycleEvent, WorkspaceMode } from "./types.js";
@@ -53,7 +53,7 @@ export const TaskParameters = Type.Object({
   systemPrompt: Type.Optional(Type.String()),
   verifyCommand: Type.Optional(Type.String({ description: "Shell command that must exit 0" })),
   maxTurns: Type.Optional(Type.Integer({ minimum: 1, description: "Max agent turns; omit for the preset default" })),
-  timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: MAX_TASK_TIMEOUT_SECONDS, description: `Lifetime in seconds (default: ${DEFAULT_TASK_TIMEOUT_SECONDS}s, max: ${MAX_TASK_TIMEOUT_SECONDS}s; omit for the preset default)` })),
+  timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: MAX_TASK_TIMEOUT_SECONDS, description: `Optional lifetime in seconds (no default kill; omit to run until completion with periodic status heartbeats, max: ${MAX_TASK_TIMEOUT_SECONDS}s)` })),
 }, { additionalProperties: false });
 export type TaskParams = Static<typeof TaskParameters>;
 
@@ -69,6 +69,8 @@ export interface TaskToolDeps {
   foregroundWaits?: Set<() => void>;
   /** Subscribe to pool progress updates while waiting in the foreground. */
   onJobChange?: (listener: (job: JobSnapshot) => void) => () => void;
+  /** Called when a job enters background notification mode (explicit, /bg, or TUI budget handback). */
+  onJobBackgrounded?: (jobId: string) => void;
   /** Wait until any pending `task_stop` lifecycle hooks for `jobId` complete. */
   awaitSettledHooks?: (jobId: string) => Promise<void>;
   /** Named peers: entries of the peer to fork from, and the board brief for a new peer. */
@@ -183,6 +185,7 @@ interface RunJobOptions {
 function handedBackResult(deps: TaskToolDeps, waited: JobSnapshot, detached: boolean, signal: AbortSignal | undefined, budgetMs: number | undefined): Result {
   const timedOut = !detached && signal?.aborted !== true;
   deps.notifyOnSettle.set(waited.id, detached || timedOut || deps.gate.compacting);
+  deps.onJobBackgrounded?.(waited.id);
   const why = detached
     ? "moved to the background (/bg)"
     : timedOut
@@ -194,6 +197,7 @@ function handedBackResult(deps: TaskToolDeps, waited: JobSnapshot, detached: boo
 async function runJob(deps: TaskToolDeps, job: JobSnapshot, options: RunJobOptions): Promise<Result> {
   if (options.background) {
     deps.notifyOnSettle.set(job.id, true);
+    deps.onJobBackgrounded?.(job.id);
     return textResult(receipt(job), { job });
   }
   options.onUpdate?.(textResult(`${jobLabel(job)} running`, { job }));

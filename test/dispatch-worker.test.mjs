@@ -195,8 +195,8 @@ test("worker settles D85 context overflow as partial (context), stops DrainBarri
   assert.match(restricted.result, /SYS_CUSTOM=true/);
 });
 
-test("subagent timeout description names 600s default, soft timeout returns partial, resume accepts timeoutSeconds/maxTurns/model and rejects unsupported params (F07)", async (t) => {
-  assert.match(TaskParameters.properties.timeoutSeconds.description, /600/);
+test("subagent timeout description documents no default kill, soft timeout returns partial, resume accepts timeoutSeconds/maxTurns/model and rejects unsupported params (F07)", async (t) => {
+  assert.match(TaskParameters.properties.timeoutSeconds.description, /no default kill/i);
   const { runtime, call, start } = await poolFixture(t);
 
   // Soft timeout stops gracefully with partial output (stoppedBy: "timeout") instead of failing

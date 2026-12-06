@@ -33,7 +33,7 @@ task(task="读一遍 src/tui/，列出所有注册快捷键的地方，带文件
 | `model` | 调用 / 预设 | 继承 | `provider/id`、`provider/id:thinking` 或 `:thinking` |
 | `tools` / `excludeTools` | 调用 / 预设 | 继承 | 例如 `tools=["read","grep","find","ls"]` 做只读子代理（自动保留进度/看板工具） |
 | `systemPrompt` / `verifyCommand` | 调用 / 预设 | 无 | 追加系统指令；出口门禁命令须以 `0` 退出才允许收尾 |
-| `maxTurns` / `timeoutSeconds` | 调用 / 预设 | 无 / `600` | 到达轮数或临近超时时以 `partial` 交回已有产出；`task({ jobId, task })` 续跑时可更新 `timeoutSeconds` / `maxTurns` / `model` |
+| `maxTurns` / `timeoutSeconds` | 调用 / 预设 | 无 / 无（不强杀） | 默认不设超时强杀，后台运行期间每 10 分钟向主会话发轻量状态心跳；显式指定 `maxTurns` 或 `timeoutSeconds` 时临近上限以 `partial` 交回已有产出，续跑可更新 |
 | `rules` | `agents/*.md` | `false` | 注入本次运行的 Rules（`AGENTS.md`） |
 | `skills` | `agents/*.md` | `false` | `true` 列出全部技能；`["code-review"]` 把该技能正文直接预载 |
 | `mcp` | `agents/*.md` | `false` | `true` 连全部；`["lark"]` 只连指定服务 |
@@ -107,5 +107,5 @@ Review only the requested change. Return findings with file and line evidence.
 - `tools` / `excludeTools` / `skills` / `mcp` / `extensions`：逗号分隔字符串或数组（后三者也接受 `true`/`false`）。
 - `rules` / `hooks`：布尔。
 - `context`：`fresh` 或 `fork`。
-- `maxTurns` / `timeoutSeconds`：正整数，`timeoutSeconds` 默认 `600`。
+- `maxTurns` / `timeoutSeconds`：正整数，均为可选（不填 `timeoutSeconds` 则默认不超时强杀）。
 - frontmatter 后的正文是子代理的 system prompt。

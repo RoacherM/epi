@@ -8,7 +8,6 @@ import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 
 import { DispatchConfigError, type SteerStrategy, type WorkspaceMode } from "./types.js";
 
-export const DEFAULT_TASK_TIMEOUT_SECONDS = 600;
 /** Node's `setTimeout` clamps anything above 2^31-1 ms to 1 ms. */
 export const MAX_TASK_TIMEOUT_SECONDS = Math.floor((2 ** 31 - 1) / 1_000);
 
@@ -30,7 +29,7 @@ export interface AgentDefinition {
   model: string | undefined;
   tools: string[] | undefined;
   excludeTools: string[] | undefined;
-  timeoutSeconds: number;
+  timeoutSeconds: number | undefined;
   maxTurns: number | undefined;
   context: "fresh" | "fork" | undefined;
   workspace: WorkspaceMode | undefined;
@@ -158,7 +157,7 @@ export function parseAgentFile(filePath: string, source: AgentSource, fail: Conf
     model: p.text(fm.model, "model"),
     tools: p.names(fm.tools, "tools", TOOL_NAME),
     excludeTools: p.names(fm.excludeTools, "excludeTools", TOOL_PATTERN),
-    timeoutSeconds: p.positiveInteger(fm.timeoutSeconds, "timeoutSeconds") ?? DEFAULT_TASK_TIMEOUT_SECONDS,
+    timeoutSeconds: p.positiveInteger(fm.timeoutSeconds, "timeoutSeconds"),
     maxTurns: p.positiveInteger(fm.maxTurns, "maxTurns"),
     context: p.oneOf(fm.context, "context", ["fresh", "fork"] as const),
     workspace: parseWorkspace(fm, p),

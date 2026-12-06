@@ -38,7 +38,8 @@ export interface WorkerCapsule {
   tools?: string[] | undefined;
   excludeTools?: string[] | undefined;
   maxTurns?: number | undefined;
-  deadlineAt: number;
+  deadlineAt?: number | undefined;
+  heartbeatIntervalMs?: number | undefined;
   verifyCommand?: string | undefined;
   /** The host's own SDK entry, so the worker runs the exact Pi copy the parent loaded. */
   sdkEntryUrl: string;

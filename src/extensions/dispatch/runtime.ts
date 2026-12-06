@@ -6,12 +6,14 @@ import { existsSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { getAgentDir, type ExtensionAPI, type ExtensionContext, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
 import { loadAgents, type AgentDefinition } from "./agents.js";
-import { BgProcessRuntime, createDispatchBashTool, exitNotice } from "./bg-bash.js";
+import { bgHeartbeatNotice, BgProcessRuntime, createDispatchBashTool, exitNotice, type BgHeartbeatSnapshot, type BgJob } from "./bg-bash.js";
 import { BoardHub, COORDINATOR, createBoardTools, DEFAULT_BOARD_IDLE_MS, PeerBoard } from "./board.js";
+import { DEFAULT_HEARTBEAT_INTERVAL_MS, findLatestCompactionCheckpointId, hasCompactionSnapshotMessage, jobHeartbeatNotice, shouldForceCacheWarm } from "./heartbeat.js";
 import { InboxSpool, inboxNotice } from "./inbox-spool.js";
 import { DrainBarrier, NotificationGate, NotificationLedger, PollGuard, type LedgerEntry } from "./notify-ledger.js";
 import { createOutboxTool, installApprovalGuard } from "./outbox-guard.js";
@@ -23,7 +25,7 @@ import { createStatusTools } from "./status-tools.js";
 import { createTaskTool, jobNotice } from "./task-tool.js";
 import { createTimerTool, TimerRuntime, timerNotice, type TimerItem } from "./timers.js";
 import { bindDispatchViews, defaultToolRenderers } from "./tui-views.js";
-import { DISPATCH_DEPTH_ENV, DISPATCH_INBOX_ENV, DISPATCH_TIMER_ENTRY, DispatchConfigError, type DispatchHostAdapter, type DispatchRole, type SettleSource, type TaskLifecycleEvent } from "./types.js";
+import { DISPATCH_DEPTH_ENV, DISPATCH_IN_FLIGHT_TYPE, DISPATCH_INBOX_ENV, DISPATCH_TIMER_ENTRY, DispatchConfigError, type DispatchHostAdapter, type DispatchRole, type SettleSource, type TaskLifecycleEvent } from "./types.js";
 import { forkableBranch, inheritedModelReference, jobLabel, WorkerPool, type JobSnapshot } from "./worker-host.js";
 
 const DEFAULT_DRAIN_MAX_MS = 4 * 3_600_000 + 5_000;
@@ -83,6 +85,9 @@ export class DispatchRuntime {
   private inbox: InboxSpool | undefined;
   private agentsCache: AgentDefinition[] | undefined;
   private milestoneSeq = 0;
+  private heartbeatSeq = 0;
+  private readonly jobHeartbeatTimers = new Map<string, NodeJS.Timeout>();
+  private drainHorizonAt: number | undefined;
   private readonly releaseSignalCleanup: () => void;
   private readonly firedStalls = new Set<string>();
   private stallTimer: NodeJS.Timeout | undefined;
@@ -96,8 +101,13 @@ export class DispatchRuntime {
     const sharedDaemonNames = host.sharedDaemonNames ?? [];
     this.bg = new BgProcessRuntime({
       stateDir: () => this.stateDir(), role: this.effectiveRole, sharedDaemonNames,
+      heartbeatIntervalMs: host.heartbeatIntervalMs,
       onChange: () => this.emitUiChange(),
-      onExit: (job) => this.ledger.put(job.id, { text: exitNotice(this.bg.report(job.id)) }, { originSessionId: job.sessionId }),
+      onHeartbeat: (job, snapshot) => this.onBgHeartbeat(job, snapshot),
+      onExit: (job) => {
+        this.ledger.discard(`${job.id}:hb`);
+        this.ledger.put(job.id, { text: exitNotice(this.bg.report(job.id)) }, { originSessionId: job.sessionId });
+      },
     });
     this.timers = this.createTimers();
     this.peerBoard = role === "peer-worker" && worker !== undefined ? this.createPeerBoard(worker) : undefined;
@@ -137,7 +147,7 @@ export class DispatchRuntime {
     return new NotificationLedger({
       gate: this.gate,
       footer: () => this.inFlightFooter(),
-      activeSummary: () => this.registry.activeSummary(),
+      activeSummary: () => this.registry.activeSummary(this.gate.sessionId(), true),
       onAcked: (entries) => this.onAcked(entries),
       onChange: () => this.emitUiChange(),
       onSendError: (error) => process.stderr.write(`dispatch: notification failed: ${error instanceof Error ? error.message : String(error)}\n`),
@@ -214,8 +224,10 @@ export class DispatchRuntime {
 
   private drainCapMs(): number {
     const cap = this.host.drainMaxMs ?? DEFAULT_DRAIN_MAX_MS;
-    const workerLeft = this.worker === undefined ? cap : this.worker.capsule.deadlineAt - Date.now();
-    return Math.max(0, Math.min(cap, workerLeft));
+    const workerDeadline = this.worker?.capsule.deadlineAt;
+    const workerLeft = workerDeadline === undefined ? cap : workerDeadline - Date.now();
+    const bound = Math.max(0, Math.min(cap, workerLeft));
+    return this.drainHorizonAt === undefined ? bound : Math.max(0, Math.min(bound, this.drainHorizonAt - Date.now()));
   }
 
   private createPool(sharedDaemonNames: readonly string[]): WorkerPool {
@@ -238,8 +250,14 @@ export class DispatchRuntime {
       boardPath: (sid) => this.boardFor(sid ?? this.gate.sessionId())?.path,
       boardSince: (sid) => this.boardFor(sid ?? this.gate.sessionId())?.maxSeq() ?? 0,
       boardIdleMs: this.host.boardIdleMs,
+      heartbeatIntervalMs: this.host.heartbeatIntervalMs,
       killGraceMs: this.host.killGraceMs,
       onChange: (job) => {
+        if ((job.status === "queued" || job.status === "running") && this.notifyOnSettle.has(job.id) && !job.parked) {
+          this.armJobHeartbeat(job.id);
+        } else if (job.parked) {
+          this.clearJobHeartbeat(job.id);
+        }
         for (const fn of [...this.jobListeners]) {
           try { fn(job); } catch { /* ignore */ }
         }
@@ -310,6 +328,7 @@ export class DispatchRuntime {
       try {
         pool.resume(candidate.id, prompt);
         this.notifyOnSettle.set(candidate.id, true);
+        this.armJobHeartbeat(candidate.id);
       } catch {
         // Its session file is gone or raced: the coordinator still sees the message on the board.
       }
@@ -385,17 +404,81 @@ export class DispatchRuntime {
   }
 
   private inFlightFooter(): string | undefined {
-    const active = this.registry.list().filter((item) => item.active);
+    const active = this.registry.listForSession(this.gate.sessionId()).filter((item) => item.active);
     if (active.length === 0) return undefined;
     return `In flight: ${active.slice(0, 8).map((item) => `${item.name ?? item.id} (${item.status})`).join(", ")}${active.length > 8 ? ", ..." : ""}`;
   }
 
   private onAcked(entries: readonly LedgerEntry[]): void {
     for (const entry of entries) {
+      if (entry.key.endsWith(":hb")) continue;
       if (entry.key.startsWith("bg_")) this.bg.markNotified(entry.key);
       else if (entry.key.startsWith("tm_")) this.timers.markFiredPersisted(entry.key);
       else if (entry.key.startsWith("inbox:")) this.inbox?.markDone(entry.key.slice("inbox:".length));
     }
+  }
+
+  private onBgHeartbeat(job: BgJob, snapshot: BgHeartbeatSnapshot): void {
+    if (job.status !== "running" || !job.backgrounded || job.isDaemon) return;
+    this.ledger.put(`${job.id}:hb`, { text: bgHeartbeatNotice(job, snapshot) }, {
+      run: ++this.heartbeatSeq,
+      lowPriority: true,
+      originSessionId: job.sessionId,
+    });
+  }
+
+  private clearJobHeartbeat(jobId: string): void {
+    const timer = this.jobHeartbeatTimers.get(jobId);
+    if (timer !== undefined) {
+      clearInterval(timer);
+      this.jobHeartbeatTimers.delete(jobId);
+    }
+  }
+
+  private armJobHeartbeat(jobId: string): void {
+    if (this.jobHeartbeatTimers.has(jobId)) return;
+    const intervalMs = this.host.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
+    if (intervalMs <= 0) return;
+    const timer = setInterval(() => {
+      const pool = this.pool;
+      if (pool === undefined || !this.notifyOnSettle.has(jobId)) {
+        this.clearJobHeartbeat(jobId);
+        return;
+      }
+      let snap: JobSnapshot;
+      try {
+        snap = pool.status(jobId);
+      } catch {
+        this.clearJobHeartbeat(jobId);
+        return;
+      }
+      if ((snap.status !== "queued" && snap.status !== "running") || snap.parked) {
+        this.clearJobHeartbeat(jobId);
+        return;
+      }
+      this.ledger.put(`${snap.id}:hb`, { text: jobHeartbeatNotice(snap) }, {
+        run: ++this.heartbeatSeq,
+        autoWake: this.notifyOnSettle.get(jobId) === true,
+        lowPriority: true,
+        originSessionId: snap.originSessionId,
+      });
+    }, intervalMs);
+    timer.unref();
+    this.jobHeartbeatTimers.set(jobId, timer);
+  }
+
+  private hasActiveFiniteWorkForSession(sessionId: string | undefined): boolean {
+    for (const item of this.registry.listForSession(sessionId)) {
+      if (!item.active || !item.finite) continue;
+      if (item.kind === "job") {
+        if (!this.notifyOnSettle.has(item.id)) continue;
+        try {
+          if (this.pool?.status(item.id).parked === true) continue;
+        } catch { continue; }
+      }
+      return true;
+    }
+    return false;
   }
 
   private onTimerFired(timer: TimerItem): void {
@@ -424,6 +507,7 @@ export class DispatchRuntime {
       task: timer.prompt, cwd, inheritedModel: inheritedModelReference(ctx?.model, ctx?.thinkingLevel), originSessionId: this.gate.sessionId(),
     });
     this.notifyOnSettle.set(job.id, true);
+    this.armJobHeartbeat(job.id);
   }
 
   private runTaskStopHook(job: JobSnapshot, ctx: ExtensionContext): void {
@@ -449,6 +533,8 @@ export class DispatchRuntime {
   }
 
   private onJobSettled(job: JobSnapshot): void {
+    this.clearJobHeartbeat(job.id);
+    this.ledger.discard(`${job.id}:hb`);
     this.ledger.discard(`${job.id}${MILESTONE_PREFIX}`, true);
     this.recordUsage(job);
     const ctx = this.gate.ctx;
@@ -570,6 +656,7 @@ export class DispatchRuntime {
       others.push(createTaskTool({
         pool: this.pool, ledger: this.ledger, gate: this.gate, host: this.host, agents: () => this.agents(), notifyOnSettle: this.notifyOnSettle,
         foregroundWaits: this.foregroundWaits, onJobChange: (fn) => this.onJobChange(fn),
+        onJobBackgrounded: (jobId) => this.armJobHeartbeat(jobId),
         awaitSettledHooks: async (jobId) => { await this.settledHooks.get(jobId); },
         peerForkEntries: (name) => this.peerForkEntries(name), postBrief: (job) => this.postBrief(job),
       }) as unknown as ToolDefinition);
@@ -589,6 +676,56 @@ export class DispatchRuntime {
     await this.shutdown();
   }
 
+  /** Preserve active in-flight job_* and bg_* handles across BOTH manual and mid-tool-loop automatic
+   * compaction on BOTH root and subagents, persisting once via `{ triggerTurn: false }` and
+   * injecting once into `context_with_system` until the persisted entry appears in projection. */
+  private mountCompactionSnapshot(pi: ExtensionAPI): void {
+    let pending: { checkpointId: string; sessionId: string | undefined; text: string } | undefined;
+    const clearPending = (): void => { pending = undefined; };
+    pi.on("session_start", clearPending);
+    pi.on("session_tree", clearPending);
+    pi.on("session_shutdown", clearPending);
+    pi.on("session_compact", (_event, ctx) => {
+      const sessionId = ctx?.sessionManager?.getSessionId?.() ?? this.gate.sessionId();
+      const checkpointId = findLatestCompactionCheckpointId(ctx?.sessionManager?.getBranch?.() ?? []);
+      const snapshot = this.registry.inFlightSnapshot(sessionId);
+      if (checkpointId === undefined || snapshot === undefined) {
+        pending = undefined;
+        return;
+      }
+      pending = { checkpointId, sessionId, text: snapshot };
+      try {
+        pi.sendMessage(
+          { customType: DISPATCH_IN_FLIGHT_TYPE, content: snapshot, display: false, details: { checkpointId, sessionId } },
+          { triggerTurn: false },
+        );
+      } catch { /* best effort; context_with_system still preserves immediate visibility */ }
+    });
+    pi.on("context_with_system", (event, ctx) => {
+      if (pending === undefined) return undefined;
+      const sessionId = ctx?.sessionManager?.getSessionId?.() ?? this.gate.sessionId();
+      const currentCheckpoint = findLatestCompactionCheckpointId(ctx?.sessionManager?.getBranch?.() ?? []);
+      const stillActive = this.registry.listForSession(sessionId).some((item) => item.active);
+      if (sessionId !== pending.sessionId || currentCheckpoint !== pending.checkpointId || !stillActive) {
+        pending = undefined;
+        return undefined;
+      }
+      if (hasCompactionSnapshotMessage(event.messages, pending.checkpointId)) {
+        pending = undefined;
+        return undefined;
+      }
+      const injected: AgentMessage = {
+        role: "custom",
+        customType: DISPATCH_IN_FLIGHT_TYPE,
+        content: pending.text,
+        display: false,
+        details: { checkpointId: pending.checkpointId, sessionId },
+        timestamp: Date.now(),
+      } as AgentMessage;
+      return { messages: [...event.messages, injected] };
+    });
+  }
+
   /** Bind this runtime to the `pi` of the session now loading (startup, `/reload`, a switch). */
   mount(pi: ExtensionAPI): void {
     const { bashTool, others } = this.tools();
@@ -601,11 +738,26 @@ export class DispatchRuntime {
           && pi.getAllTools().some((tool) => tool.name === "bash" && tool.sourceInfo.source !== "builtin");
         if (!externalBash) pi.registerTool(bashTool);
       }
+      this.drainHorizonAt = undefined;
       this.onSessionStart(ctx, reason);
     });
     bindDispatchViews(pi, this);
+    this.mountCompactionSnapshot(pi);
+    pi.on("cache_warming_decision", (event, ctx) => {
+      const sessionId = ctx?.sessionManager?.getSessionId?.() ?? this.gate.sessionId();
+      return shouldForceCacheWarm(
+        event,
+        this.hasActiveFiniteWorkForSession(sessionId),
+        this.gate.defaultAutoWake(sessionId),
+      );
+    });
     pi.on("agent_settled", async (_event, ctx) => {
-      if (this.shouldDrain(ctx)) await this.barrier.drain();
+      if (!this.shouldDrain(ctx)) return;
+      if (this.host.drainMaxMs !== undefined && this.drainHorizonAt === undefined) {
+        this.drainHorizonAt = Date.now() + this.host.drainMaxMs;
+      }
+      await this.barrier.drain();
+      if (this.settleSource().finiteWork().length === 0) this.drainHorizonAt = undefined;
     });
     pi.on("session_shutdown", (event, ctx) => this.onSessionShutdown(event.reason, ctx));
     for (const tool of others) pi.registerTool(tool);
@@ -614,6 +766,9 @@ export class DispatchRuntime {
 
   async shutdown(): Promise<void> {
     clearTimeout(this.stallTimer);
+    for (const timer of this.jobHeartbeatTimers.values()) clearInterval(timer);
+    this.jobHeartbeatTimers.clear();
+    this.drainHorizonAt = undefined;
     this.timers.stop();
     this.inbox?.close();
     this.inbox = undefined;

@@ -391,7 +391,7 @@
             "type": "array"
           },
           "timeoutSeconds": {
-            "description": "Lifetime in seconds (default: 600s, max: 2147483s; omit for the preset default)",
+            "description": "Optional lifetime in seconds (no default kill; omit to run until completion with periodic status heartbeats, max: 2147483s)",
             "maximum": 2147483,
             "minimum": 1,
             "type": "integer"

@@ -17,6 +17,7 @@ import { CAPSULE_VERSION, JsonlChannel, resolveWorkerTools, type CreateWorkerSes
 import { collectEntryUsage, errorText, finalAssistantText, finalAssistantTextFromEntries, singleLine, tailLines } from "./result.js";
 import { DispatchRuntime } from "./runtime.js";
 import type { SteerStrategy, TaskUsage } from "./types.js";
+import { armAbsoluteTimer } from "./worker-host.js";
 
 const MAX_VERIFY_ATTEMPTS = 3;
 const VERIFY_TIMEOUT_MS = 10 * 60_000;
@@ -34,6 +35,9 @@ function readCapsule(path: string): WorkerCapsule {
   if (capsule === null || typeof capsule !== "object" || capsule.version !== CAPSULE_VERSION) throw new Error("unsupported dispatch capsule");
   for (const field of ["task", "cwd", "agentDir", "stateDir", "sessionPath", "sdkEntryUrl", "jobId"] as const) {
     if (typeof capsule[field] !== "string") throw new Error(`dispatch capsule ${field} must be a string`);
+  }
+  if (capsule.deadlineAt !== undefined && (typeof capsule.deadlineAt !== "number" || !Number.isFinite(capsule.deadlineAt))) {
+    throw new Error("dispatch capsule deadlineAt must be a finite number when provided");
   }
   return capsule as WorkerCapsule;
 }
@@ -245,7 +249,10 @@ class Worker {
 
   constructor(readonly capsule: WorkerCapsule) {
     this.channel = new JsonlChannel<ParentCommand, WorkerEvent>(openProtocolStream(), (command) => this.handle(command), () => void this.interrupt());
-    this.runtime = new DispatchRuntime({ sharedDaemonNames: capsule.sharedDaemonNames }, capsule.role, {
+    this.runtime = new DispatchRuntime({
+      sharedDaemonNames: capsule.sharedDaemonNames,
+      ...(capsule.heartbeatIntervalMs === undefined ? {} : { heartbeatIntervalMs: capsule.heartbeatIntervalMs }),
+    }, capsule.role, {
       capsule,
       emit: (event) => this.emit(event),
       steerPending: () => this.interrupted || this.stopping || this.followUps.length > 0 || this.interruptRequested,
@@ -332,7 +339,9 @@ class Worker {
     this.emit({ type: "progress", turns: this.turns, steps: this.steps, phase: "turn_end", summary: singleLine(finalAssistantText([event.message]), 200) });
     const max = this.capsule.maxTurns;
     if (max !== undefined && this.turns >= max && event.toolResults.length > 0) this.budgetStop = "maxTurns";
-    if (Date.now() >= this.capsule.deadlineAt && event.toolResults.length > 0) this.budgetStop ??= "timeout";
+    if (this.capsule.deadlineAt !== undefined && Date.now() >= this.capsule.deadlineAt && event.toolResults.length > 0) {
+      this.budgetStop ??= "timeout";
+    }
     if (this.budgetStop !== undefined && event.toolResults.length > 0) {
       this.stopping = true;
       void session.abort();
@@ -388,7 +397,10 @@ class Worker {
     if (command === undefined || this.interrupted || this.budgetStop !== undefined || this.hasUnrecoveredOutcome(session)) return undefined;
     const seen = new Set<string>();
     for (let attempts = 1; ; attempts += 1) {
-      const result = await runVerify(command, this.capsule.cwd, Math.max(1_000, Math.min(VERIFY_TIMEOUT_MS, this.capsule.deadlineAt - Date.now())));
+      const verifyTimeoutMs = this.capsule.deadlineAt === undefined
+        ? VERIFY_TIMEOUT_MS
+        : Math.max(1_000, Math.min(VERIFY_TIMEOUT_MS, this.capsule.deadlineAt - Date.now()));
+      const result = await runVerify(command, this.capsule.cwd, verifyTimeoutMs);
       if (result.code === 0) return { ok: true, attempts, output: "" };
       const output = tailLines(result.output, 60).slice(-VERIFY_OUTPUT_CHARS);
       const fingerprint = createHash("sha256").update(output).digest("hex");
@@ -450,25 +462,25 @@ class Worker {
   async run(): Promise<void> {
     let session: AgentSession | undefined;
     let unsubscribe: (() => void) | undefined;
-    let deadlineTimer: NodeJS.Timeout | undefined;
+    let cancelDeadlineTimer: (() => void) | undefined;
     try {
       session = await this.bootstrap();
       this.session = session;
       this.usageBaseline = session.sessionManager.getEntries().length;
       for (const item of this.pendingSteers.splice(0)) this.deliverSteer(item.text, item.strategy);
       if (this.interrupted) throw new Error("worker was interrupted");
-      // F07: stop gracefully just before deadlineAt so accumulated work is emitted as partial output.
-      const remainingMs = this.capsule.deadlineAt - Date.now();
-      const leadMs = Math.min(3_000, Math.max(250, Math.floor(remainingMs * 0.1)));
-      const softDelayMs = Math.max(0, remainingMs - leadMs);
-      deadlineTimer = setTimeout(() => {
-        if (this.loopFinished || this.interrupted || this.stopping) return;
-        this.budgetStop = "timeout";
-        this.stopping = true;
-        this.runtime.barrier.wake();
-        void session?.abort();
-      }, softDelayMs);
-      deadlineTimer.unref();
+      // F07: stop gracefully just before explicit deadlineAt so accumulated work is emitted as partial output.
+      if (this.capsule.deadlineAt !== undefined) {
+        const remainingMs = this.capsule.deadlineAt - Date.now();
+        const leadMs = Math.min(3_000, Math.max(250, Math.floor(remainingMs * 0.1)));
+        cancelDeadlineTimer = armAbsoluteTimer(this.capsule.deadlineAt - leadMs, () => {
+          if (this.loopFinished || this.interrupted || this.stopping) return;
+          this.budgetStop = "timeout";
+          this.stopping = true;
+          this.runtime.barrier.wake();
+          void session?.abort();
+        });
+      }
       this.emit({ type: "started", pid: process.pid });
       unsubscribe = this.subscribe(session);
       await this.drive(session, this.capsule.task, true);
@@ -485,7 +497,7 @@ class Worker {
       if (this.interrupted) throw new Error("worker was interrupted");
       this.emit(this.result(session, verify));
     } finally {
-      clearTimeout(deadlineTimer);
+      cancelDeadlineTimer?.();
       this.loopFinished = true;
       unsubscribe?.();
       if (session !== undefined) this.spent = collectEntryUsage(session.sessionManager.getEntries(), this.usageBaseline);

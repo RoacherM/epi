@@ -29,6 +29,7 @@ export interface PacoDispatchOptions {
   workerPath?: string | undefined;
   killGraceMs?: number | undefined;
   syncWindowMs?: number | undefined;
+  heartbeatIntervalMs?: number | undefined;
   foregroundBudgetSeconds?: number | undefined;
 }
 
@@ -75,6 +76,7 @@ export function createPacoDispatchHost(
     ...(options.workerPath === undefined ? {} : { workerPath: options.workerPath }),
     ...(options.killGraceMs === undefined ? {} : { killGraceMs: options.killGraceMs }),
     ...(options.syncWindowMs === undefined ? {} : { syncWindowMs: options.syncWindowMs }),
+    ...(options.heartbeatIntervalMs === undefined ? {} : { heartbeatIntervalMs: options.heartbeatIntervalMs }),
     ...(options.foregroundBudgetSeconds === undefined ? {} : { foregroundBudgetSeconds: options.foregroundBudgetSeconds }),
   };
 }

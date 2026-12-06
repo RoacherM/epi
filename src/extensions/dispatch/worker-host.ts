@@ -8,7 +8,7 @@ import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import type { Duplex } from "node:stream";
 
-import { DEFAULT_TASK_TIMEOUT_SECONDS, MAX_TASK_TIMEOUT_SECONDS, type AgentDefinition } from "./agents.js";
+import { MAX_TASK_TIMEOUT_SECONDS, type AgentDefinition } from "./agents.js";
 import { JsonlChannel, type BoardMessage, type ParentCommand, type WorkerCapsule, type WorkerEvent, type WorkerProgress, type WorkerResult } from "./protocol.js";
 import { prepareExecutionGuard, reapOrphans, snapshotDescendantPgids, terminateGroup, type ExecutionGuard } from "./reaper.js";
 import { newItemId, resolvePrefix } from "./registry.js";
@@ -23,8 +23,37 @@ import {
 const RECENT_EVENTS_LIMIT = 10;
 const STDERR_TAIL_BYTES = 16 * 1024;
 const CHANNEL_DRAIN_MS = 500;
+const MAX_NODE_TIMEOUT_MS = 2 ** 31 - 1;
 export const NAME_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 export type JobRole = "worker" | "peer";
+
+/** Chain setTimeout calls so deadlines past 2^31-1 ms never overflow to 1 ms in Node. */
+export function armAbsoluteTimer(deadlineMs: number, onFire: () => void): () => void {
+  let timer: NodeJS.Timeout | undefined;
+  let cancelled = false;
+  const schedule = (): void => {
+    if (cancelled) return;
+    const remaining = deadlineMs - Date.now();
+    if (remaining <= 0) {
+      onFire();
+      return;
+    }
+    const step = Math.min(remaining, MAX_NODE_TIMEOUT_MS);
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (cancelled) return;
+      if (Date.now() < deadlineMs) schedule();
+      else onFire();
+    }, step);
+    timer.unref();
+  };
+  schedule();
+  return () => {
+    cancelled = true;
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+  };
+}
 
 function jobRole(request: Pick<JobRequest, "role">): JobRole {
   return request.role ?? "worker";
@@ -62,6 +91,7 @@ export interface JobSnapshot {
   createdAt: number;
   startedAt?: number;
   finishedAt?: number;
+  lastActivityAt?: number;
   deadlineAt?: number;
   result?: string;
   error?: string;
@@ -101,10 +131,11 @@ interface Job {
   cwd: string;
   originCwd: string;
   sessionPath: string;
-  timeoutSeconds: number;
+  timeoutSeconds: number | undefined;
   createdAt: number;
   startedAt: number | undefined;
   finishedAt: number | undefined;
+  lastActivityAt: number;
   deadlineAt: number | undefined;
   result: string | undefined;
   error: string | undefined;
@@ -156,6 +187,7 @@ export interface WorkerPoolOptions {
   boardPath: (sessionId?: string) => string | undefined;
   boardSince: (sessionId?: string) => number;
   boardIdleMs?: number | undefined;
+  heartbeatIntervalMs?: number | undefined;
   maxConcurrency?: number | undefined;
   maxOutputBytes?: number | undefined;
   killGraceMs?: number | undefined;
@@ -295,7 +327,7 @@ export class WorkerPool {
     return agent;
   }
 
-  private validate(request: JobRequest): { agent: AgentDefinition | undefined; cwd: string; timeoutSeconds: number } {
+  private validate(request: JobRequest): { agent: AgentDefinition | undefined; cwd: string; timeoutSeconds: number | undefined } {
     if (this.shuttingDown) throw new Error("dispatch worker pool is shutting down");
     if (request.task.trim().length === 0) throw new Error("task must be a non-empty string");
     if (request.role === "peer" && request.name === undefined) throw new Error('role "peer" requires a task name');
@@ -308,8 +340,8 @@ export class WorkerPool {
       throw new Error(`task cwd does not exist: ${request.cwd}`);
     }
     if (!statSync(cwd).isDirectory()) throw new Error(`task cwd is not a directory: ${request.cwd}`);
-    const timeoutSeconds = request.timeoutSeconds ?? agent?.timeoutSeconds ?? DEFAULT_TASK_TIMEOUT_SECONDS;
-    if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > MAX_TASK_TIMEOUT_SECONDS) {
+    const timeoutSeconds = request.timeoutSeconds ?? agent?.timeoutSeconds;
+    if (timeoutSeconds !== undefined && (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > MAX_TASK_TIMEOUT_SECONDS)) {
       throw new Error(`timeoutSeconds must be an integer between 1 and ${MAX_TASK_TIMEOUT_SECONDS}`);
     }
     return { agent, cwd, timeoutSeconds };
@@ -340,7 +372,7 @@ export class WorkerPool {
     }
   }
 
-  private enqueueJob(request: JobRequest, validated: { agent: AgentDefinition | undefined; cwd: string; timeoutSeconds: number }): JobSnapshot {
+  private enqueueJob(request: JobRequest, validated: { agent: AgentDefinition | undefined; cwd: string; timeoutSeconds: number | undefined }): JobSnapshot {
     const { agent, cwd, timeoutSeconds } = validated;
     const id = newItemId("job");
     const mode = request.workspace ?? agent?.workspace ?? "inherit";
@@ -350,10 +382,11 @@ export class WorkerPool {
       : { mode, stateDir: this.options.stateDir(), sessionShort: this.options.sessionShort(), slug, cwd };
     const startBoardSeq = jobRole(request) === "peer" ? this.options.boardSince(request.originSessionId) : undefined;
     const { promise, resolve } = Promise.withResolvers<void>();
+    const createdAt = Date.now();
     const job: Job = {
       id, request, agent, task: request.task, phase: "queued", status: "queued", cwd, originCwd: cwd,
-      sessionPath: join(this.options.stateDir(), "sessions", `${id}.jsonl`), timeoutSeconds, createdAt: Date.now(),
-      startedAt: undefined, finishedAt: undefined, deadlineAt: undefined, result: undefined, error: undefined, usage: undefined,
+      sessionPath: join(this.options.stateDir(), "sessions", `${id}.jsonl`), timeoutSeconds, createdAt,
+      startedAt: undefined, finishedAt: undefined, lastActivityAt: createdAt, deadlineAt: undefined, result: undefined, error: undefined, usage: undefined,
       runUsage: undefined, turns: undefined, progressTurns: 0, stepsBase: 0, steps: 0, currentActivity: undefined,
       lastSummary: undefined, recentEvents: [], stoppedBy: undefined, run: 0, isResume: false, startBoardSeq,
       workspaceSpec, workspace: undefined, workspaceRemoved: false, diffStat: undefined,
@@ -431,7 +464,7 @@ export class WorkerPool {
     return this.snapshot(job);
   }
 
-  private applyResumeOverrides(job: Job, overrides: ResumeOptions | undefined): number {
+  private applyResumeOverrides(job: Job, overrides: ResumeOptions | undefined): number | undefined {
     let timeoutSeconds = job.timeoutSeconds;
     if (overrides?.timeoutSeconds !== undefined) {
       if (!Number.isInteger(overrides.timeoutSeconds) || overrides.timeoutSeconds < 1 || overrides.timeoutSeconds > MAX_TASK_TIMEOUT_SECONDS) {
@@ -577,7 +610,8 @@ export class WorkerPool {
       task: job.task, cwd: job.cwd, agentDir: this.options.agentDir, stateDir: this.options.stateDir(), sessionPath: job.sessionPath,
       forkEntries: job.isResume ? undefined : forkEntriesOf(job.request), ...presetSettings(job),
       systemPrompt: [basePrompt, peer ? peerBrief(job.request.name!, job.startBoardSeq ?? this.options.boardSince(sessionId)) : ""].filter((part) => part.trim().length > 0).join("\n\n"),
-      deadlineAt: job.deadlineAt ?? Date.now() + job.timeoutSeconds * 1000,
+      ...(job.deadlineAt === undefined ? {} : { deadlineAt: job.deadlineAt }),
+      ...(this.options.heartbeatIntervalMs === undefined ? {} : { heartbeatIntervalMs: this.options.heartbeatIntervalMs }),
       sdkEntryUrl: this.options.sdkEntryUrl, bootstrapModule: this.options.bootstrapModule,
       bootstrapOptions: this.options.bootstrapOptions?.({ ...job.agent?.scope, agent: job.agent?.name, cwd: job.cwd, originCwd: job.originCwd }),
       extensionPaths: this.options.extensionPaths, boardPath: peer ? this.options.boardPath(sessionId) : undefined,
@@ -637,23 +671,27 @@ export class WorkerPool {
     job.phase = "preparing";
     job.status = "running";
     job.startedAt = Date.now();
-    job.deadlineAt = job.startedAt + job.timeoutSeconds * 1000;
+    job.lastActivityAt = job.startedAt;
+    job.deadlineAt = job.timeoutSeconds === undefined ? undefined : job.startedAt + job.timeoutSeconds * 1000;
     job.run += 1;
     this.changed(job);
     let outcome: { code: number | null; error?: Error } = { code: null };
-    // Hard timeout safety net after the worker's own soft deadline stop (F07): give a short grace
-    // window past deadlineAt when the worker is still finalizing, unless timeoutSeconds is tiny.
-    const hardTimeoutMs = job.timeoutSeconds * 1000 + Math.min(2_000, Math.max(250, Math.floor(job.timeoutSeconds * 100)));
-    const timer = setTimeout(() => {
-      if (job.phase !== "preparing" && job.phase !== "running") return;
-      job.phase = "stopping";
-      job.termination ??= "timeout";
-      this.terminate(job, "timeout");
-    }, hardTimeoutMs);
-    timer.unref();
+    // Hard timeout safety net ONLY when an explicit timeoutSeconds was configured (chunked so
+    // MAX_TASK_TIMEOUT_SECONDS + grace never overflows Node's 32-bit setTimeout).
+    let cancelHardTimer: (() => void) | undefined;
+    if (job.timeoutSeconds !== undefined && job.deadlineAt !== undefined) {
+      const graceMs = Math.min(2_000, Math.max(250, Math.floor(job.timeoutSeconds * 100)));
+      cancelHardTimer = armAbsoluteTimer(job.deadlineAt + graceMs, () => {
+        if (job.phase !== "preparing" && job.phase !== "running") return;
+        job.phase = "stopping";
+        job.termination ??= "timeout";
+        this.terminate(job, "timeout");
+      });
+    }
     const currentPhase = (): JobPhase => job.phase;
     const markFinalizing = () => {
-      clearTimeout(timer);
+      cancelHardTimer?.();
+      cancelHardTimer = undefined;
       if (currentPhase() !== "settled") job.phase = "finalizing";
     };
     try {
@@ -671,7 +709,8 @@ export class WorkerPool {
       markFinalizing();
       outcome = { code: null, error: error instanceof Error ? error : new Error(String(error)) };
     } finally {
-      clearTimeout(timer);
+      cancelHardTimer?.();
+      cancelHardTimer = undefined;
       if (currentPhase() !== "settled") job.phase = "finalizing";
       await this.cleanupRun(job);
       if (job.workspace === undefined) {
@@ -770,6 +809,7 @@ export class WorkerPool {
   }
 
   private applyProgress(job: Job, event: WorkerProgress): void {
+    job.lastActivityAt = Date.now();
     if (Number.isFinite(event.turns)) job.progressTurns = Math.max(0, Math.trunc(event.turns));
     if (Number.isFinite(event.steps)) job.steps = job.stepsBase + Math.max(0, Math.trunc(event.steps));
     if (typeof event.summary === "string") job.lastSummary = singleLine(event.summary, 200);
@@ -822,6 +862,7 @@ export class WorkerPool {
       steps: job.steps, recentEvents: [...job.recentEvents], run: job.run, parked: job.parked, finite: job.finite,
       ...definedFields({
         name: job.request.name, agent: job.agent?.name, startedAt: job.startedAt, finishedAt: job.finishedAt,
+        lastActivityAt: job.lastActivityAt,
         deadlineAt: live ? job.deadlineAt : undefined, result: job.result, error: job.error, usage: job.usage, runUsage: job.runUsage,
         turns, currentActivity: job.currentActivity, lastSummary: job.lastSummary, stoppedBy: job.stoppedBy,
         originSessionId: job.request.originSessionId, workspace: workspaceView(job),
@@ -882,7 +923,8 @@ export function jobSummary(job: JobSnapshot): DispatchItemSummary {
   const live = job.status === "queued" || job.status === "running";
   return {
     id: job.id, kind: "job", status: job.status, label: singleLine(job.task, 80), active: live, finite: live,
-    startedAt: job.startedAt ?? job.createdAt, ...definedFields({ name: job.name, finishedAt: job.finishedAt, deadlineAt: job.deadlineAt }),
+    startedAt: job.startedAt ?? job.createdAt,
+    ...definedFields({ name: job.name, finishedAt: job.finishedAt, deadlineAt: job.deadlineAt, sessionId: job.originSessionId }),
   };
 }
 

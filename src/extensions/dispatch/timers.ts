@@ -240,6 +240,7 @@ export class TimerRuntime {
       id: timer.id, kind: "tm", status: timer.status, label: singleLine(`${timer.cadence ?? "follow_up"}: ${timer.prompt}`, 80),
       active: timer.status === "pending", finite: timer.kind === "follow_up", startedAt: timer.createdAt,
       ...(timer.kind === "follow_up" ? { deadlineAt: timer.dueAt } : {}),
+      ...(timer.originSessionId === undefined ? {} : { sessionId: timer.originSessionId }),
     };
   }
 

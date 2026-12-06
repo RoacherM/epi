@@ -18,6 +18,7 @@ export const DISPATCH_INBOX_ENV = "PI_DISPATCH_INBOX";
 
 /** The custom message type every dispatch notification uses. */
 export const DISPATCH_NOTIFY_TYPE = "dispatch:notify";
+export const DISPATCH_IN_FLIGHT_TYPE = "dispatch:in-flight";
 export const DISPATCH_TIMER_ENTRY = "dispatch:timer";
 
 export type DispatchRole = "root" | "task-worker" | "peer-worker";
@@ -44,6 +45,8 @@ export interface DispatchItemSummary {
   finishedAt?: number;
   /** When finite work is killed or fires at the latest; bounds the settle drain. */
   deadlineAt?: number;
+  /** Session that owns this item, used to scope footers, compaction snapshots, and cache warming. */
+  sessionId?: string;
 }
 
 export interface DispatchItemReport {
@@ -158,6 +161,9 @@ export interface DispatchHostAdapter {
   drainMaxMs?: number;
   /** Sync window before `bash` in `"auto"` mode detaches as `bg_<id>` (default 300000 ms). */
   syncWindowMs?: number;
+  /** Periodic status heartbeat interval (ms) for active background jobs & non-daemon bg commands
+   * (default 600000 ms = 10 min; 0 disables). */
+  heartbeatIntervalMs?: number;
   /** Additional host-owned finite work participants (e.g. non-persistent monitors) included in the settle drain. */
   settleSources?: () => readonly SettleSource[];
   /** How long a foreground `task` or `task_wait` call may hold an interactive TUI turn before

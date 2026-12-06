@@ -23,9 +23,11 @@ import { DISPATCH_DEPTH_ENV, type BgStatus, type DispatchItemProvider, type Disp
 
 export const BG_LOG_CAP_BYTES = 20 * 1024 * 1024;
 export const DEFAULT_SYNC_WINDOW_MS = 300_000;
+export const DEFAULT_BG_HEARTBEAT_MS = 600_000;
 export const DEFAULT_BG_LIFETIME_SECONDS = 1_800;
 export const MAX_BG_LIFETIME_SECONDS = 4 * 3_600;
 const TAIL_BYTES = 64 * 1024;
+const HEARTBEAT_TAIL_BYTES = 2 * 1024;
 const KILL_GRACE_MS = 2_000;
 const STREAM_DRAIN_MS = 500;
 const RETENTION_MS = 7 * 24 * 3_600_000;
@@ -71,6 +73,10 @@ export interface BgJob {
   metaPath: string;
   logFd: number | undefined;
   logBytes: number;
+  rawOutputBytes: number;
+  lastOutputAt: number;
+  lastHeartbeatRawBytes: number;
+  heartbeatTimer: NodeJS.Timeout | undefined;
   tail: Buffer;
   backgrounded: boolean;
   notified: boolean;
@@ -90,12 +96,23 @@ export interface SpawnRequest {
   sessionId: string | undefined;
 }
 
+export interface BgHeartbeatSnapshot {
+  readonly elapsedSec: number;
+  readonly silentSec: number;
+  readonly deltaBytes: number;
+  readonly tail: string;
+}
+
 export interface BgRuntimeOptions {
   stateDir: () => string;
   role: DispatchRole;
   sharedDaemonNames: readonly string[];
+  /** Periodic check-in interval (ms) for backgrounded non-daemon commands (default 600000 ms; 0 disables). */
+  heartbeatIntervalMs?: number | undefined;
   /** A backgrounded command exited on its own (not through `task_cancel`). */
   onExit: (job: BgJob) => void;
+  /** Periodic check-in fired for a long-running backgrounded non-daemon command. */
+  onHeartbeat?: (job: BgJob, snapshot: BgHeartbeatSnapshot) => void;
   onChange?: () => void;
 }
 
@@ -158,6 +175,7 @@ function metaSummary(meta: BgMeta): DispatchItemSummary {
   return {
     id: meta.id, kind: "bg", status, label: singleLine(meta.command, 80), active: detachedAlive, finite: !meta.isDaemon,
     startedAt: meta.createdAtMs, ...(finishedAt === undefined ? {} : { finishedAt }),
+    ...(meta.sessionId === undefined ? {} : { sessionId: meta.sessionId }),
   };
 }
 
@@ -236,7 +254,8 @@ export class BgProcessRuntime {
       startedAt: now, finishedAt: undefined, status: "running", exitCode: undefined, stoppedBy: undefined, child, guard, guardDir,
       deadlineAt: request.lifetimeSeconds === undefined ? undefined : now + request.lifetimeSeconds * 1000,
       lifetimeSeconds: request.lifetimeSeconds,
-      logPath, metaPath: join(dir, `${id}.json`), logFd: request.isDaemon ? undefined : logFd, logBytes: 0, tail: Buffer.alloc(0),
+      logPath, metaPath: join(dir, `${id}.json`), logFd: request.isDaemon ? undefined : logFd, logBytes: 0,
+      rawOutputBytes: 0, lastOutputAt: now, lastHeartbeatRawBytes: 0, heartbeatTimer: undefined, tail: Buffer.alloc(0),
       backgrounded: false, notified: false, termination: undefined, onForeground: undefined, exit: exit.promise, resolveExit: exit.resolve,
     };
     this.jobs.set(id, job);
@@ -272,6 +291,10 @@ export class BgProcessRuntime {
   /** Every chunk feeds the tail and (until the cap) the log; past the cap the pipe is still drained,
    * so the child never blocks on a full pipe or dies of SIGPIPE. */
   private onData(job: BgJob, chunk: Buffer): void {
+    // Track raw stdout/stderr activity BEFORE the 20 MiB log cap so long output-producing loops
+    // still report live byte deltas after disk logging caps.
+    job.rawOutputBytes += chunk.length;
+    job.lastOutputAt = Date.now();
     const tail = Buffer.concat([job.tail, chunk]);
     job.tail = tail.length > TAIL_BYTES ? Buffer.from(tail.subarray(tail.length - TAIL_BYTES)) : tail;
     job.onForeground?.(chunk);
@@ -309,8 +332,42 @@ export class BgProcessRuntime {
     job.resolveExit();
   }
 
+  private clearHeartbeat(job: BgJob): void {
+    if (job.heartbeatTimer !== undefined) {
+      clearInterval(job.heartbeatTimer);
+      job.heartbeatTimer = undefined;
+    }
+  }
+
+  private armHeartbeat(job: BgJob): void {
+    if (job.isDaemon || job.status !== "running" || job.heartbeatTimer !== undefined) return;
+    const intervalMs = this.options.heartbeatIntervalMs ?? DEFAULT_BG_HEARTBEAT_MS;
+    if (intervalMs <= 0 || this.options.onHeartbeat === undefined) return;
+    job.lastHeartbeatRawBytes = job.rawOutputBytes;
+    const timer = setInterval(() => {
+      if (job.status !== "running" || !job.backgrounded || job.termination !== undefined) {
+        this.clearHeartbeat(job);
+        return;
+      }
+      const now = Date.now();
+      const deltaBytes = job.rawOutputBytes - job.lastHeartbeatRawBytes;
+      job.lastHeartbeatRawBytes = job.rawOutputBytes;
+      const rawTail = tailLines(jobTailText(job), 8);
+      const boundedTail = clampHeartbeatTail(rawTail, HEARTBEAT_TAIL_BYTES);
+      this.options.onHeartbeat?.(job, {
+        elapsedSec: Math.max(0, Math.round((now - job.startedAt) / 1000)),
+        silentSec: Math.max(0, Math.round((now - job.lastOutputAt) / 1000)),
+        deltaBytes,
+        tail: boundedTail,
+      });
+    }, intervalMs);
+    timer.unref();
+    job.heartbeatTimer = timer;
+  }
+
   private async finalize(job: BgJob, code: number | null, signal: NodeJS.Signals | null): Promise<void> {
     if (job.status !== "running") return;
+    this.clearHeartbeat(job);
     await Promise.all([drainStream(job.child.stdout), drainStream(job.child.stderr)]);
     job.child.stdout?.destroy();
     job.child.stderr?.destroy();
@@ -357,6 +414,7 @@ export class BgProcessRuntime {
     job.backgrounded = true;
     job.onForeground = undefined;
     this.writeMeta(job);
+    this.armHeartbeat(job);
     this.options.onChange?.();
   }
 
@@ -470,6 +528,7 @@ export class BgProcessRuntime {
   }
 
   async shutdown(): Promise<void> {
+    for (const job of this.jobs.values()) this.clearHeartbeat(job);
     const running = [...this.jobs.values()].filter((job) => job.status === "running");
     for (const job of running) this.terminate(job, "cancelled");
     await Promise.all(running.map((job) => job.exit));
@@ -553,6 +612,7 @@ export class BgProcessRuntime {
         id, kind: "bg", status: job.status, label: singleLine(job.command, 80), active: job.status === "running", finite: !job.isDaemon,
         startedAt: job.startedAt, ...(job.finishedAt === undefined ? {} : { finishedAt: job.finishedAt }),
         ...(job.deadlineAt === undefined ? {} : { deadlineAt: job.deadlineAt }),
+        ...(job.sessionId === undefined ? {} : { sessionId: job.sessionId }),
       };
     }
     return metaSummary(this.history.get(id) ?? this.missing(id));
@@ -677,6 +737,46 @@ export function raceAbort(promise: Promise<unknown>, signal: AbortSignal | undef
 /** The text a backgrounded command's exit notification carries. */
 export function exitNotice(report: DispatchItemReport): string {
   return `${report.text.split("\n").slice(0, 16).join("\n")}\ntask_status({ id: "${report.summary.id}" }) for more output.`;
+}
+
+function stripTerminalControl(text: string): string {
+  // Remove ANSI escape sequences and non-printable control chars (keeping \n and \t).
+  return text
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");
+}
+
+function clampHeartbeatTail(text: string, maxBytes: number): string {
+  const clean = stripTerminalControl(text).trimEnd();
+  if (Buffer.byteLength(clean, "utf8") <= maxBytes) return clean;
+  const buf = Buffer.from(clean, "utf8");
+  let start = buf.length - maxBytes;
+  while (start < buf.length && (buf[start]! & 0xc0) === 0x80) start += 1;
+  return `...${buf.subarray(start).toString("utf8")}`;
+}
+
+function formatDurationShort(sec: number): string {
+  if (sec < 60) return `${sec}s`;
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return rem === 0 ? `${mins}m` : `${mins}m${rem}s`;
+}
+
+function formatDeltaBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
+/** Periodic check-in text sent to the owning agent (root or subagent) for a long-running bg_* command. */
+export function bgHeartbeatNotice(job: BgJob, snapshot: BgHeartbeatSnapshot): string {
+  const activity = snapshot.deltaBytes === 0
+    ? `no new output for ${formatDurationShort(snapshot.silentSec)} (may be hung or waiting on stdin/lock)`
+    : `still producing output (+${formatDeltaBytes(snapshot.deltaBytes)} since last check — verify it is not stuck in an infinite loop)`;
+  const tailBlock = snapshot.tail.length > 0 ? `\nRecent output:\n${snapshot.tail}` : "";
+  const inputHint = job.child.stdin !== null ? `, task_input({ id: "${job.id}", input }) to write stdin,` : "";
+  return `[heartbeat] ${job.id} still running (${formatDurationShort(snapshot.elapsedSec)} elapsed): ${singleLine(job.command, 80)}\nActivity: ${activity}.${tailBlock}\nInspect with task_status({ id: "${job.id}" })${inputHint} let it keep running, or stop and recover with task_cancel({ id: "${job.id}" }).`;
 }
 
 const BashMode = Type.Union([Type.Literal("auto"), Type.Literal("background"), Type.Literal("daemon")], {

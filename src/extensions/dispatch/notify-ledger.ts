@@ -64,11 +64,17 @@ export class NotificationGate {
     return originSessionId !== undefined ? !this.abortedSessions.has(originSessionId) : !this.fallbackAborted;
   }
 
-  canWake(originSessionId: string | undefined): boolean {
+  canWake(originSessionId: string | undefined, lowPriority = false): boolean {
     const ctx = this.ctx;
     if (this.pi === undefined || ctx === undefined || this.compacting || this.uiPromptDepth > 0) return false;
     if (typeof ctx.isIdle === "function" && !ctx.isIdle()) return false;
-    return this.sessionId() === originSessionId;
+    if (this.sessionId() !== originSessionId) return false;
+    if (lowPriority && ctx.hasUI && typeof ctx.ui?.getEditorText === "function") {
+      try {
+        if (ctx.ui.getEditorText().trim().length > 0) return false;
+      } catch { /* ignore UI draft probe failure */ }
+    }
+    return true;
   }
 
   canInjectMidRun(event: { outcome?: string }): boolean {
@@ -137,6 +143,7 @@ export interface LedgerEntry {
   originSessionId: string | undefined;
   state: "unsent" | "sent";
   autoWake: boolean;
+  lowPriority?: boolean;
   data: NotifyData;
 }
 
@@ -177,7 +184,7 @@ export class NotificationLedger {
     return this.options.gate;
   }
 
-  put(key: string, data: NotifyData, options: { run?: number; autoWake?: boolean; originSessionId?: string | undefined } = {}): void {
+  put(key: string, data: NotifyData, options: { run?: number; autoWake?: boolean; lowPriority?: boolean; originSessionId?: string | undefined } = {}): void {
     const originSessionId = "originSessionId" in options ? options.originSessionId : this.gate.sessionId();
     this.entries.set(key, {
       key,
@@ -185,6 +192,7 @@ export class NotificationLedger {
       originSessionId,
       state: "unsent",
       autoWake: (options.autoWake ?? true) && this.gate.defaultAutoWake(originSessionId),
+      ...(options.lowPriority === true ? { lowPriority: true } : {}),
       data: { ...data, text: neutralizeRoleTags(data.text) },
     });
     this.options.onChange?.();
@@ -237,7 +245,7 @@ export class NotificationLedger {
     const id = gate.sessionId();
     return [...this.entries.values()].filter((entry) =>
       entry.state === "unsent" && (!requireAutoWake || entry.autoWake) &&
-      (sameSession ? entry.originSessionId === id : gate.canWake(entry.originSessionId)));
+      (sameSession ? entry.originSessionId === id : gate.canWake(entry.originSessionId, entry.lowPriority === true)));
   }
 
   /** Greedy batch under the byte cap; whatever does not fit waits for the next wake. */
@@ -508,7 +516,8 @@ function maxSourceRemainingMs(sources: readonly SettleSource[], now: number): nu
   let max: number | undefined;
   for (const source of sources) {
     for (const work of source.finiteWork()) {
-      if (work.deadlineAt === undefined) continue;
+      // Any open-ended finite item prevents a shorter sibling from truncating the drain.
+      if (work.deadlineAt === undefined) return undefined;
       const remaining = Math.max(0, work.deadlineAt - now);
       max = max === undefined ? remaining : Math.max(max, remaining);
     }

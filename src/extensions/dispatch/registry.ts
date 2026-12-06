@@ -40,15 +40,35 @@ export class DispatchRegistry {
     return this.providers.flatMap((provider) => provider.list());
   }
 
+  /** Items belonging to `sessionId` (or items with no recorded owner when `sessionId` is undefined).
+   * Prevents cross-session leakage across `/reload` and session switches. */
+  listForSession(sessionId: string | undefined): DispatchItemSummary[] {
+    return this.list().filter((item) => item.sessionId === sessionId);
+  }
+
   /** `In flight: 2 bg_*, 1 job_*` -- the one line a post-compaction wake starts with. */
-  activeSummary(): string | undefined {
+  activeSummary(sessionId?: string | undefined, scoped = false): string | undefined {
+    const items = scoped ? this.listForSession(sessionId) : this.list();
     const counts = new Map<DispatchItemKind, string[]>();
-    for (const item of this.list()) {
+    for (const item of items) {
       if (!item.active) continue;
       counts.set(item.kind, [...(counts.get(item.kind) ?? []), item.name ?? item.id]);
     }
     if (counts.size === 0) return undefined;
     const parts = [...counts].map(([kind, ids]) => `${ids.length} ${kind}_* (${ids.slice(0, 6).join(", ")}${ids.length > 6 ? ", ..." : ""})`);
     return `[dispatch] In flight after compaction: ${parts.join("; ")}. task_status({}) lists them.`;
+  }
+
+  /** Compact structured snapshot of this session's active items for immediate post-compaction recall. */
+  inFlightSnapshot(sessionId: string | undefined, now = Date.now()): string | undefined {
+    const active = this.listForSession(sessionId).filter((item) => item.active);
+    if (active.length === 0) return undefined;
+    const lines = active.slice(0, 12).map((item) => {
+      const handle = item.name !== undefined ? `${item.id} (@${item.name})` : item.id;
+      const elapsedSec = Math.max(0, Math.round((now - item.startedAt) / 1000));
+      return `- ${handle} [${item.status}, ${elapsedSec}s]: ${item.label}`;
+    });
+    const extra = active.length > 12 ? `\n- ... and ${active.length - 12} more` : "";
+    return `[dispatch] Active background items preserved across compaction:\n${lines.join("\n")}${extra}\nUse task_status({}) to inspect full details or task_cancel({ id }) to stop any stuck item.`;
   }
 }
