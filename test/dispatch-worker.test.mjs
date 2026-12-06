@@ -48,13 +48,13 @@ test("pi -p: a background worker drains its own async bash, then the root drains
 
 async function poolFixture(t, extensionPaths = [faux], host = {}) {
   const fixture = await mountRuntime(t, { host: { workerExtensionPaths: extensionPaths, ...host } });
-  const start = (task, extra = {}) => fixture.runtime.pool.start({ task, cwd: fixture.root, inheritedModel: "paco-faux/tools", ...extra });
+  const start = (task, extra = {}) => fixture.runtime.pool.startAsync({ task, cwd: fixture.root, inheritedModel: "paco-faux/tools", ...extra });
   return { ...fixture, start };
 }
 
 test("stdout noise from a worker extension cannot corrupt the fd 3 protocol", async (t) => {
   const { runtime, start } = await poolFixture(t, [faux, noisy]);
-  const job = start("child-simple please");
+  const job = await start("child-simple please");
   const done = await runtime.pool.wait(job.id);
   assert.equal(done.status, "completed", done.error);
   assert.match(done.result, /CHILD-ANSWER-42/);
@@ -66,7 +66,7 @@ test("stdout noise from a worker extension cannot corrupt the fd 3 protocol", as
 
 test("a steer reaches a running worker as the next user prompt", async (t) => {
   const { runtime, start } = await poolFixture(t);
-  const job = start("child-steer slow first turn");
+  const job = await start("child-steer slow first turn");
   await waitFor(() => runtime.pool.status(job.id).status === "running", { label: "worker running" });
   await new Promise((resolve) => setTimeout(resolve, 400));
   runtime.pool.steer(job.id, "STEER-TEXT-7", "steer");
@@ -77,7 +77,7 @@ test("a steer reaches a running worker as the next user prompt", async (t) => {
 
 test("verifyCommand gates the finish; the same failure twice exhausts the stall budget as partial", async (t) => {
   const { runtime, start } = await poolFixture(t);
-  const job = start("child-verify claims done", { verifyCommand: "echo still-broken; exit 3" });
+  const job = await start("child-verify claims done", { verifyCommand: "echo still-broken; exit 3" });
   const done = await runtime.pool.wait(job.id);
   assert.equal(done.status, "partial", done.error);
   assert.equal(done.stoppedBy, "verify");
@@ -87,7 +87,7 @@ test("verifyCommand gates the finish; the same failure twice exhausts the stall 
 
 test("cancelling a running worker settles it as cancelled", async (t) => {
   const { runtime, start } = await poolFixture(t);
-  const job = start("child-steer never steered");
+  const job = await start("child-steer never steered");
   await waitFor(() => runtime.pool.status(job.id).status === "running", { label: "worker running" });
   const cancelled = await runtime.pool.cancel(job.id);
   assert.equal(cancelled.status, "cancelled");
@@ -162,7 +162,7 @@ test("Paco host adapter: Paco state dir and presets, PacoConfigError, and the Pa
   });
   const { runtime } = await mountRuntime(t, { stateDir: home, host: { ...host, agentsDirs: host.agentsDirs } });
   assert.deepEqual(runtime.agents().map((agent) => agent.name), ["helper"]);
-  const job = runtime.pool.start({ task: "child-simple via paco", cwd: home, agent: "helper", inheritedModel: "paco-faux/tools" });
+  const job = await runtime.pool.startAsync({ task: "child-simple via paco", cwd: home, agent: "helper", inheritedModel: "paco-faux/tools" });
   const done = await runtime.pool.wait(job.id);
   assert.equal(done.status, "completed", done.error);
   assert.match(done.result, /CHILD-ANSWER-42/);
@@ -175,22 +175,77 @@ test("worker settles D85 context overflow as partial (context), stops DrainBarri
   const { runtime, start } = await poolFixture(t);
 
   // 1. D85 context overflow settles as partial (stoppedBy: "context"), never silent completed:
-  const overflow = await runtime.pool.wait(start("child-overflow hit token cap").id);
+  const overflow = await runtime.pool.wait((await start("child-overflow hit token cap")).id);
   assert.equal(overflow.status, "partial", overflow.error);
   assert.equal(overflow.stoppedBy, "context");
 
   // 2. Hitting maxTurns while a 30s background bash is running exits DrainBarrier immediately:
   const t0 = Date.now();
-  const capped = await runtime.pool.wait(start("child-maxturns-bg fast stop", { maxTurns: 1 }).id);
+  const capped = await runtime.pool.wait((await start("child-maxturns-bg fast stop", { maxTurns: 1 })).id);
   assert.equal(capped.status, "partial", capped.error);
   assert.equal(capped.stoppedBy, "maxTurns");
   assert.ok(Date.now() - t0 < 8_000, "DrainBarrier must not block on remaining 30s bg bash after maxTurns");
 
   // 3. Per-call tools allowlist keeps report_progress while excluding bash/edit/write, and applies systemPrompt:
   const restricted = await runtime.pool.wait(
-    start("child-list-tools check", { tools: ["read"], systemPrompt: "CUSTOM-SYS-MARKER" }).id,
+    (await start("child-list-tools check", { tools: ["read"], systemPrompt: "CUSTOM-SYS-MARKER" })).id,
   );
   assert.equal(restricted.status, "completed", restricted.error);
   assert.match(restricted.result, /TOOLS=read,report_progress/);
   assert.match(restricted.result, /SYS_CUSTOM=true/);
+});
+
+test("subagent timeout description names 600s default, soft timeout returns partial, resume accepts timeoutSeconds/maxTurns/model and rejects unsupported params (F07)", async (t) => {
+  assert.match(TaskParameters.properties.timeoutSeconds.description, /600/);
+  const { runtime, call, start } = await poolFixture(t);
+
+  // Soft timeout stops gracefully with partial output (stoppedBy: "timeout") instead of failing
+  const slow = await start("child-steer never steered", { timeoutSeconds: 2 });
+  const timed = await runtime.pool.wait(slow.id);
+  assert.equal(timed.status, "partial", timed.error);
+  assert.equal(timed.stoppedBy, "timeout");
+
+  // Resume accepts updated timeoutSeconds/maxTurns and rejects unsupported fields like `tools`
+  await assert.rejects(
+    call("task", { jobId: timed.id, task: "continue", tools: ["read"] }),
+    /does not accept tools/,
+  );
+  const resumed = await call("task", { jobId: timed.id, task: "child-simple finish up", timeoutSeconds: 60, maxTurns: 4 });
+  assert.match(resumed.content[0].text, /CHILD-ANSWER-42/);
+  assert.equal(runtime.pool.status(timed.id).status, "completed");
+});
+
+test("cancel arriving after worker exit preserves the received result instead of clobbering it as cancelled (F23/F37)", async (t) => {
+  const root = tempDir(t, "dispatch-late-cancel-");
+  const workerScript = join(root, "fast-worker.mjs");
+  // Sends a valid ok result on fd 3 and exits 0 immediately; parent will race cancel during cleanup.
+  writeFileSync(workerScript, `
+import { Socket } from "node:net";
+const sock = new Socket({ fd: 3, readable: true, writable: true });
+sock.write(JSON.stringify({ type: "result", ok: true, output: "FINAL ANSWER: 42", turns: 1 }) + "\\n", () => {
+  sock.end(() => process.exit(0));
+});
+`);
+  const { WorkerPool } = await import("../dist/extensions/dispatch/worker-host.js");
+  const pool = new WorkerPool({
+    stateDir: () => join(root, "state"),
+    agentDir: join(root, "agent"),
+    nodeExecPath: process.execPath,
+    workerPath: workerScript,
+    sdkEntryUrl: import.meta.resolve("@earendil-works/pi-coding-agent"),
+    agents: () => [],
+    sharedDaemonNames: [],
+    rewriteOutputText: (s) => s,
+    sessionShort: () => "f23",
+    boardPath: () => undefined,
+    boardSince: () => 0,
+  });
+  const started = await pool.startAsync({ task: "quick", cwd: root });
+  // Trigger cancel immediately after exit or mid-finalization
+  await waitFor(() => pool.status(started.id).status === "running" || pool.status(started.id).status === "completed");
+  // Wait briefly for the fast script to emit result and exit, then cancel while finalizing/settled
+  await new Promise((r) => setTimeout(r, 80));
+  const after = await pool.cancel(started.id);
+  assert.equal(after.status, "completed");
+  assert.equal(after.result, "FINAL ANSWER: 42");
 });

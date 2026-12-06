@@ -376,16 +376,24 @@ function collectCandidatePgids(
   rows: ProcessRow[],
   currentUid: number,
   reapAtMs: number,
+  requireCookie = false,
 ): Map<number, number> {
-  const candidates = new Map<number, number>(knownPgids);
+  const cookiePgids = new Set<number>();
   if (process.platform === "darwin") {
     for (const row of rows) {
-      if (row.uid === currentUid && row.pgid > 1 && hasCookieInCommand(row.command, cookie)) candidates.set(row.pgid, reapAtMs);
+      if (row.uid === currentUid && row.pgid > 1 && hasCookieInCommand(row.command, cookie)) cookiePgids.add(row.pgid);
     }
   } else if (process.platform === "linux") {
     for (const pgid of scanLinuxProcCookiePids(cookie, currentUid, new Map(rows.map((r) => [r.pid, r])))) {
-      candidates.set(pgid, reapAtMs);
+      cookiePgids.add(pgid);
     }
+  }
+  const candidates = new Map<number, number>();
+  if (!requireCookie) {
+    for (const [pgid, seenAtMs] of knownPgids) candidates.set(pgid, seenAtMs);
+  }
+  for (const pgid of cookiePgids) {
+    candidates.set(pgid, Math.max(knownPgids.get(pgid) ?? 0, reapAtMs));
   }
   return candidates;
 }
@@ -433,13 +441,48 @@ export function signalPgids(pgids: readonly number[], signal: NodeJS.Signals): v
   for (const pgid of pgids) { try { process.kill(-pgid, signal); } catch { /* gone */ } }
 }
 
+/** Send SIGTERM (or custom initial signal) to a process group and escalate to SIGKILL after `graceMs`
+ * if still alive (F29). */
+export function terminateGroup(
+  pgid: number,
+  options: { graceMs?: number; alive?: () => boolean; beforeKill?: () => void; fallbackKill?: (sig: NodeJS.Signals) => void; signal?: NodeJS.Signals } = {},
+): NodeJS.Timeout | undefined {
+  const initialSignal = options.signal ?? "SIGTERM";
+  const send = (sig: NodeJS.Signals): void => {
+    if (process.platform !== "win32") {
+      try {
+        process.kill(-pgid, sig);
+        return;
+      } catch {
+        // Group gone or not leader; try fallback handle if provided.
+      }
+    }
+    try {
+      options.fallbackKill?.(sig);
+    } catch { /* already gone */ }
+  };
+  send(initialSignal);
+  if (initialSignal === "SIGKILL") return undefined;
+  const timer = setTimeout(() => {
+    const stillAlive = options.alive ? options.alive() : isPgidAlive(pgid);
+    if (!stillAlive) return;
+    options.beforeKill?.();
+    send("SIGKILL");
+  }, options.graceMs ?? REAP_GRACE_MS);
+  timer.unref?.();
+  return timer;
+}
+
 /**
  * Terminate every process group the guarded run left behind (PGID ledger, descendant snapshot and
  * cookie scan), never touching this process, its parent, other users or shared daemons.
+ * When `options.requireCookie` is true (stale crash/detached records, F17), a candidate group is
+ * signaled only if at least one live member still carries `guard.cookie`.
  */
 export async function reapOrphans(
   guard: ExecutionGuard | undefined,
   sharedDaemonNames: readonly string[] = DEFAULT_SHARED_DAEMON_NAMES,
+  options?: { requireCookie?: boolean },
 ): Promise<number[]> {
   if (guard === undefined || process.platform === "win32") return [];
   if (guard.descendantPgids.size === 0 && initialLedgerOffset(guard.ledgerPath) === 0) return [];
@@ -451,9 +494,13 @@ export async function reapOrphans(
   const rows = await listUnixProcessesAsync(guard.cookie, hasLiveKnown);
   const targets = rows.length === 0
     ? []
-    : selectSafeTargetPgids(collectCandidatePgids(knownPgids, guard.cookie, rows, currentUid, reapAtMs), rows, {
-        currentUid, createdAtMs: guard.createdAtMs, reapAtMs, daemonNames: daemonNameSet(sharedDaemonNames),
-      });
+    : selectSafeTargetPgids(
+        collectCandidatePgids(knownPgids, guard.cookie, rows, currentUid, reapAtMs, options?.requireCookie === true),
+        rows,
+        {
+          currentUid, createdAtMs: guard.createdAtMs, reapAtMs, daemonNames: daemonNameSet(sharedDaemonNames),
+        },
+      );
   if (targets.length === 0) return [];
   signalPgids(targets, "SIGTERM");
   const deadline = Date.now() + REAP_GRACE_MS;

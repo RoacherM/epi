@@ -48,6 +48,8 @@ export interface TimerRuntimeOptions {
   inboxHint: string;
   /** Root only: append the follow-up's state change to the session. */
   persist?: ((data: TimerEntryData) => void) | undefined;
+  /** Root only: returns false when another host owns the bound target's schedules (F39). */
+  ownsSchedules?: (() => boolean) | undefined;
   onFire: (timer: TimerItem) => void;
   onChange?: () => void;
   /** Worker only: when the parent kills this worker. */
@@ -103,8 +105,9 @@ export class TimerRuntime {
     if (timer.status !== "pending") return;
     if (timer.kind === "follow_up") {
       timer.status = "fired";
-      this.persist(timer, "fired");
+      // F39: persist `fired` only once the notification ledger acks delivery (`markFiredPersisted`).
     } else {
+      if (this.options.ownsSchedules && !this.options.ownsSchedules()) return;
       timer.lastRunAt = Date.now();
       timer.dueAt = nextDue(timer.cadence!, timer.lastRunAt);
       this.writeSchedule(timer);
@@ -112,6 +115,14 @@ export class TimerRuntime {
     }
     this.options.onChange?.();
     this.options.onFire(timer);
+  }
+
+  /** Called when a fired follow-up's ledger notification is acknowledged by the session (F39). */
+  markFiredPersisted(id: string): void {
+    const timer = this.timers.get(id);
+    if (timer !== undefined && timer.kind === "follow_up" && timer.status === "fired") {
+      this.persist(timer, "fired");
+    }
   }
 
   private persist(timer: TimerItem, op: TimerEntryData["op"]): void {
@@ -203,6 +214,7 @@ export class TimerRuntime {
   loadSchedules(): void {
     const target = this.options.inboxTarget();
     if (this.options.role !== "root" || target === undefined) return;
+    if (this.options.ownsSchedules && !this.options.ownsSchedules()) return;
     const dir = this.scheduleDir(target);
     if (!existsSync(dir)) return;
     for (const name of readdirSync(dir).filter((file) => file.endsWith(".json"))) {

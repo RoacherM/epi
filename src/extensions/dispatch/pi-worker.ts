@@ -228,8 +228,8 @@ class Worker {
   interrupted = false;
   interruptRequested = false;
   hadInterrupt = false;
-  /** Why this run stopped itself between turns: its `maxTurns` budget, or a peer's board idle cap. */
-  budgetStop: "maxTurns" | "idle" | undefined;
+  /** Why this run stopped itself: `maxTurns`, board `idle`, or approaching `timeout` deadline. */
+  budgetStop: "maxTurns" | "idle" | "timeout" | undefined;
   inPrompt = false;
   turns = 0;
   steps = 0;
@@ -332,6 +332,7 @@ class Worker {
     this.emit({ type: "progress", turns: this.turns, steps: this.steps, phase: "turn_end", summary: singleLine(finalAssistantText([event.message]), 200) });
     const max = this.capsule.maxTurns;
     if (max !== undefined && this.turns >= max && event.toolResults.length > 0) this.budgetStop = "maxTurns";
+    if (Date.now() >= this.capsule.deadlineAt && event.toolResults.length > 0) this.budgetStop ??= "timeout";
     if (this.budgetStop !== undefined && event.toolResults.length > 0) {
       this.stopping = true;
       void session.abort();
@@ -404,7 +405,7 @@ class Worker {
     return overflow && effectiveStopReason(this.lastObservedAssistant, session.messages) !== "stop";
   }
 
-  private resolveStopped(budget: "maxTurns" | "idle" | undefined, contextStop: boolean, verifyFailed: boolean): WorkerResult["stopped"] {
+  private resolveStopped(budget: "maxTurns" | "idle" | "timeout" | undefined, contextStop: boolean, verifyFailed: boolean): WorkerResult["stopped"] {
     if (budget !== undefined) return budget;
     if (contextStop) return "context";
     return verifyFailed ? "verify" : undefined;
@@ -449,17 +450,30 @@ class Worker {
   async run(): Promise<void> {
     let session: AgentSession | undefined;
     let unsubscribe: (() => void) | undefined;
+    let deadlineTimer: NodeJS.Timeout | undefined;
     try {
       session = await this.bootstrap();
       this.session = session;
       this.usageBaseline = session.sessionManager.getEntries().length;
       for (const item of this.pendingSteers.splice(0)) this.deliverSteer(item.text, item.strategy);
       if (this.interrupted) throw new Error("worker was interrupted");
+      // F07: stop gracefully just before deadlineAt so accumulated work is emitted as partial output.
+      const remainingMs = this.capsule.deadlineAt - Date.now();
+      const leadMs = Math.min(3_000, Math.max(250, Math.floor(remainingMs * 0.1)));
+      const softDelayMs = Math.max(0, remainingMs - leadMs);
+      deadlineTimer = setTimeout(() => {
+        if (this.loopFinished || this.interrupted || this.stopping) return;
+        this.budgetStop = "timeout";
+        this.stopping = true;
+        this.runtime.barrier.wake();
+        void session?.abort();
+      }, softDelayMs);
+      deadlineTimer.unref();
       this.emit({ type: "started", pid: process.pid });
       unsubscribe = this.subscribe(session);
       await this.drive(session, this.capsule.task, true);
       let verify = await this.verifyGate(session);
-      while (!this.interrupted && (this.interruptRequested || this.followUps.length > 0)) {
+      while (!this.interrupted && !this.stopping && (this.interruptRequested || this.followUps.length > 0)) {
         this.interruptRequested = false;
         const next = this.followUps.shift();
         if (next !== undefined) {
@@ -471,6 +485,7 @@ class Worker {
       if (this.interrupted) throw new Error("worker was interrupted");
       this.emit(this.result(session, verify));
     } finally {
+      clearTimeout(deadlineTimer);
       this.loopFinished = true;
       unsubscribe?.();
       if (session !== undefined) this.spent = collectEntryUsage(session.sessionManager.getEntries(), this.usageBaseline);

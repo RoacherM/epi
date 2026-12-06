@@ -73,7 +73,7 @@ export interface WorkerResult {
   output?: string;
   error?: string;
   partial?: boolean;
-  stopped?: "maxTurns" | "context" | "idle" | "verify";
+  stopped?: "maxTurns" | "context" | "idle" | "verify" | "timeout";
   turns?: number;
   usage?: TaskUsage;
   verify?: { ok: boolean; attempts: number };

@@ -16,7 +16,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
 
-import { prepareExecutionGuard, reapOrphans, isPidAlive, isPgidAlive, snapshotDescendantPgids, type ExecutionGuard } from "./reaper.js";
+import { prepareExecutionGuard, reapOrphans, isPidAlive, isPgidAlive, snapshotDescendantPgids, terminateGroup, type ExecutionGuard } from "./reaper.js";
 import { newItemId, resolvePrefix } from "./registry.js";
 import { singleLine, tailLines } from "./result.js";
 import { DISPATCH_DEPTH_ENV, type BgStatus, type DispatchItemProvider, type DispatchItemReport, type DispatchItemSummary, type DispatchRole } from "./types.js";
@@ -46,6 +46,8 @@ export interface BgMeta {
   status: BgStatus;
   exitCode?: number | undefined;
   finishedAt?: number | undefined;
+  lifetimeSeconds?: number | undefined;
+  stoppedBy?: "timeout" | "aborted" | undefined;
   notified: boolean;
 }
 
@@ -58,8 +60,10 @@ export interface BgJob {
   startedAt: number;
   finishedAt: number | undefined;
   deadlineAt: number | undefined;
+  lifetimeSeconds: number | undefined;
   status: BgStatus;
   exitCode: number | undefined;
+  stoppedBy: "timeout" | "aborted" | undefined;
   child: ChildProcess;
   guard: ExecutionGuard;
   guardDir: string;
@@ -164,14 +168,6 @@ function guardFromMeta(meta: BgMeta): ExecutionGuard {
   };
 }
 
-function signalMetaGroup(pgid: number | undefined, signal: NodeJS.Signals): void {
-  if (pgid === undefined) return;
-  try {
-    if (process.platform !== "win32") process.kill(-pgid, signal);
-    else process.kill(pgid, signal);
-  } catch { /* already gone */ }
-}
-
 function spawnWithStdio(request: SpawnRequest, env: NodeJS.ProcessEnv, logFd: number): ChildProcess {
   const stdinMode = request.stdin ? "pipe" : "ignore";
   let ok = false;
@@ -237,8 +233,9 @@ export class BgProcessRuntime {
     const now = Date.now();
     const job: BgJob = {
       id, command: request.command, cwd: request.cwd, sessionId: request.sessionId, isDaemon: request.isDaemon,
-      startedAt: now, finishedAt: undefined, status: "running", exitCode: undefined, child, guard, guardDir,
+      startedAt: now, finishedAt: undefined, status: "running", exitCode: undefined, stoppedBy: undefined, child, guard, guardDir,
       deadlineAt: request.lifetimeSeconds === undefined ? undefined : now + request.lifetimeSeconds * 1000,
+      lifetimeSeconds: request.lifetimeSeconds,
       logPath, metaPath: join(dir, `${id}.json`), logFd: request.isDaemon ? undefined : logFd, logBytes: 0, tail: Buffer.alloc(0),
       backgrounded: false, notified: false, termination: undefined, onForeground: undefined, exit: exit.promise, resolveExit: exit.resolve,
     };
@@ -320,6 +317,7 @@ export class BgProcessRuntime {
     this.closeLog(job);
     job.exitCode = exitCodeOf(code, signal);
     job.finishedAt = Date.now();
+    job.stoppedBy = job.termination === "timeout" || job.termination === "aborted" ? job.termination : undefined;
     job.status = job.termination === "cancelled" ? "cancelled" : "exited";
     if (job.termination !== undefined) await reapOrphans(job.guard, this.options.sharedDaemonNames);
     if (!job.backgrounded) {
@@ -338,7 +336,10 @@ export class BgProcessRuntime {
     return {
       id: job.id, sessionId: job.sessionId, hostPid: process.pid, cookie: job.guard.cookie, pgid: job.child.pid,
       command: job.command, cwd: job.cwd, logPath: job.logPath, ledgerPath: job.guard.ledgerPath, createdAtMs: job.guard.createdAtMs,
-      isDaemon: job.isDaemon, status: job.status, exitCode: job.exitCode, finishedAt: job.finishedAt, notified: job.notified,
+      isDaemon: job.isDaemon, status: job.status, exitCode: job.exitCode, finishedAt: job.finishedAt,
+      ...(job.lifetimeSeconds === undefined ? {} : { lifetimeSeconds: job.lifetimeSeconds }),
+      ...(job.stoppedBy === undefined ? {} : { stoppedBy: job.stoppedBy }),
+      notified: job.notified,
     };
   }
 
@@ -370,22 +371,18 @@ export class BgProcessRuntime {
     if (job.status !== "running") return;
     job.termination ??= cause;
     snapshotDescendantPgids(job.child.pid, job.guard);
-    this.signal(job, "SIGTERM");
-    const timer = setTimeout(() => {
-      if (job.status !== "running") return;
-      snapshotDescendantPgids(job.child.pid, job.guard);
-      this.signal(job, "SIGKILL");
-    }, KILL_GRACE_MS);
-    timer.unref();
+    if (job.child.pid === undefined) return;
+    terminateGroup(job.child.pid, {
+      graceMs: KILL_GRACE_MS,
+      alive: () => job.status === "running",
+      beforeKill: () => snapshotDescendantPgids(job.child.pid, job.guard),
+      fallbackKill: (sig) => { job.child.kill(sig); },
+    });
   }
 
   private signal(job: BgJob, signal: NodeJS.Signals): void {
-    try {
-      if (process.platform !== "win32" && job.child.pid !== undefined) process.kill(-job.child.pid, signal);
-      else job.child.kill(signal);
-    } catch {
-      // Already gone.
-    }
+    if (job.child.pid === undefined) return;
+    terminateGroup(job.child.pid, { signal, fallbackKill: (sig) => { job.child.kill(sig); } });
   }
 
   async cancel(id: string): Promise<BgJob | BgMeta> {
@@ -401,14 +398,9 @@ export class BgProcessRuntime {
   }
 
   private async cancelDetached(meta: BgMeta): Promise<void> {
+    // F17: verify cookie ownership before signaling any process group from an on-disk record.
     const guard = guardFromMeta(meta);
-    snapshotDescendantPgids(meta.pgid, guard);
-    signalMetaGroup(meta.pgid, "SIGTERM");
-    await reapOrphans(guard, this.options.sharedDaemonNames);
-    if (isMetaDaemonAlive(meta)) {
-      await waitDetachedExit(meta, AbortSignal.timeout(KILL_GRACE_MS));
-      if (isMetaDaemonAlive(meta)) signalMetaGroup(meta.pgid, "SIGKILL");
-    }
+    await reapOrphans(guard, this.options.sharedDaemonNames, { requireCookie: true });
     rmSync(join(this.bgDir(), `${meta.id}.guard`), { recursive: true, force: true });
     meta.detached = false;
     meta.status = "cancelled";
@@ -448,12 +440,13 @@ export class BgProcessRuntime {
     throw new Error(`unknown bash job ${id}`);
   }
 
-  /** Synchronous last-chance kill for process exit and fatal signals. */
+  /** Synchronous last-chance kill for process exit and fatal signals (F29: escalate already-TERM'd groups). */
   killAllSync(): void {
     for (const job of this.jobs.values()) {
       if (job.status !== "running") continue;
+      const alreadySignalled = job.termination !== undefined;
       job.termination ??= "aborted";
-      this.signal(job, "SIGTERM");
+      this.signal(job, alreadySignalled ? "SIGKILL" : "SIGTERM");
     }
   }
 
@@ -532,8 +525,11 @@ export class BgProcessRuntime {
   }
 
   private markLost(meta: BgMeta): void {
+    // F17: require cookie verification before signaling a stale record's process group.
     const guard = guardFromMeta(meta);
-    void reapOrphans(guard, this.options.sharedDaemonNames).finally(() => rmSync(join(this.bgDir(), `${meta.id}.guard`), { recursive: true, force: true }));
+    void reapOrphans(guard, this.options.sharedDaemonNames, { requireCookie: true }).finally(() =>
+      rmSync(join(this.bgDir(), `${meta.id}.guard`), { recursive: true, force: true }),
+    );
     meta.status = "lost";
     meta.finishedAt = Date.now();
     writeJsonAtomic(join(this.bgDir(), `${meta.id}.json`), meta);
@@ -562,23 +558,51 @@ export class BgProcessRuntime {
     return metaSummary(this.history.get(id) ?? this.missing(id));
   }
 
-  private source(id: string): { logPath: string; tail: string; exitCode: number | undefined; isDaemon: boolean; pid: number | undefined } {
+  private source(id: string): {
+    logPath: string;
+    tail: string;
+    exitCode: number | undefined;
+    isDaemon: boolean;
+    pid: number | undefined;
+    stoppedBy: "timeout" | "aborted" | undefined;
+    lifetimeSeconds: number | undefined;
+  } {
     const job = this.jobs.get(id);
-    if (job !== undefined) return { logPath: job.logPath, tail: jobTailText(job), exitCode: job.exitCode, isDaemon: job.isDaemon, pid: job.child.pid };
+    if (job !== undefined) {
+      return {
+        logPath: job.logPath, tail: jobTailText(job), exitCode: job.exitCode, isDaemon: job.isDaemon,
+        pid: job.child.pid, stoppedBy: job.stoppedBy, lifetimeSeconds: job.lifetimeSeconds,
+      };
+    }
     const meta = this.history.get(id) ?? this.missing(id);
-    return { logPath: meta.logPath, tail: readTail(meta.logPath) ?? "", exitCode: meta.exitCode, isDaemon: meta.isDaemon, pid: meta.pgid };
+    return {
+      logPath: meta.logPath, tail: readTail(meta.logPath) ?? "", exitCode: meta.exitCode, isDaemon: meta.isDaemon,
+      pid: meta.pgid, stoppedBy: meta.stoppedBy, lifetimeSeconds: meta.lifetimeSeconds,
+    };
   }
 
   /** Status line, last output and log path; the model's view of one `bg_*`. */
   report(id: string, lines = 40): DispatchItemReport {
     const summary = this.summary(id);
-    const { logPath, tail, exitCode, isDaemon, pid } = this.source(id);
-    const state = summary.status === "exited"
-      ? (exitCode === undefined ? "exited" : `exited with code ${exitCode}`)
-      : summary.status;
+    const { logPath, tail, exitCode, isDaemon, pid, stoppedBy, lifetimeSeconds } = this.source(id);
+    let state: string;
+    if (summary.status === "exited" && stoppedBy === "timeout") {
+      const limit = lifetimeSeconds ?? DEFAULT_BG_LIFETIME_SECONDS;
+      state = `stopped after its ${limit}s lifetime; pass a larger timeout`;
+    } else if (summary.status === "exited" && stoppedBy === "aborted") {
+      state = exitCode === undefined ? "aborted" : `aborted (code ${exitCode})`;
+    } else if (summary.status === "exited") {
+      state = exitCode === undefined ? "exited" : `exited with code ${exitCode}`;
+    } else {
+      state = summary.status;
+    }
     const header = `${id}${isDaemon ? " (daemon)" : ""} ${state} after ${elapsed(summary)}: ${summary.label}`;
     const body = tail.trim().length === 0 ? "(no output yet)" : tailLines(tail, lines);
-    return { summary, text: `${header}\n${body}\nFull log: ${logPath}`, details: { id, status: summary.status, exitCode, logPath, pid } };
+    return {
+      summary,
+      text: `${header}\n${body}\nFull log: ${logPath}`,
+      details: { id, status: summary.status, exitCode, ...(stoppedBy === undefined ? {} : { stoppedBy }), logPath, pid },
+    };
   }
 
   provider(): DispatchItemProvider {

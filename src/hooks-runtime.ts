@@ -690,7 +690,7 @@ export class HooksRuntime {
     context: ExtensionContext,
     signal: AbortSignal,
   ): Promise<string> {
-    const started = this.taskRuntime.start({
+    const started = await this.taskRuntime.startAsync({
       agent: handler.agent,
       task: [
         handler.prompt,

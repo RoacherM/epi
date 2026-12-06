@@ -17,9 +17,12 @@ test("root follow_up persists set/fired entries and wakes the session with its p
   const result = await call("timer", { kind: "follow_up", delaySeconds: 1, prompt: "check the deploy" });
   const id = /^(tm_[0-9a-f]+)/.exec(resultText(result))[1];
   assert.deepEqual(fake.appended.map((entry) => [entry.customType, entry.data.op]), [["dispatch:timer", "set"]]);
-  assert.equal(runtime.registry.hasFiniteWork(), true, "a pending follow-up holds a print-mode drain");
+  assert.equal(runtime.registry.list().some((item) => item.active && item.finite), true, "a pending follow-up holds a print-mode drain");
   await waitFor(() => fake.sent.length > 0, { timeoutMs: 3_000, label: "follow-up wake" });
   assert.match(fake.sent[0].message.content, new RegExp(`\\[timer ${id}\\] Follow-up you scheduled is due: check the deploy`));
+  // F39: fired is persisted only on ack (message_end), not before delivery completes.
+  assert.deepEqual(fake.appended.map((entry) => entry.data.op), ["set"]);
+  await fake.emit("message_end", { message: { role: "custom", customType: "dispatch:notify", details: fake.sent[0].message.details } });
   assert.deepEqual(fake.appended.map((entry) => entry.data.op), ["set", "fired"]);
   assert.match(resultText(await call("task_status", { id })), /fired/);
 });
@@ -159,4 +162,45 @@ test("a deferred tool call parks until /approve grants that exact call once; a w
   assert.equal(refused.block, true);
   assert.match(refused.reason, /return to the parent with a partial result/);
   assert.equal(worker.fake.commands.has("approve"), false, "only a root has a user to approve");
+});
+
+test("schedules do not arm when another live host owns the inbox target, and stale sessions/boards are pruned (F39)", async (t) => {
+  const { utimesSync } = await import("node:fs");
+  const root = tempDir(t, "dispatch-f39-");
+  const schedDir = join(root, "state", "schedules", "owned");
+  const inboxDir = join(root, "state", "inbox", "owned");
+  mkdirSync(schedDir, { recursive: true });
+  mkdirSync(inboxDir, { recursive: true });
+  const holder = spawn("sleep", ["30"], { stdio: "ignore" });
+  t.after(() => holder.kill());
+  writeFileSync(join(inboxDir, "owner.lock"), JSON.stringify({ pid: holder.pid, startedAt: Date.now() }));
+  writeFileSync(join(schedDir, "tm_dead0001.json"), JSON.stringify({
+    id: "tm_dead0001", kind: "schedule", prompt: "must not fire", status: "pending", originSessionId: "old",
+    createdAt: 0, dueAt: Date.now() - 10_000, cadence: "every:1h", sessionMode: "resume", target: "owned",
+  }));
+  await assert.rejects(
+    mountRuntime(t, { stateDir: root, host: { inboxTarget: "owned" } }),
+    /owned by live pid/,
+  );
+
+  // Stale sessions/*.jsonl and boards/*.jsonl older than 7 days are pruned on session_start
+  const pruneRoot = tempDir(t, "dispatch-f39-prune-");
+  const sessionsDir = join(pruneRoot, "state", "sessions");
+  const boardsDir = join(pruneRoot, "state", "boards");
+  mkdirSync(sessionsDir, { recursive: true });
+  mkdirSync(boardsDir, { recursive: true });
+  const oldSession = join(sessionsDir, "job_old.jsonl");
+  const freshSession = join(sessionsDir, "job_fresh.jsonl");
+  const oldBoard = join(boardsDir, "old-session.jsonl");
+  writeFileSync(oldSession, "{}\n");
+  writeFileSync(freshSession, "{}\n");
+  writeFileSync(oldBoard, "{}\n");
+  const oldTime = new Date(Date.now() - 10 * 24 * 3_600_000);
+  utimesSync(oldSession, oldTime, oldTime);
+  utimesSync(oldBoard, oldTime, oldTime);
+
+  await mountRuntime(t, { stateDir: pruneRoot });
+  assert.equal(existsSync(oldSession), false, "expired worker session file should be pruned");
+  assert.equal(existsSync(oldBoard), false, "expired board file should be pruned");
+  assert.equal(existsSync(freshSession), true, "recent worker session file must stay");
 });

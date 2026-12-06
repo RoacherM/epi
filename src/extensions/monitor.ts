@@ -288,6 +288,7 @@ interface EndingSpec {
   notice?: () => string;
   flush?: boolean;
   kill?: boolean;
+  forceKill?: boolean;
 }
 
 class MonitorController {
@@ -393,7 +394,7 @@ class MonitorController {
   shutdown(statusCtx = this.gate.ctx): void {
     this.disposed = true;
     for (const record of [...this.monitors.values()]) {
-      this.endMonitor(record, { status: "stopped", cause: "stopped", kill: true });
+      this.endMonitor(record, { status: "stopped", cause: "stopped", kill: true, forceKill: true });
     }
     this.removeExitHook();
     this.monitors.clear();
@@ -563,7 +564,7 @@ class MonitorController {
       record.timeoutTimer = undefined;
     }
     if (ending.kill) {
-      killTree(record.child);
+      killTree(record.child, ending.forceKill ? "SIGKILL" : "SIGTERM");
       try {
         record.socket?.close();
       } catch {

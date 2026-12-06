@@ -300,7 +300,7 @@ test("pi -p -e dispatch exits without event-loop hang while detaching a running 
 test("shutdown scope: print quit detaches only daemons, while TUI quit, signal killAllSync, task_cancel, and crash reconcile still kill", async (t) => {
   const cleanup = registerDaemonCleanup(t);
   const pidFile = (dir, name) => cleanup.watchFile(join(dir, `${name}.pid`));
-  const sleeper = (file) => `echo $$ > ${JSON.stringify(file)}; exec sleep 60`;
+  const sleeper = (file) => `echo $$ > ${JSON.stringify(file)}; exec ${JSON.stringify(process.execPath)} -e "setInterval(() => {}, 60000)"`;
   const waitPid = async (file) => {
     await waitFor(() => existsSync(file) && Number(readFileSync(file, "utf8").trim()) > 1, { label: file });
     return cleanup.trackPid(Number(readFileSync(file, "utf8").trim()));
@@ -387,4 +387,71 @@ test("dispatch bash rejects removed parameters via additionalProperties: false a
   assert.equal(Value.Check(BashParameters, { command: "echo hi", mode: "daemon" }), true);
   const { call } = await mountRuntime(t);
   await assert.rejects(call("bash", { command: "echo hi", mode: "background", timeout: 120_000 }), /Did you mean 120\?/);
+});
+
+test("background job stopped by its lifetime reports timeout clearly instead of plain exit code (F04)", async (t) => {
+  const { call, fake } = await mountRuntime(t);
+  const started = await call("bash", { command: "sleep 30", mode: "background", timeout: 1 });
+  const bgId = /as (bg_[0-9a-f]+)/.exec(resultText(started))[1];
+  await waitFor(() => fake.sent.length > 0, { timeoutMs: 8_000, label: "lifetime timeout notice" });
+  const status = await call("task_status", { id: bgId });
+  assert.match(resultText(status), /stopped after its 1s lifetime; pass a larger timeout/);
+  assert.equal(status.details.stoppedBy, "timeout");
+});
+
+test("stale bg record and detached cancel do not kill an unrelated process group without a matching cookie (F17)", { skip: process.platform === "win32" }, async (t) => {
+  const { spawn } = await import("node:child_process");
+  const root = tempDir(t, "dispatch-stale-pgid-");
+  const bgDir = join(root, "state", "bg");
+  mkdirSync(bgDir, { recursive: true });
+  const victim = spawn(process.execPath, ["-e", "setInterval(() => {}, 30000)"], { detached: true, stdio: "ignore" });
+  victim.unref();
+  t.after(() => { try { process.kill(-victim.pid, "SIGKILL"); } catch {} });
+  assert.equal(isPidAlive(victim.pid), true);
+
+  // Plant a stale running record from a dead host pointing at the unrelated victim's PGID
+  writeFileSync(join(bgDir, "bg_deadbeef.json"), JSON.stringify({
+    id: "bg_deadbeef",
+    sessionId: "sess-1",
+    hostPid: 99999999,
+    cookie: "cookie-that-victim-does-not-have",
+    pgid: victim.pid,
+    command: "old-job",
+    cwd: root,
+    logPath: join(bgDir, "bg_deadbeef.log"),
+    ledgerPath: join(bgDir, "bg_deadbeef.guard", "pgids.log"),
+    createdAtMs: Date.now() - 1_000,
+    isDaemon: false,
+    status: "running",
+    notified: false,
+  }));
+
+  // Plant a detached daemon record pointing at the same unrelated victim's PGID without matching cookie
+  writeFileSync(join(bgDir, "bg_detached1.json"), JSON.stringify({
+    id: "bg_detached1",
+    sessionId: "sess-1",
+    hostPid: 99999999,
+    cookie: "other-cookie-victim-does-not-have",
+    pgid: victim.pid,
+    command: "old-daemon",
+    cwd: root,
+    logPath: join(bgDir, "bg_detached1.log"),
+    ledgerPath: join(bgDir, "bg_detached1.guard", "pgids.log"),
+    createdAtMs: Date.now() - 1_000,
+    isDaemon: true,
+    detached: true,
+    status: "running",
+    notified: true,
+  }));
+
+  const { call } = await mountRuntime(t, { stateDir: root, sessionId: "sess-1" });
+  // Give the async markLost reap a moment to run
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(isPidAlive(victim.pid), true, "unrelated process group without cookie must stay alive after reconcile");
+  const updated = JSON.parse(readFileSync(join(bgDir, "bg_deadbeef.json"), "utf8"));
+  assert.equal(updated.status, "lost");
+
+  // Explicit task_cancel on the stale detached record must also refuse to kill the unverified PGID
+  await call("task_cancel", { id: "bg_detached1" });
+  assert.equal(isPidAlive(victim.pid), true, "unrelated process group without cookie must stay alive after cancelDetached");
 });

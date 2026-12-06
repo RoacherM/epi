@@ -155,8 +155,8 @@ for (const mode of ["share", "branch"]) {
     writeFileSync(join(repo, "a.txt"), "a\n");
     git(repo, "add", ".");
     git(repo, "commit", "-q", "-m", "init");
-    const start = () => runtime.pool.start({ task: "child-simple in a workspace", cwd: repo, workspace: mode, inheritedModel: MODEL });
-    const dirty = await runtime.pool.wait(start().id);
+    const start = () => runtime.pool.startAsync({ task: "child-simple in a workspace", cwd: repo, workspace: mode, inheritedModel: MODEL });
+    const dirty = await runtime.pool.wait((await start()).id);
     assert.equal(dirty.status, "completed", dirty.error);
     writeFileSync(join(dirty.workspace.path, "work.txt"), "unmerged work\n");
     const kept = resultText(await call("task_cancel", { id: dirty.id }));
@@ -165,7 +165,7 @@ for (const mode of ["share", "branch"]) {
     const forced = resultText(await call("task_cancel", { id: dirty.id, forceDirty: true }));
     assert.match(forced, new RegExp(`workspace \\(${mode}\\) removed`));
     assert.equal(existsSync(dirty.workspace.path), false);
-    const clean = await runtime.pool.wait(start().id);
+    const clean = await runtime.pool.wait((await start()).id);
     assert.match(resultText(await call("task_cancel", { id: clean.id })), /removed/);
     if (mode === "branch") assert.doesNotMatch(git(repo, "branch", "--list"), /dispatch\//, "branches are dropped with their worktrees");
   });

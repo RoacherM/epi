@@ -2,7 +2,7 @@
 // registry and every primitive -- async bash, timers, the worker pool, the inbox -- wired together
 // and mounted onto whichever `pi` the current session hands the factory. The runtime outlives
 // `/reload` and session switches (its children keep running); only a real quit shuts it down.
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,6 +31,7 @@ const DRAIN_GRACE_MS = 5_000;
 const MILESTONE_PREFIX = ":m:";
 const STALL_DEBOUNCE_MS = 300;
 const HOOK_RESULT_CAP = 32 * 1024;
+const STATE_RETENTION_MS = 7 * 24 * 3_600_000;
 const SELF_INDEX_PATH = fileURLToPath(new URL("./index.js", import.meta.url));
 
 function cliExtensionPaths(argv: readonly string[]): string[] {
@@ -149,6 +150,7 @@ export class DispatchRuntime {
       persist: this.canDelegate ? (data) => {
         try { this.gate.pi?.appendEntry(DISPATCH_TIMER_ENTRY, data); } catch { /* stale pi across reload/switch */ }
       } : undefined,
+      ownsSchedules: () => this.inbox?.owns() === true,
       onChange: () => {
         this.emitUiChange();
       },
@@ -391,6 +393,7 @@ export class DispatchRuntime {
   private onAcked(entries: readonly LedgerEntry[]): void {
     for (const entry of entries) {
       if (entry.key.startsWith("bg_")) this.bg.markNotified(entry.key);
+      else if (entry.key.startsWith("tm_")) this.timers.markFiredPersisted(entry.key);
       else if (entry.key.startsWith("inbox:")) this.inbox?.markDone(entry.key.slice("inbox:".length));
     }
   }
@@ -401,7 +404,11 @@ export class DispatchRuntime {
       return;
     }
     if (timer.sessionMode === "fresh" && this.pool !== undefined) {
-      void this.startFreshScheduledTask(timer);
+      void this.startFreshScheduledTask(timer).catch((error: unknown) => {
+        const ctx = this.gate.ctx;
+        if (ctx !== undefined) this.reportLifecycleFailure(error, ctx);
+        else process.stderr.write(`dispatch: scheduled task failed: ${error instanceof Error ? error.message : String(error)}\n`);
+      });
       return;
     }
     this.ledger.put(`${timer.id}:${timer.lastRunAt ?? Date.now()}`, { text: timerNotice(timer) });
@@ -474,8 +481,29 @@ export class DispatchRuntime {
     if (reason === "reload") this.agentsCache = undefined;
     else this.timers.dropOtherSessions(sessionId);
     this.timers.fold(ctx.sessionManager.getEntries(), sessionId);
-    this.timers.loadSchedules();
+    // F39: claim inbox ownership before loading target schedules so a second host never double-fires.
     this.openInbox();
+    if (this.inbox?.owns() === true) this.timers.loadSchedules();
+    this.pruneOldStateFiles();
+  }
+
+  /** Remove stale worker session logs and session boards past 7-day retention (F39). */
+  private pruneOldStateFiles(): void {
+    const cutoff = Date.now() - STATE_RETENTION_MS;
+    const activeSessions = new Set((this.pool?.list() ?? []).map((job) => job.sessionPath));
+    const currentBoard = this.board?.path;
+    for (const sub of ["sessions", "boards"] as const) {
+      const dir = join(this.stateDir(), sub);
+      if (!existsSync(dir)) continue;
+      for (const name of readdirSync(dir)) {
+        if (!name.endsWith(".jsonl")) continue;
+        const full = join(dir, name);
+        if (activeSessions.has(full) || full === currentBoard) continue;
+        try {
+          if (statSync(full).mtimeMs < cutoff) unlinkSync(full);
+        } catch { /* raced or vanished */ }
+      }
+    }
   }
 
   private openInbox(): void {

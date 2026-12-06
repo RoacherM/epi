@@ -284,7 +284,7 @@ if (capsule.task.includes("hang")) {
     });
 
     // Case 1: Worker completes normally after leaving a double-detached grandchild alive
-    const startedDone = runtime.start({ cwd: workDir, task: "complete-after-orphan" });
+    const startedDone = await runtime.startAsync({ cwd: workDir, task: "complete-after-orphan" });
     const finishedDone = await runtime.wait(startedDone.id);
     assert.equal(finishedDone.status, "completed");
     const donePid = Number(readFileSync(join(workDir, "done-orphan.pid"), "utf8").trim());
@@ -293,7 +293,7 @@ if (capsule.task.includes("hang")) {
     assert.equal(isPidAlive(donePid), false, `expected orphan ${donePid} to be reaped on task completion`);
 
     // Case 2: Worker hangs and is cancelled via runtime.cancel()
-    const startedHang = runtime.start({ cwd: workDir, task: "hang-after-orphan" });
+    const startedHang = await runtime.startAsync({ cwd: workDir, task: "hang-after-orphan" });
     const pidPath = join(workDir, "cancel-orphan.pid");
     const deadline = Date.now() + 5000;
     while (!existsSync(pidPath) && Date.now() < deadline) {
@@ -360,7 +360,7 @@ test(
     });
 
     const outDone = join(workDir, "done.json");
-    const job1 = pool.start({ cwd: workDir, task: `child-escape-orphan OUT=${outDone}`, inheritedModel: "paco-faux/tools" });
+    const job1 = await pool.startAsync({ cwd: workDir, task: `child-escape-orphan OUT=${outDone}`, inheritedModel: "paco-faux/tools" });
     const done1 = await pool.wait(job1.id);
     assert.equal(done1.status, "completed", done1.error);
     const meta1 = JSON.parse(readFileSync(outDone, "utf8"));
@@ -369,7 +369,7 @@ test(
     assert.equal(isPidAlive(meta1.pid), false, `expected real pi-worker orphan ${meta1.pid} to be reaped on completion`);
 
     const outCancel = join(workDir, "cancel.json");
-    const job2 = pool.start({ cwd: workDir, task: `child-escape-orphan hang-after OUT=${outCancel}`, inheritedModel: "paco-faux/tools" });
+    const job2 = await pool.startAsync({ cwd: workDir, task: `child-escape-orphan hang-after OUT=${outCancel}`, inheritedModel: "paco-faux/tools" });
     const deadline = Date.now() + 8_000;
     while (!existsSync(outCancel) && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 40));

@@ -16,6 +16,8 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 
+import { terminateGroup } from "./extensions/dispatch/reaper.js";
+
 export const MAX_LINE_CHARS = 500;
 export const MAX_BATCH_CHARS = 3000;
 export const MAX_PARTIAL_LINE_CHARS = 1_048_576;
@@ -336,29 +338,11 @@ export function killTree(child: ChildProcess | undefined, signal: NodeJS.Signals
     }
     return;
   }
-  const signalGroup = (sig: NodeJS.Signals): void => {
-    try {
-      process.kill(-pid, sig);
-    } catch {
-      try {
-        child.kill(sig);
-      } catch {
-        // already gone
-      }
-    }
-  };
-  signalGroup(signal);
-  if (signal !== "SIGKILL") {
-    const escalate = setTimeout(() => {
-      try {
-        process.kill(-pid, 0);
-        signalGroup("SIGKILL");
-      } catch {
-        // gone
-      }
-    }, KILL_ESCALATION_MS);
-    escalate.unref?.();
-  }
+  terminateGroup(pid, {
+    graceMs: KILL_ESCALATION_MS,
+    signal,
+    fallbackKill: (sig) => { child.kill(sig); },
+  });
 }
 
 export function formatDuration(ms: number): string {

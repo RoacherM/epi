@@ -40,17 +40,6 @@ export class DispatchRegistry {
     return this.providers.flatMap((provider) => provider.list());
   }
 
-  hasFiniteWork(): boolean {
-    return this.list().some((item) => item.active && item.finite);
-  }
-
-  /** Milliseconds until the last finite item's deadline, or undefined when none has one. */
-  maxRemainingMs(now = Date.now()): number | undefined {
-    const deadlines = this.list().filter((item) => item.active && item.finite && item.deadlineAt !== undefined)
-      .map((item) => item.deadlineAt! - now);
-    return deadlines.length === 0 ? undefined : Math.max(0, ...deadlines);
-  }
-
   /** `In flight: 2 bg_*, 1 job_*` -- the one line a post-compaction wake starts with. */
   activeSummary(): string | undefined {
     const counts = new Map<DispatchItemKind, string[]>();

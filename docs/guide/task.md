@@ -33,7 +33,7 @@ task(task="读一遍 src/tui/，列出所有注册快捷键的地方，带文件
 | `model` | 调用 / 预设 | 继承 | `provider/id`、`provider/id:thinking` 或 `:thinking` |
 | `tools` / `excludeTools` | 调用 / 预设 | 继承 | 例如 `tools=["read","grep","find","ls"]` 做只读子代理（自动保留进度/看板工具） |
 | `systemPrompt` / `verifyCommand` | 调用 / 预设 | 无 | 追加系统指令；出口门禁命令须以 `0` 退出才允许收尾 |
-| `maxTurns` / `timeoutSeconds` | 调用 / 预设 | 无 / `600` | 到达轮数以 `partial` 交回已有产出；超时终止进程组 |
+| `maxTurns` / `timeoutSeconds` | 调用 / 预设 | 无 / `600` | 到达轮数或临近超时时以 `partial` 交回已有产出；`task({ jobId, task })` 续跑时可更新 `timeoutSeconds` / `maxTurns` / `model` |
 | `rules` | `agents/*.md` | `false` | 注入本次运行的 Rules（`AGENTS.md`） |
 | `skills` | `agents/*.md` | `false` | `true` 列出全部技能；`["code-review"]` 把该技能正文直接预载 |
 | `mcp` | `agents/*.md` | `false` | `true` 连全部；`["lark"]` 只连指定服务 |

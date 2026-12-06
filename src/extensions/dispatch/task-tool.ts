@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import type { AgentToolResult, AgentToolUpdateCallback, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
 
-import { MAX_TASK_TIMEOUT_SECONDS, type AgentDefinition } from "./agents.js";
+import { DEFAULT_TASK_TIMEOUT_SECONDS, MAX_TASK_TIMEOUT_SECONDS, type AgentDefinition } from "./agents.js";
 import type { NotificationGate, NotificationLedger } from "./notify-ledger.js";
 import { singleLine } from "./result.js";
 import type { DispatchHostAdapter, TaskLifecycleEvent, WorkspaceMode } from "./types.js";
@@ -53,7 +53,7 @@ export const TaskParameters = Type.Object({
   systemPrompt: Type.Optional(Type.String()),
   verifyCommand: Type.Optional(Type.String({ description: "Shell command that must exit 0" })),
   maxTurns: Type.Optional(Type.Integer({ minimum: 1, description: "Max agent turns; omit for the preset default" })),
-  timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: MAX_TASK_TIMEOUT_SECONDS, description: "Lifetime in seconds; omit for the preset default" })),
+  timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: MAX_TASK_TIMEOUT_SECONDS, description: `Lifetime in seconds (default: ${DEFAULT_TASK_TIMEOUT_SECONDS}s, max: ${MAX_TASK_TIMEOUT_SECONDS}s; omit for the preset default)` })),
 }, { additionalProperties: false });
 export type TaskParams = Static<typeof TaskParameters>;
 
@@ -219,6 +219,10 @@ async function runJob(deps: TaskToolDeps, job: JobSnapshot, options: RunJobOptio
   return { ...textResult(report.text, report.details), ...(waited.status === "failed" ? { isError: true } : {}) };
 }
 
+const UNSUPPORTED_RESUME_FIELDS = [
+  "tools", "excludeTools", "verifyCommand", "systemPrompt", "workspace", "cwd", "agent", "role", "context", "forkFrom", "name",
+] as const;
+
 async function continueJob(deps: TaskToolDeps, params: TaskParams, signal: AbortSignal | undefined, onUpdate: AgentToolUpdateCallback<unknown> | undefined, ctx: ExtensionContext): Promise<Result> {
   if (params.task === undefined) throw new Error("task({ jobId }) needs a task: the steer or resume prompt");
   const current = deps.pool.status(params.jobId!);
@@ -227,7 +231,15 @@ async function continueJob(deps: TaskToolDeps, params: TaskParams, signal: Abort
     const steered = deps.pool.steer(params.jobId!, params.task, params.strategy);
     return textResult(`Steered ${jobLabel(steered)} (${params.strategy ?? "steer"}); it picks the message up after its current step.`, { job: steered });
   }
-  const resumed = deps.pool.resume(params.jobId!, params.task);
+  const unsupported = UNSUPPORTED_RESUME_FIELDS.filter((field) => params[field] !== undefined);
+  if (unsupported.length > 0) {
+    throw new Error(`task({ jobId }) resume does not accept ${unsupported.join(", ")}; only timeoutSeconds, maxTurns and model may be updated on resume`);
+  }
+  const resumed = deps.pool.resume(params.jobId!, params.task, {
+    timeoutSeconds: params.timeoutSeconds,
+    maxTurns: params.maxTurns,
+    model: params.model,
+  });
   return runJob(deps, resumed, { background: params.background ?? resumed.role === "peer", signal, onUpdate, budgetMs: foregroundBudgetMs(ctx.mode, deps.host.foregroundBudgetSeconds) });
 }
 

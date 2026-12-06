@@ -12,12 +12,9 @@ import { fileURLToPath } from "node:url";
 
 import { DrainBarrier, NotificationGate, NotificationLedger, PollGuard } from "../dist/extensions/dispatch/notify-ledger.js";
 import {
-  computeWorkspaceBaselineHash,
-  createWorkspace,
+  computeWorkspaceBaselineHashAsync,
   createWorkspaceAsync,
-  inspectWorkspaceDirty,
   inspectWorkspaceDirtyAsync,
-  removeWorkspace,
   removeWorkspaceAsync,
 } from "../dist/extensions/dispatch/worktree.js";
 import { loadAgents } from "../dist/extensions/dispatch/agents.js";
@@ -196,26 +193,26 @@ function repo(t) {
   return root;
 }
 
-test("worktree branch: named branch, shared node_modules, unmerged commits count as dirty", (t) => {
+test("worktree branch: named branch, shared node_modules, unmerged commits count as dirty", async (t) => {
   const root = repo(t);
   const stateDir = tempDir(t, "dispatch-state-");
-  const ws = createWorkspace({ mode: "branch", stateDir, sessionShort: "s1", slug: "parser", cwd: root });
+  const ws = await createWorkspaceAsync({ mode: "branch", stateDir, sessionShort: "s1", slug: "parser", cwd: root });
   assert.equal(ws.branch, "dispatch/s1/parser");
   assert.ok(existsSync(join(ws.root, "node_modules", "dep", "index.js")), "node_modules symlinked in");
-  assert.deepEqual(inspectWorkspaceDirty(ws), { dirty: false });
+  assert.deepEqual(await inspectWorkspaceDirtyAsync(ws), { dirty: false });
   writeFileSync(join(ws.root, "a.txt"), "changed\n");
-  const dirty = inspectWorkspaceDirty(ws);
+  const dirty = await inspectWorkspaceDirtyAsync(ws);
   assert.equal(dirty.dirty, true);
   assert.match(dirty.diffStat, /1 file changed/);
   git(ws.root, "commit", "-q", "-am", "work");
-  assert.match(inspectWorkspaceDirty(ws).diffStat, /1 unmerged commit on dispatch\/s1\/parser/);
+  assert.match((await inspectWorkspaceDirtyAsync(ws)).diffStat, /1 unmerged commit on dispatch\/s1\/parser/);
   // Detaching HEAD back to root's commit must still see the unmerged commit on state.branch:
   git(ws.root, "checkout", "-q", "--detach", "HEAD~1");
-  assert.equal(inspectWorkspaceDirty(ws).dirty, true, "detached HEAD still protects unmerged branch commit");
+  assert.equal((await inspectWorkspaceDirtyAsync(ws)).dirty, true, "detached HEAD still protects unmerged branch commit");
   git(ws.root, "checkout", "-q", "dispatch/s1/parser");
   git(root, "merge", "-q", "--ff-only", "dispatch/s1/parser");
-  assert.deepEqual(inspectWorkspaceDirty(ws), { dirty: false }, "merged into the main checkout: clean");
-  removeWorkspace(ws);
+  assert.deepEqual(await inspectWorkspaceDirtyAsync(ws), { dirty: false }, "merged into the main checkout: clean");
+  await removeWorkspaceAsync(ws);
   assert.equal(existsSync(ws.root), false);
   assert.doesNotMatch(git(root, "branch", "--list"), /dispatch\/s1\/parser/);
 });
@@ -245,18 +242,30 @@ test("ledger: throwing sendMessage with coalesceMs=0 does not recurse infinitely
   assert.equal(attempts, before, "stopped DrainBarrier does not flush into a dying runner");
 });
 
-test("worktree share: CoW clone dirtiness is incremental over the creation baseline", (t) => {
+test("worktree share: CoW clone dirtiness is incremental over the creation baseline and catches .dev/ edits and empty commits (F34)", async (t) => {
   const root = repo(t);
   writeFileSync(join(root, "a.txt"), "user edit before the task\n");
   const stateDir = tempDir(t, "dispatch-state-");
-  const ws = createWorkspace({ mode: "share", stateDir, sessionShort: "s1", slug: "job_1234", cwd: root });
+  const ws = await createWorkspaceAsync({ mode: "share", stateDir, sessionShort: "s1", slug: "job_1234", cwd: root });
   assert.equal(readFileSync(join(ws.root, "a.txt"), "utf8"), "user edit before the task\n");
-  assert.equal(ws.baselineHash, computeWorkspaceBaselineHash(ws.root).hash);
-  assert.deepEqual(inspectWorkspaceDirty(ws), { dirty: false }, "the user's own uncommitted edit is baseline");
+  assert.equal(ws.baselineHash, (await computeWorkspaceBaselineHashAsync(ws.root)).hash);
+  assert.deepEqual(await inspectWorkspaceDirtyAsync(ws), { dirty: false }, "the user's own uncommitted edit is baseline");
+  // Writing inside .dev/ counts as dirty (F34)
+  mkdirSync(join(ws.root, ".dev", "reviews"), { recursive: true });
+  writeFileSync(join(ws.root, ".dev", "reviews", "report.md"), "findings\n");
+  assert.equal((await inspectWorkspaceDirtyAsync(ws)).dirty, true, "writes under .dev/ must mark share workspace dirty");
+  // Clean .dev/ and make an empty commit (HEAD moved without file changes)
+  const { rmSync } = await import("node:fs");
+  rmSync(join(ws.root, ".dev"), { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  assert.deepEqual(await inspectWorkspaceDirtyAsync(ws), { dirty: false });
+  git(ws.root, "commit", "-q", "--allow-empty", "-m", "empty commit");
+  const moved = await inspectWorkspaceDirtyAsync(ws);
+  assert.equal(moved.dirty, true, "moving HEAD in share workspace must mark dirty");
+  assert.match(moved.diffStat, /HEAD moved/);
   writeFileSync(join(ws.root, "a.txt"), "worker edit\n");
   writeFileSync(join(ws.root, "b.txt"), "new\n");
-  assert.deepEqual(inspectWorkspaceDirty(ws), { dirty: true, diffStat: "1 file changed, 1 file added" });
-  removeWorkspace(ws);
+  assert.deepEqual(await inspectWorkspaceDirtyAsync(ws), { dirty: true, diffStat: "HEAD moved, 1 file changed, 1 file added" });
+  await removeWorkspaceAsync(ws);
   assert.equal(existsSync(ws.root), false);
 });
 
@@ -326,7 +335,5 @@ test("registry routes by prefix and summarises in-flight items", () => {
   assert.equal(registry.resolve("bg_aaaa1111").id, "bg_aaaa1111");
   assert.throws(() => registry.resolve("bg_aaaa"), /ambiguous/);
   assert.throws(() => registry.resolve("tm_x"), /unknown dispatch item/);
-  assert.equal(registry.hasFiniteWork(), true);
-  assert.ok(registry.maxRemainingMs() <= 1_000);
   assert.match(registry.activeSummary(), /1 bg_\* \(bg_aaaa1111\)/);
 });

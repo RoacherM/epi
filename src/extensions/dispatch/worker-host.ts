@@ -10,13 +10,13 @@ import type { Duplex } from "node:stream";
 
 import { DEFAULT_TASK_TIMEOUT_SECONDS, MAX_TASK_TIMEOUT_SECONDS, type AgentDefinition } from "./agents.js";
 import { JsonlChannel, type BoardMessage, type ParentCommand, type WorkerCapsule, type WorkerEvent, type WorkerProgress, type WorkerResult } from "./protocol.js";
-import { prepareExecutionGuard, reapOrphans, snapshotDescendantPgids, type ExecutionGuard } from "./reaper.js";
+import { prepareExecutionGuard, reapOrphans, snapshotDescendantPgids, terminateGroup, type ExecutionGuard } from "./reaper.js";
 import { newItemId, resolvePrefix } from "./registry.js";
 import { addUsage, boundedText, definedFields, formatTokenCount, singleLine } from "./result.js";
 import { addressedTo, COORDINATOR } from "./board.js";
 import { DISPATCH_DEPTH_ENV, type DispatchItemProvider, type DispatchItemReport, type DispatchItemSummary, type JobStatus, type SteerStrategy, type TaskUsage, type WorkspaceMode } from "./types.js";
 import {
-  cleanupCleanWorkspace, cleanupCleanWorkspaceAsync, createWorkspaceAsync, inspectWorkspaceDirty, inspectWorkspaceDirtyAsync,
+  cleanupCleanWorkspaceAsync, createWorkspaceAsync, inspectWorkspaceDirtyAsync,
   plannedWorkspaceRoot, removeWorkspaceAsync, type CreateWorkspaceRequest, type WorkspaceState,
 } from "./worktree.js";
 
@@ -81,11 +81,22 @@ export interface JobSnapshot {
   finite: number;
 }
 
+export interface ResumeOptions {
+  timeoutSeconds?: number | undefined;
+  maxTurns?: number | undefined;
+  model?: string | undefined;
+}
+
+/** Explicit worker lifecycle phase (F23/F37): separates workspace prep, live process, active stop,
+ * post-exit cleanup (where cancel/timeout can no longer rewrite the outcome), and settled state. */
+type JobPhase = "queued" | "preparing" | "running" | "stopping" | "finalizing" | "settled";
+
 interface Job {
   id: string;
   request: JobRequest;
   agent: AgentDefinition | undefined;
   task: string;
+  phase: JobPhase;
   status: JobStatus;
   cwd: string;
   originCwd: string;
@@ -315,18 +326,6 @@ export class WorkerPool {
     if (clash !== undefined) throw new Error(`a task named ${JSON.stringify(name)} is already active (${clash.id}); steer it with task({ jobId: "${name}", task })`);
   }
 
-  private guardPriorNamedWorkspaces(name: string): void {
-    for (const prior of this.jobs.values()) {
-      if (prior.request.name !== name || !prior.settled || prior.workspace === undefined || prior.workspaceRemoved) continue;
-      const inspection = inspectWorkspaceDirty(prior.workspace);
-      prior.diffStat = inspection.diffStat;
-      if (inspection.dirty) {
-        throw new Error(`prior @${name} (${prior.id}) still holds uncommitted work at ${prior.workspace.root}; resume with task({ jobId: "${name}", task }) or discard with task_cancel({ id: "${prior.id}", forceDirty: true })`);
-      }
-      if (cleanupCleanWorkspace(prior.workspace)) prior.workspaceRemoved = true;
-    }
-  }
-
   private async guardPriorNamedWorkspacesAsync(name: string): Promise<void> {
     for (const prior of this.jobs.values()) {
       if (prior.request.name !== name || !prior.settled || prior.workspace === undefined || prior.workspaceRemoved) continue;
@@ -352,7 +351,7 @@ export class WorkerPool {
     const startBoardSeq = jobRole(request) === "peer" ? this.options.boardSince(request.originSessionId) : undefined;
     const { promise, resolve } = Promise.withResolvers<void>();
     const job: Job = {
-      id, request, agent, task: request.task, status: "queued", cwd, originCwd: cwd,
+      id, request, agent, task: request.task, phase: "queued", status: "queued", cwd, originCwd: cwd,
       sessionPath: join(this.options.stateDir(), "sessions", `${id}.jsonl`), timeoutSeconds, createdAt: Date.now(),
       startedAt: undefined, finishedAt: undefined, deadlineAt: undefined, result: undefined, error: undefined, usage: undefined,
       runUsage: undefined, turns: undefined, progressTurns: 0, stepsBase: 0, steps: 0, currentActivity: undefined,
@@ -370,12 +369,6 @@ export class WorkerPool {
   setStartBoardSeq(id: string, seq: number): void {
     const job = this.jobs.get(id);
     if (job !== undefined) job.startBoardSeq = seq;
-  }
-
-  start(request: JobRequest): JobSnapshot {
-    const validated = this.validate(request);
-    if (request.name !== undefined) this.guardPriorNamedWorkspaces(request.name);
-    return this.enqueueJob(request, validated);
   }
 
   async startAsync(request: JobRequest): Promise<JobSnapshot> {
@@ -438,7 +431,7 @@ export class WorkerPool {
     return this.snapshot(job);
   }
 
-  resume(ref: string, task: string): JobSnapshot {
+  resume(ref: string, task: string, overrides?: ResumeOptions): JobSnapshot {
     if (this.shuttingDown) throw new Error("dispatch worker pool is shutting down");
     const job = this.find(ref);
     if (!job.settled) throw new Error(`${job.id} is ${job.status}; steer it instead`);
@@ -446,10 +439,27 @@ export class WorkerPool {
     if (task.trim().length === 0) throw new Error("task must be a non-empty string");
     if (!existsSync(job.sessionPath)) throw new Error(`${job.id} has no session file at ${job.sessionPath}; nothing to resume`);
     if (job.workspaceRemoved) throw new Error(`${job.id}'s workspace was removed; start a new task`);
+    let timeoutSeconds = job.timeoutSeconds;
+    if (overrides?.timeoutSeconds !== undefined) {
+      if (!Number.isInteger(overrides.timeoutSeconds) || overrides.timeoutSeconds < 1 || overrides.timeoutSeconds > MAX_TASK_TIMEOUT_SECONDS) {
+        throw new Error(`timeoutSeconds must be an integer between 1 and ${MAX_TASK_TIMEOUT_SECONDS}`);
+      }
+      timeoutSeconds = overrides.timeoutSeconds;
+    }
+    if (overrides?.maxTurns !== undefined) {
+      if (!Number.isInteger(overrides.maxTurns) || overrides.maxTurns < 1) {
+        throw new Error("maxTurns must be a positive integer");
+      }
+      job.request = { ...job.request, maxTurns: overrides.maxTurns };
+    }
+    if (overrides?.model !== undefined) {
+      job.request = { ...job.request, model: overrides.model };
+    }
     const { promise, resolve } = Promise.withResolvers<void>();
     const startBoardSeq = jobRole(job.request) === "peer" ? this.options.boardSince(job.request.originSessionId) : undefined;
     Object.assign(job, {
-      isResume: true, startBoardSeq, task, status: "queued" as const, startedAt: undefined, deadlineAt: undefined, result: undefined, error: undefined, finishedAt: undefined, stoppedBy: undefined,
+      isResume: true, startBoardSeq, task, timeoutSeconds, phase: "queued" as const, status: "queued" as const,
+      startedAt: undefined, deadlineAt: undefined, result: undefined, error: undefined, finishedAt: undefined, stoppedBy: undefined,
       workerResult: undefined, termination: undefined, currentActivity: undefined, progressTurns: 0, stepsBase: job.steps,
       runUsage: undefined, diffStat: undefined, stderrTail: "", parked: false, finite: 0, settled: false,
       completion: promise, resolveCompletion: resolve,
@@ -467,15 +477,20 @@ export class WorkerPool {
   /** Stop a job (if active) and remove its isolated workspace unless that would lose work. */
   async cancel(ref: string, forceDirty = false): Promise<JobSnapshot> {
     const job = this.find(ref);
-    if (job.status === "queued") {
+    if (job.phase === "queued") {
       const index = this.queue.indexOf(job.id);
       if (index >= 0) this.queue.splice(index, 1);
+      job.phase = "settled";
       job.status = "cancelled";
       job.finishedAt = Date.now();
       this.finish(job);
-    } else if (!job.settled) {
+    } else if (job.phase === "preparing" || job.phase === "running" || job.phase === "stopping") {
+      job.phase = "stopping";
       job.termination ??= "cancelled";
       this.terminate(job, "cancelled");
+      await job.completion;
+    } else if (job.phase === "finalizing") {
+      // F23/F37: child already exited; wait for cleanup to finish without rewriting its outcome.
       await job.completion;
     }
     await this.releaseWorkspaceAsync(job, forceDirty);
@@ -504,7 +519,14 @@ export class WorkerPool {
   }
 
   killAllSync(): void {
-    for (const job of this.jobs.values()) if (job.process?.pid !== undefined) signalGroup(job.process, "SIGTERM");
+    for (const job of this.jobs.values()) {
+      if (job.process?.pid === undefined) continue;
+      const alreadySignalled = job.termination !== undefined;
+      terminateGroup(job.process.pid, {
+        signal: alreadySignalled ? "SIGKILL" : "SIGTERM",
+        fallbackKill: (sig) => { job.process?.kill(sig); },
+      });
+    }
   }
 
   /** Push a board message to every running peer in the same session (including sender for seq ack).
@@ -570,7 +592,7 @@ export class WorkerPool {
     return path;
   }
 
-  private spawnWorker(job: Job): Promise<{ code: number | null; error?: Error }> {
+  private spawnWorker(job: Job, onExit: () => void): Promise<{ code: number | null; error?: Error }> {
     const capsulePath = this.writeCapsule(job);
     const guard = prepareExecutionGuard(job.capsuleDir!, job.id, { ...process.env, PI_CODING_AGENT_DIR: this.options.agentDir });
     job.guard = guard;
@@ -578,14 +600,21 @@ export class WorkerPool {
       cwd: job.cwd, detached: process.platform !== "win32", env: { ...guard.env, [DISPATCH_DEPTH_ENV]: "1" }, stdio: ["pipe", "ignore", "pipe", "pipe"],
     });
     job.process = child;
+    if (job.phase === "preparing") job.phase = "running";
     child.stdin?.on("error", () => {});
     child.stderr?.on("data", (chunk: Buffer) => {
       job.stderrTail = `${job.stderrTail}${chunk.toString("utf8")}`.slice(-STDERR_TAIL_BYTES);
     });
     job.channel = new JsonlChannel<WorkerEvent, ParentCommand>(child.stdio[3] as Duplex, (event) => this.onEvent(job, event), () => {});
     const exit = Promise.withResolvers<{ code: number | null; error?: Error }>();
-    child.once("error", (error) => exit.resolve({ code: null, error }));
-    child.once("exit", (code) => exit.resolve({ code }));
+    child.once("error", (error) => {
+      onExit();
+      exit.resolve({ code: null, error });
+    });
+    child.once("exit", (code) => {
+      onExit();
+      exit.resolve({ code });
+    });
     return exit.promise;
   }
 
@@ -600,22 +629,45 @@ export class WorkerPool {
   }
 
   private async run(job: Job): Promise<void> {
+    job.phase = "preparing";
     job.status = "running";
     job.startedAt = Date.now();
     job.deadlineAt = job.startedAt + job.timeoutSeconds * 1000;
     job.run += 1;
     this.changed(job);
     let outcome: { code: number | null; error?: Error } = { code: null };
-    const timer = setTimeout(() => { job.termination ??= "timeout"; this.terminate(job, "timeout"); }, job.timeoutSeconds * 1000);
+    // Hard timeout safety net after the worker's own soft deadline stop (F07): give a short grace
+    // window past deadlineAt when the worker is still finalizing, unless timeoutSeconds is tiny.
+    const hardTimeoutMs = job.timeoutSeconds * 1000 + Math.min(2_000, Math.max(250, Math.floor(job.timeoutSeconds * 100)));
+    const timer = setTimeout(() => {
+      if (job.phase !== "preparing" && job.phase !== "running") return;
+      job.phase = "stopping";
+      job.termination ??= "timeout";
+      this.terminate(job, "timeout");
+    }, hardTimeoutMs);
+    timer.unref();
+    const currentPhase = (): JobPhase => job.phase;
+    const markFinalizing = () => {
+      clearTimeout(timer);
+      if (currentPhase() !== "settled") job.phase = "finalizing";
+    };
     try {
       if (await this.ensureWorkspace(job)) {
-        outcome = await this.spawnWorker(job);
-        await drainChannel(job.process?.stdio[3] as Duplex | undefined);
+        if (currentPhase() === "stopping") {
+          markFinalizing();
+        } else {
+          outcome = await this.spawnWorker(job, markFinalizing);
+          await drainChannel(job.process?.stdio[3] as Duplex | undefined);
+        }
+      } else {
+        markFinalizing();
       }
     } catch (error) {
+      markFinalizing();
       outcome = { code: null, error: error instanceof Error ? error : new Error(String(error)) };
     } finally {
       clearTimeout(timer);
+      if (currentPhase() !== "settled") job.phase = "finalizing";
       await this.cleanupRun(job);
       if (job.workspace === undefined) {
         job.workspaceSpec = undefined;
@@ -624,6 +676,7 @@ export class WorkerPool {
       }
       this.settle(job, outcome);
       job.finishedAt = Date.now();
+      job.phase = "settled";
       this.finish(job);
     }
   }
@@ -641,6 +694,11 @@ export class WorkerPool {
 
   private failure(job: Job, outcome: { code: number | null; error?: Error }): string | undefined {
     const rewrite = this.options.rewriteOutputText;
+    // F07/F23: if the worker already delivered a clean ok result (including partial timeout output)
+    // and exited 0, never discard it in favor of a late timeout/cancel error.
+    if (job.workerResult?.ok === true && outcome.code === 0 && job.channel?.protocolError === undefined) {
+      return undefined;
+    }
     if (job.termination === "timeout") return `task timed out after ${job.timeoutSeconds}s`;
     if (outcome.error !== undefined) return `failed to start worker: ${outcome.error.message}`;
     const protocolError = job.channel?.protocolError;
@@ -659,7 +717,8 @@ export class WorkerPool {
     job.stoppedBy = result?.stopped;
     job.parked = false;
     job.finite = 0;
-    if (job.termination === "cancelled") {
+    const hasCleanResult = result?.ok === true && outcome.code === 0 && job.channel?.protocolError === undefined;
+    if (job.termination === "cancelled" && !hasCleanResult) {
       job.status = "cancelled";
     } else {
       const error = this.failure(job, outcome);
@@ -734,17 +793,16 @@ export class WorkerPool {
 
   private terminate(job: Job, cause: "cancelled" | "timeout"): void {
     const child = job.process;
-    if (job.settled || child === undefined) return;
+    if (job.settled || job.phase === "finalizing" || child === undefined || child.pid === undefined) return;
     job.termination ??= cause;
     job.channel?.send({ type: "abort" });
     if (job.guard !== undefined) snapshotDescendantPgids(child.pid, job.guard);
-    signalGroup(child, "SIGTERM");
-    const timer = setTimeout(() => {
-      if (job.settled || job.process !== child) return;
-      if (job.guard !== undefined) snapshotDescendantPgids(child.pid, job.guard);
-      signalGroup(child, "SIGKILL");
-    }, this.killGraceMs);
-    timer.unref();
+    terminateGroup(child.pid, {
+      graceMs: this.killGraceMs,
+      alive: () => !job.settled && job.process === child,
+      beforeKill: () => { if (job.guard !== undefined) snapshotDescendantPgids(child.pid, job.guard); },
+      fallbackKill: (sig) => { child.kill(sig); },
+    });
   }
 
   snapshot(job: Job): JobSnapshot {
@@ -760,11 +818,6 @@ export class WorkerPool {
         originSessionId: job.request.originSessionId, workspace: workspaceView(job),
       }),
     };
-  }
-
-  /** Whether `ref` names an active job's finite work (any live job is finite for the drain). */
-  activeFinite(): boolean {
-    return [...this.jobs.values()].some((job) => !job.settled);
   }
 
   provider(): DispatchItemProvider {
@@ -797,15 +850,6 @@ function workspaceView(job: Job): JobSnapshot["workspace"] {
     return { mode: job.workspaceSpec.mode, path: plannedWorkspaceRoot(job.workspaceSpec), ...(job.workspaceRemoved ? { removed: true } : {}) };
   }
   return undefined;
-}
-
-function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
-  try {
-    if (process.platform !== "win32" && child.pid !== undefined) process.kill(-child.pid, signal);
-    else child.kill(signal);
-  } catch {
-    // Already gone.
-  }
 }
 
 async function raceWait(target: Promise<unknown>, signal: AbortSignal | undefined, timeoutMs: number | undefined): Promise<void> {
