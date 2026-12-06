@@ -261,32 +261,27 @@ function apiStreams(api: Api): ProviderStreams {
   return streams[protocol];
 }
 
+function mergeKnownMagpieModel(model: Model<Api>, known: Model<Api>): Model<Api> {
+  const compat = known.compat || model.compat
+    ? { ...(known.compat as Record<string, unknown> | undefined), ...(model.compat as Record<string, unknown> | undefined) }
+    : undefined;
+  return {
+    ...known,
+    ...model,
+    api: known.api,
+    baseUrl: known.baseUrl,
+    reasoning: model.reasoning || known.reasoning,
+    ...(model.thinkingLevelMap === undefined && known.thinkingLevelMap !== undefined ? { thinkingLevelMap: known.thinkingLevelMap } : {}),
+    ...(model.promptCache === undefined && known.promptCache !== undefined ? { promptCache: known.promptCache } : {}),
+    ...(compat !== undefined ? { compat } : {}),
+  };
+}
+
 /** Keeps each Magpie model on its catalog protocol and endpoint even when a legacy models.json
  * overlays a single top-level baseUrl (/v1) or api (openai-completions) onto the provider. */
 export function resolveMagpieModel(model: Model<Api>, catalog: readonly Model<Api>[], baseUrl: string): Model<Api> {
   const known = catalog.find((entry) => entry.id === model.id);
-  if (known) {
-    const compat = known.compat || model.compat
-      ? {
-          ...(known.compat as Record<string, unknown> | undefined),
-          ...(model.compat as Record<string, unknown> | undefined),
-        }
-      : undefined;
-    return {
-      ...known,
-      ...model,
-      api: known.api,
-      baseUrl: known.baseUrl,
-      reasoning: model.reasoning || known.reasoning,
-      ...(known.thinkingLevelMap !== undefined && model.thinkingLevelMap === undefined
-        ? { thinkingLevelMap: known.thinkingLevelMap }
-        : {}),
-      ...(known.promptCache !== undefined && model.promptCache === undefined
-        ? { promptCache: known.promptCache }
-        : {}),
-      ...(compat !== undefined ? { compat } : {}),
-    };
-  }
+  if (known) return mergeKnownMagpieModel(model, known);
   const inferred = protocolFor({ id: model.id });
   const current = apiProtocol(model.api);
   const protocol = current === undefined || (current === "openai" && inferred !== "openai") ? inferred : current;

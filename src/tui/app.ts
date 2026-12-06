@@ -706,52 +706,45 @@ export async function runTuiApp(options: TuiAppOptions): Promise<number> {
       return fatal("Failed to fork session", error);
     }
   };
-  runtime.switchSession = async (sessionPath, switchOptions) => {
+  async function attemptReplacement<T extends { cancelled: boolean }>(
+    prefix: string,
+    action: () => Promise<T>,
+  ): Promise<T | { cancelled: true }> {
     try {
-      const run = await withSessionReplacement(() => originalSwitchSession(sessionPath, switchOptions));
-      return run.ok ? run.value : { cancelled: true };
+      const result = await withSessionReplacement(action);
+      return result.ok ? result.value : { cancelled: true };
     } catch (error) {
-      // Thrown by assertSessionCwdExists before any teardown (agent-session-runtime.js): the
-      // current session is untouched, so this offers a retry instead of treating it as fatal (Pi's
-      // handleResumeSession, interactive-mode.js ~4658-4691).
+      if (!teardownStarted) throw error;
+      return fatal(prefix, error);
+    }
+  }
+  async function runSessionReplacementWithMissingCwdRetry<T extends { cancelled: boolean }>(
+    prefix: string,
+    run: (cwdOverride?: string) => Promise<T>,
+    allowPreTeardownError?: (error: unknown) => boolean,
+  ): Promise<T | { cancelled: true }> {
+    try {
+      return await attemptReplacement(prefix, () => run(undefined));
+    } catch (error) {
+      if (allowPreTeardownError?.(error) === true) throw error;
       const issue = missingSessionCwdIssue(error);
-      if (issue === undefined) {
-        if (!teardownStarted) throw error;
-        return fatal("Failed to switch session", error);
-      }
+      if (issue === undefined) throw error;
       const selectedCwd = await confirmMissingSessionCwd(commandHost, issue);
       if (selectedCwd === undefined) return { cancelled: true };
-      try {
-        const retry = await withSessionReplacement(() => originalSwitchSession(sessionPath, { ...switchOptions, cwdOverride: selectedCwd }));
-        return retry.ok ? retry.value : { cancelled: true };
-      } catch (retryError) {
-        if (!teardownStarted) throw retryError;
-        return fatal("Failed to switch session", retryError);
-      }
+      return attemptReplacement(prefix, () => run(selectedCwd));
     }
-  };
-  runtime.importFromJsonl = async (inputPath, cwdOverride) => {
-    try {
-      const run = await withSessionReplacement(() => originalImportFromJsonl(inputPath, cwdOverride));
-      return run.ok ? run.value : { cancelled: true };
-    } catch (error) {
-      if (error instanceof Error && error.name === "SessionImportFileNotFoundError") throw error;
-      const issue = missingSessionCwdIssue(error);
-      if (issue === undefined) {
-        if (!teardownStarted) throw error;
-        return fatal("Failed to import session", error);
-      }
-      const selectedCwd = await confirmMissingSessionCwd(commandHost, issue);
-      if (selectedCwd === undefined) return { cancelled: true };
-      try {
-        const retry = await withSessionReplacement(() => originalImportFromJsonl(inputPath, selectedCwd));
-        return retry.ok ? retry.value : { cancelled: true };
-      } catch (retryError) {
-        if (!teardownStarted) throw retryError;
-        return fatal("Failed to import session", retryError);
-      }
-    }
-  };
+  }
+  runtime.switchSession = (sessionPath, switchOptions) =>
+    runSessionReplacementWithMissingCwdRetry(
+      "Failed to switch session",
+      (cwdOverride) => originalSwitchSession(sessionPath, cwdOverride === undefined ? switchOptions : { ...switchOptions, cwdOverride }),
+    );
+  runtime.importFromJsonl = (inputPath, cwdOverride) =>
+    runSessionReplacementWithMissingCwdRetry(
+      "Failed to import session",
+      (override) => originalImportFromJsonl(inputPath, override ?? cwdOverride),
+      (error) => error instanceof Error && error.name === "SessionImportFileNotFoundError",
+    );
 
   // ── session binding (also after /new, /resume, /reload) ───────────────────
   let unsubscribe: (() => void) | undefined;

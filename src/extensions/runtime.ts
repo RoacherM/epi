@@ -306,6 +306,25 @@ function createSystemPromptExtension(
         frozenMcpServers = undefined;
         lastDeliveredMcpServers = undefined;
       };
+      const stabilizeMcpSection = (options: Parameters<typeof renderPacoBasePrompt>[0]) => {
+        const currentMcp = options.sections?.mcp_servers;
+        if (frozenMcpServers === undefined) {
+          frozenMcpServers = currentMcp ?? null;
+          lastDeliveredMcpServers = currentMcp;
+          return { renderOptions: options, mcpUpdateMessage: undefined };
+        }
+        if (currentMcp === (frozenMcpServers ?? undefined)) {
+          return { renderOptions: options, mcpUpdateMessage: undefined };
+        }
+        const nextSections = { ...options.sections };
+        if (frozenMcpServers === null) delete nextSections.mcp_servers;
+        else nextSections.mcp_servers = frozenMcpServers;
+        const mcpUpdateMessage = currentMcp && currentMcp !== lastDeliveredMcpServers
+          ? { customType: "paco-mcp-servers-update", content: `<mcp_servers>\n${currentMcp}\n</mcp_servers>`, display: false as const }
+          : undefined;
+        if (mcpUpdateMessage !== undefined) lastDeliveredMcpServers = currentMcp;
+        return { renderOptions: { ...options, sections: nextSections }, mcpUpdateMessage };
+      };
       onSessionReset(resetFrozenMcp);
       pi.on("session_compact", resetFrozenMcp);
       pi.on("before_agent_start", (event, ctx) => {
@@ -314,26 +333,7 @@ function createSystemPromptExtension(
         const audience: PacoPromptAudience = role === "subagent"
           ? "subagent"
           : ctx?.mode === "print" || ctx?.mode === "json" ? "headless-root" : "interactive-root";
-        const currentMcp = event.systemPromptOptions.sections?.mcp_servers;
-        let renderOptions = event.systemPromptOptions;
-        let mcpUpdateMessage: { customType: string; content: string; display: false } | undefined;
-        if (frozenMcpServers === undefined) {
-          frozenMcpServers = currentMcp ?? null;
-          lastDeliveredMcpServers = currentMcp;
-        } else if (currentMcp !== (frozenMcpServers ?? undefined)) {
-          const nextSections = { ...event.systemPromptOptions.sections };
-          if (frozenMcpServers === null) delete nextSections.mcp_servers;
-          else nextSections.mcp_servers = frozenMcpServers;
-          renderOptions = { ...event.systemPromptOptions, sections: nextSections };
-          if (currentMcp && currentMcp !== lastDeliveredMcpServers) {
-            lastDeliveredMcpServers = currentMcp;
-            mcpUpdateMessage = {
-              customType: "paco-mcp-servers-update",
-              content: `<mcp_servers>\n${currentMcp}\n</mcp_servers>`,
-              display: false,
-            };
-          }
-        }
+        const { renderOptions, mcpUpdateMessage } = stabilizeMcpSection(event.systemPromptOptions);
         const promptParts = [renderPacoBasePrompt(renderOptions)];
         if (assembly.rulesText.length > 0) promptParts.push(assembly.rulesText);
         promptParts.push(renderPacoRuntimePrompt(identity, loadedSkills, audience));

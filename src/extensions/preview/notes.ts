@@ -152,38 +152,8 @@ export class ReviewNoteStore {
     for (const note of this.notes) {
       if (note.state === "delivered") continue;
       if (loadedSources !== undefined && !loadedSources.has(note.source)) continue;
-      const file = files.find((candidate) => candidate.source === note.source && candidate.path === note.path)
-        ?? files.find((candidate) => candidate.source === note.source && note.oldPath !== undefined && candidate.path === note.oldPath);
-      if (file === undefined) {
-        note.state = "stale";
-        stale += 1;
-        continue;
-      }
-      // The stored range must match the quote's own line count, or the anchor cannot be trusted
-      // even while the version is unchanged.
-      if (note.quote.split("\n").length !== note.endLine - note.startLine + 1) {
-        note.state = "stale";
-        stale += 1;
-        continue;
-      }
-      // Same version on both sides: the note is safe as it stands.
-      if (file.oldHash === note.oldHash && file.newHash === note.newHash) {
-        if (note.state === "stale") note.state = "draft";
-        kept += 1;
-        continue;
-      }
-      const relocated = relocate(note, file);
-      if (relocated === undefined) {
-        note.state = "stale";
-        stale += 1;
-      } else {
-        note.startLine = relocated.startLine;
-        note.endLine = relocated.endLine;
-        note.oldHash = file.oldHash;
-        note.newHash = file.newHash;
-        note.state = "draft";
-        kept += 1;
-      }
+      if (recheckOneNote(note, files)) kept += 1;
+      else stale += 1;
     }
     return { kept, stale };
   }
@@ -201,6 +171,30 @@ export class ReviewNoteStore {
     }
     return lines.join("\n");
   }
+}
+
+function recheckOneNote(note: ReviewNote, files: readonly ReviewFile[]): boolean {
+  const file = files.find((candidate) => candidate.source === note.source && candidate.path === note.path)
+    ?? files.find((candidate) => candidate.source === note.source && note.oldPath !== undefined && candidate.path === note.oldPath);
+  if (file === undefined || note.quote.split("\n").length !== note.endLine - note.startLine + 1) {
+    note.state = "stale";
+    return false;
+  }
+  if (file.oldHash === note.oldHash && file.newHash === note.newHash) {
+    if (note.state === "stale") note.state = "draft";
+    return true;
+  }
+  const relocated = relocate(note, file);
+  if (relocated === undefined) {
+    note.state = "stale";
+    return false;
+  }
+  note.startLine = relocated.startLine;
+  note.endLine = relocated.endLine;
+  note.oldHash = file.oldHash;
+  note.newHash = file.newHash;
+  note.state = "draft";
+  return true;
 }
 
 function relocate(note: ReviewNote, file: ReviewFile): { startLine: number; endLine: number } | undefined {

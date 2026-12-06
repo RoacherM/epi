@@ -54,6 +54,62 @@ function unsupported(surface: HostSurface, member: string): void {
   surface.notify(`An extension called ui.${member}, which Paco TUI v2 does not support yet.`, "warning");
 }
 
+function runCustomComponent<T>(
+  surface: HostSurface,
+  activeCustom: Set<() => void>,
+  factory: Parameters<ExtensionUIContext["custom"]>[0],
+  options: Parameters<ExtensionUIContext["custom"]>[1],
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let finished = false;
+    let finish: (() => void) | undefined;
+    let mounted: Component | undefined;
+    const cleanup = () => {
+      activeCustom.delete(forceClose);
+      finish?.();
+      finish = undefined;
+      disposeComponent(mounted);
+      mounted = undefined;
+    };
+    const complete = (result: unknown) => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      resolve(result as T);
+    };
+    const fail = (error: unknown) => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      reject(error);
+    };
+    const forceClose = () => complete(undefined);
+    activeCustom.add(forceClose);
+    let component: Component | Promise<Component>;
+    try {
+      component = factory(surface.tui, surface.theme, piTui.getKeybindings() as never, complete);
+    } catch (error) {
+      fail(error);
+      return;
+    }
+    void Promise.resolve(component).then((resolved) => {
+      if (finished) {
+        disposeComponent(resolved);
+        return;
+      }
+      mounted = resolved;
+      if (options?.overlay) {
+        const overlayOptions = typeof options.overlayOptions === "function" ? options.overlayOptions() : options.overlayOptions;
+        const handle = surface.tui.showOverlay(resolved, overlayOptions);
+        options.onHandle?.(handle);
+        finish = () => handle.hide();
+      } else {
+        finish = surface.takeEditorSlot(resolved, undefined, forceClose);
+      }
+    }, fail);
+  });
+}
+
 export function createExtensionUIContext(surface: HostSurface): PacoExtensionUIContext {
   const inputDisposers = new Set<() => void>();
   const activeCustom = new Set<() => void>();
@@ -81,13 +137,9 @@ export function createExtensionUIContext(surface: HostSurface): PacoExtensionUIC
     setHiddenThinkingLabel: () => unsupported(surface, "setHiddenThinkingLabel"),
     setWidget: ((key: string, content: unknown, options?: { placement?: "aboveEditor" | "belowEditor" }) => {
       const placement = options?.placement ?? "aboveEditor";
-      if (content === undefined) {
-        surface.setWidget(key, undefined, placement);
-      } else if (Array.isArray(content)) {
-        surface.setWidget(key, new piTui.Text(content.join("\n"), 1, 0), placement);
-      } else {
-        surface.setWidget(key, (content as (tui: TUI, theme: Theme) => Component)(surface.tui, surface.theme), placement);
-      }
+      if (content === undefined) surface.setWidget(key, undefined, placement);
+      else if (Array.isArray(content)) surface.setWidget(key, new piTui.Text(content.join("\n"), 1, 0), placement);
+      else surface.setWidget(key, (content as (tui: TUI, theme: Theme) => Component)(surface.tui, surface.theme), placement);
     }) as ExtensionUIContext["setWidget"],
     setFooter: (factory) => {
       surface.setFooter(factory === undefined ? undefined : factory(surface.tui, surface.theme, {
@@ -99,56 +151,7 @@ export function createExtensionUIContext(surface: HostSurface): PacoExtensionUIC
     },
     setHeader: (factory) => surface.setHeader(factory === undefined ? undefined : factory(surface.tui, surface.theme)),
     setTitle: (title) => surface.setTitle(title),
-    custom: (factory, options) =>
-      new Promise((resolve, reject) => {
-        let finished = false;
-        let finish: (() => void) | undefined;
-        let mounted: Component | undefined;
-        const cleanup = () => {
-          activeCustom.delete(forceClose);
-          finish?.();
-          finish = undefined;
-          disposeComponent(mounted);
-          mounted = undefined;
-        };
-        const complete = (result: unknown) => {
-          if (finished) return;
-          finished = true;
-          cleanup();
-          resolve(result as never);
-        };
-        const fail = (error: unknown) => {
-          if (finished) return;
-          finished = true;
-          cleanup();
-          reject(error);
-        };
-        const forceClose = () => complete(undefined);
-        activeCustom.add(forceClose);
-        let component: Component | Promise<Component>;
-        try {
-          component = factory(surface.tui, surface.theme, piTui.getKeybindings() as never, complete);
-        } catch (error) {
-          fail(error);
-          return;
-        }
-        void Promise.resolve(component).then((resolved) => {
-          // done() or reset() may run before the component is mounted; mounting it then would wedge the editor slot.
-          if (finished) {
-            disposeComponent(resolved);
-            return;
-          }
-          mounted = resolved;
-          if (options?.overlay) {
-            const overlayOptions = typeof options.overlayOptions === "function" ? options.overlayOptions() : options.overlayOptions;
-            const handle = surface.tui.showOverlay(resolved, overlayOptions);
-            options.onHandle?.(handle);
-            finish = () => handle.hide();
-          } else {
-            finish = surface.takeEditorSlot(resolved, undefined, forceClose);
-          }
-        }, fail);
-      }),
+    custom: (factory, options) => runCustomComponent(surface, activeCustom, factory, options),
     reset: () => {
       for (const dispose of [...inputDisposers]) dispose();
       for (const close of [...activeCustom]) close();

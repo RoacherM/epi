@@ -190,31 +190,43 @@ function readOperator(src: string, idx: number): { sep: string; step: number } |
   return prev === ">" || prev === "<" || next === ">" ? undefined : { sep: "&", step: 1 };
 }
 
+function stepArithOrParam(src: string, i: number, st: LexerState): number | undefined {
+  const pair = src.slice(i, i + 2);
+  if (st.arithDepth > 0) {
+    if (pair === "((" || pair === "))") { st.arithDepth += pair === "((" ? 1 : -1; st.cur += pair; return i + 2; }
+    st.cur += src[i]!;
+    return i + 1;
+  }
+  if (st.paramDepth > 0) {
+    if (pair === "${") { st.paramDepth += 1; st.cur += pair; return i + 2; }
+    if (src[i] === "}") st.paramDepth -= 1;
+    st.cur += src[i]!;
+    return i + 1;
+  }
+  return undefined;
+}
+
+function stepNestedExpansion(src: string, i: number, st: LexerState): number | undefined {
+  const arithOrParam = stepArithOrParam(src, i, st);
+  if (arithOrParam !== undefined) return arithOrParam;
+  if (st.substDepth === 0) return undefined;
+  const ch = src[i]!;
+  st.substDepth += ch === "(" ? 1 : ch === ")" ? -1 : 0;
+  st.cur += ch;
+  return i + 1;
+}
+
 function stepQuotedOrSubst(src: string, i: number, st: LexerState): number | undefined {
   const ch = src[i]!;
   if (ch === "\\" && st.quote !== "'") { st.cur += src.slice(i, i + 2); return i + 2; }
   if (st.quote !== null) { if (ch === st.quote) st.quote = null; st.cur += ch; return i + 1; }
   if (ch === "'" || ch === '"') { st.quote = ch; st.cur += ch; return i + 1; }
-  if (st.arithDepth > 0) {
-    if (ch === "(" && src[i + 1] === "(") { st.arithDepth += 1; st.cur += "(("; return i + 2; }
-    if (ch === ")" && src[i + 1] === ")") { st.arithDepth -= 1; st.cur += "))"; return i + 2; }
-    st.cur += ch;
-    return i + 1;
-  }
-  if (st.paramDepth > 0) {
-    if (ch === "$" && src[i + 1] === "{") { st.paramDepth += 1; st.cur += "${"; return i + 2; }
-    if (ch === "}") st.paramDepth -= 1;
-    st.cur += ch;
-    return i + 1;
-  }
-  if (st.substDepth > 0) {
-    st.substDepth += ch === "(" ? 1 : ch === ")" ? -1 : 0;
-    st.cur += ch;
-    return i + 1;
-  }
-  if (ch === "$" && src[i + 1] === "(") { st.substDepth += 1; st.cur += "$("; return i + 2; }
-  if (ch === "(" && src[i + 1] === "(") { st.arithDepth += 1; st.cur += "(("; return i + 2; }
-  if (ch === "$" && src[i + 1] === "{") { st.paramDepth += 1; st.cur += "${"; return i + 2; }
+  const nested = stepNestedExpansion(src, i, st);
+  if (nested !== undefined) return nested;
+  const pair = src.slice(i, i + 2);
+  if (pair === "$(") { st.substDepth += 1; st.cur += pair; return i + 2; }
+  if (pair === "((") { st.arithDepth += 1; st.cur += pair; return i + 2; }
+  if (pair === "${") { st.paramDepth += 1; st.cur += pair; return i + 2; }
   return undefined;
 }
 
@@ -308,22 +320,31 @@ function parseDurationTokenSec(arg: string | undefined): number {
   return Number(match[1]) * (mult[(match[2] ?? "s").toLowerCase()] ?? 1);
 }
 
+function unwrapOneUtility(cur: string[]): { next: string[]; timeoutSec?: number } | undefined {
+  const bin = basename(cur[0]!);
+  if (bin === "timeout" || bin === "gtimeout") {
+    const durIdx = advanceFlaggedPrefix(cur, 0, TIMEOUT_VALUE_FLAGS, false);
+    const dur = parseDurationTokenSec(cur[durIdx]);
+    const next = stripEnvAndCommandPrefixes(cur.slice(durIdx + 1));
+    return Number.isFinite(dur) ? { next, timeoutSec: dur } : { next };
+  }
+  const wrapperFlags = WRAPPER_FLAGS_BY_BIN.get(bin);
+  if (wrapperFlags === undefined) return undefined;
+  const nextIdx = advanceFlaggedPrefix(cur, 0, wrapperFlags, false);
+  if (bin === "unbuffer" && nextIdx >= cur.length) return undefined;
+  return { next: stripEnvAndCommandPrefixes(cur.slice(nextIdx)) };
+}
+
 function unwrapUtilityWrappers(argv: string[]): { argv: string[]; wrapperTimeoutSec: number | undefined } {
   let cur = stripEnvAndCommandPrefixes(argv);
   let wrapperTimeoutSec: number | undefined;
   while (cur.length > 0) {
-    const bin = basename(cur[0]!);
-    const wrapperFlags = WRAPPER_FLAGS_BY_BIN.get(bin);
-    if (bin === "timeout" || bin === "gtimeout") {
-      const durIdx = advanceFlaggedPrefix(cur, 0, TIMEOUT_VALUE_FLAGS, false);
-      const dur = parseDurationTokenSec(cur[durIdx]);
-      if (Number.isFinite(dur)) wrapperTimeoutSec = wrapperTimeoutSec === undefined ? dur : Math.min(wrapperTimeoutSec, dur);
-      cur = stripEnvAndCommandPrefixes(cur.slice(durIdx + 1));
-    } else if (wrapperFlags !== undefined) {
-      const nextIdx = advanceFlaggedPrefix(cur, 0, wrapperFlags, false);
-      if (bin === "unbuffer" && nextIdx >= cur.length) break;
-      cur = stripEnvAndCommandPrefixes(cur.slice(nextIdx));
-    } else break;
+    const unwrapped = unwrapOneUtility(cur);
+    if (unwrapped === undefined) break;
+    if (unwrapped.timeoutSec !== undefined) {
+      wrapperTimeoutSec = wrapperTimeoutSec === undefined ? unwrapped.timeoutSec : Math.min(wrapperTimeoutSec, unwrapped.timeoutSec);
+    }
+    cur = unwrapped.next;
   }
   return { argv: cur, wrapperTimeoutSec };
 }

@@ -508,36 +508,11 @@ export class HooksRuntime {
     }
   }
 
-  private async executeCommand(
-    handler: Extract<HookHandler, { type: "command" }>,
-    payload: HookPayload,
-    cwd: string,
-    signal: AbortSignal,
-  ): Promise<string> {
-    if (signal.aborted) {
-      throw new Error("hook command was cancelled");
-    }
-    const input = serializePayload(payload);
-    const child = spawn(handler.command, handler.args, {
-      cwd: handler.cwd ?? cwd,
-      env: { ...process.env, ...(handler.env ?? {}) },
-      shell: false,
-      detached: process.platform !== "win32",
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    const { promise: exited, resolve: resolveExit } = Promise.withResolvers<{
-      code: number | null;
-      error?: Error;
-    }>();
-    let spawnError: Error | undefined;
-    let settled = false;
-    let exitDrainTimer: ReturnType<typeof setTimeout> | undefined;
-    const settle = (code: number | null) => {
-      if (settled) return;
-      settled = true;
-      if (exitDrainTimer !== undefined) clearTimeout(exitDrainTimer);
-      resolveExit({ code, ...(spawnError === undefined ? {} : { error: spawnError }) });
-    };
+  private attachCommandStreams(child: ChildProcessWithoutNullStreams): {
+    output: Buffer[];
+    getOutputBytes: () => number;
+    getStderrTail: () => string;
+  } {
     let outputBytes = 0;
     const output: Buffer[] = [];
     child.stdout.on("data", (chunk: Buffer) => {
@@ -548,12 +523,8 @@ export class HooksRuntime {
       }
       output.push(chunk);
     });
-    // Bounded TAIL (last MAX_HOOK_ERROR_TAIL_BYTES, not first) for a non-zero exit's error message
-    // -- not the decision channel (stdout is). The real error is usually the last thing a failing
-    // command prints, so keeping only the earliest bytes would drop it behind any earlier output.
+    // Bounded TAIL (last MAX_HOOK_ERROR_TAIL_BYTES, not first) for a non-zero exit's error message.
     let stderrTail = Buffer.alloc(0);
-    // After a cut, the tail may start inside a multi-byte UTF-8 character; skip its leftover
-    // continuation bytes (0b10xxxxxx, at most 3) so the message doesn't start with U+FFFD.
     let stderrTailCutBytes = 0;
     child.stderr.on("data", (chunk: Buffer) => {
       stderrTail = Buffer.concat([stderrTail, chunk]);
@@ -565,48 +536,63 @@ export class HooksRuntime {
         }
       }
     });
-    child.once("error", (error) => {
-      spawnError = error;
+    return {
+      output,
+      getOutputBytes: () => outputBytes,
+      getStderrTail: () => stderrTail.subarray(stderrTailCutBytes).toString("utf8").trim(),
+    };
+  }
+
+  private async executeCommand(
+    handler: Extract<HookHandler, { type: "command" }>,
+    payload: HookPayload,
+    cwd: string,
+    signal: AbortSignal,
+  ): Promise<string> {
+    if (signal.aborted) throw new Error("hook command was cancelled");
+    const input = serializePayload(payload);
+    const child = spawn(handler.command, handler.args, {
+      cwd: handler.cwd ?? cwd,
+      env: { ...process.env, ...(handler.env ?? {}) },
+      shell: false,
+      detached: process.platform !== "win32",
+      stdio: ["pipe", "pipe", "pipe"],
     });
+    const { promise: exited, resolve: resolveExit } = Promise.withResolvers<{ code: number | null; error?: Error }>();
+    let spawnError: Error | undefined;
+    let settled = false;
+    let exitDrainTimer: ReturnType<typeof setTimeout> | undefined;
+    const settle = (code: number | null) => {
+      if (settled) return;
+      settled = true;
+      if (exitDrainTimer !== undefined) clearTimeout(exitDrainTimer);
+      resolveExit({ code, ...(spawnError === undefined ? {} : { error: spawnError }) });
+    };
+    const streams = this.attachCommandStreams(child);
+    child.once("error", (error) => { spawnError = error; });
     child.once("exit", (code) => {
-      // Allow a short drain for buffered stdout/stderr chunks, then settle even if a background
-      // grandchild inherited the pipe file descriptors (F24).
-      exitDrainTimer = setTimeout(() => {
-        child.stdout.destroy();
-        child.stderr.destroy();
-        settle(code);
-      }, 50);
+      // Allow a short drain for buffered chunks, then settle even if a grandchild holds the pipe open (F24).
+      exitDrainTimer = setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); settle(code); }, 50);
       exitDrainTimer.unref();
     });
-    child.once("close", (code) => {
-      settle(code);
-    });
+    child.once("close", (code) => settle(code));
     const abort = () => terminateProcess(child);
     signal.addEventListener("abort", abort, { once: true });
     child.stdin.on("error", () => undefined);
     child.stdin.end(input);
     try {
       const result = await exited;
-      if (signal.aborted) {
-        throw new Error("hook command was cancelled");
-      }
-      if (outputBytes > MAX_HOOK_OUTPUT_BYTES) {
-        throw new Error(`hook command output exceeds ${MAX_HOOK_OUTPUT_BYTES} bytes`);
-      }
+      if (signal.aborted) throw new Error("hook command was cancelled");
+      const outputBytes = streams.getOutputBytes();
+      if (outputBytes > MAX_HOOK_OUTPUT_BYTES) throw new Error(`hook command output exceeds ${MAX_HOOK_OUTPUT_BYTES} bytes`);
       if (result.error !== undefined) {
-        throw new Error(
-          `hook command could not be started: ${handler.command} (cwd ${handler.cwd ?? cwd}): ${result.error.message}`,
-        );
+        throw new Error(`hook command could not be started: ${handler.command} (cwd ${handler.cwd ?? cwd}): ${result.error.message}`);
       }
       if (result.code !== 0) {
-        const tail = stderrTail.subarray(stderrTailCutBytes).toString("utf8").trim();
-        throw new Error(
-          tail.length > 0
-            ? `hook command exited with code ${result.code}: ${handler.command}: ${tail}`
-            : `hook command exited with code ${result.code}: ${handler.command}`,
-        );
+        const tail = streams.getStderrTail();
+        throw new Error(tail.length > 0 ? `hook command exited with code ${result.code}: ${handler.command}: ${tail}` : `hook command exited with code ${result.code}: ${handler.command}`);
       }
-      return Buffer.concat(output, outputBytes).toString("utf8");
+      return Buffer.concat(streams.output, outputBytes).toString("utf8");
     } finally {
       signal.removeEventListener("abort", abort);
     }

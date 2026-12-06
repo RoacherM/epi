@@ -264,6 +264,24 @@ const SUBCOMMAND_PREFIX_FLAGS = new Set([
   "--offline",
 ]);
 
+function trustOverrideFlags(override: boolean | undefined): string[] {
+  if (override === true) return ["--approve"];
+  if (override === false) return ["--no-approve"];
+  return [];
+}
+
+function normalizeMcpSubcommandArgv(
+  override: boolean | undefined,
+  withoutOffline: readonly string[],
+  rest: readonly string[],
+): string[] {
+  if (rest.length === 0 || rest.includes("-h") || rest.includes("--help")) {
+    return [...rest];
+  }
+  const effective = withoutOffline.includes("--no-project") ? ["--no-approve"] : trustOverrideFlags(override);
+  return [rest[0]!, ...effective, ...rest.slice(1)];
+}
+
 function normalizeSubcommandArgv(
   subcommand: string,
   prefix: readonly string[],
@@ -272,20 +290,14 @@ function normalizeSubcommandArgv(
   const { override, rest: withoutTrust } = parseTrustFlags(prefix);
   const offline = withoutTrust.includes("--offline");
   const withoutOffline = withoutTrust.filter((flag) => flag !== "--offline");
-  const forwardOffline = offline && subcommand === "install" ? ["--offline"] : [];
   if (subcommand === "update" || subcommand === "auth") {
     return { argv: [...rest], offline };
   }
   if (subcommand === "mcp") {
-    if (rest.length === 0 || rest.includes("-h") || rest.includes("--help")) {
-      return { argv: [...rest], offline };
-    }
-    const noProject = withoutOffline.includes("--no-project");
-    const effective = noProject ? ["--no-approve"] : override === true ? ["--approve"] : override === false ? ["--no-approve"] : [];
-    return { argv: [rest[0]!, ...effective, ...rest.slice(1)], offline };
+    return { argv: normalizeMcpSubcommandArgv(override, withoutOffline, rest), offline };
   }
-  const trustFlags = override === true ? ["--approve"] : override === false ? ["--no-approve"] : [];
-  return { argv: [...trustFlags, ...withoutOffline, ...forwardOffline, ...rest], offline };
+  const forwardOffline = offline && subcommand === "install" ? ["--offline"] : [];
+  return { argv: [...trustOverrideFlags(override), ...withoutOffline, ...forwardOffline, ...rest], offline };
 }
 
 function matchSubcommand(argv: readonly string[]): { subcommand: string; subcommandArgv: string[]; offline: boolean } | undefined {

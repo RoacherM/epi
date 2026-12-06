@@ -490,19 +490,22 @@ export class DispatchRuntime {
   /** Remove stale worker session logs and session boards past 7-day retention (F39). */
   private pruneOldStateFiles(): void {
     const cutoff = Date.now() - STATE_RETENTION_MS;
-    const activeSessions = new Set((this.pool?.list() ?? []).map((job) => job.sessionPath));
-    const currentBoard = this.board?.path;
+    const keep = new Set((this.pool?.list() ?? []).map((job) => job.sessionPath));
+    if (this.board?.path !== undefined) keep.add(this.board.path);
     for (const sub of ["sessions", "boards"] as const) {
-      const dir = join(this.stateDir(), sub);
-      if (!existsSync(dir)) continue;
-      for (const name of readdirSync(dir)) {
-        if (!name.endsWith(".jsonl")) continue;
-        const full = join(dir, name);
-        if (activeSessions.has(full) || full === currentBoard) continue;
-        try {
-          if (statSync(full).mtimeMs < cutoff) unlinkSync(full);
-        } catch { /* raced or vanished */ }
-      }
+      this.pruneJsonlDir(join(this.stateDir(), sub), cutoff, keep);
+    }
+  }
+
+  private pruneJsonlDir(dir: string, cutoff: number, keep: ReadonlySet<string>): void {
+    if (!existsSync(dir)) return;
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith(".jsonl")) continue;
+      const full = join(dir, name);
+      if (keep.has(full)) continue;
+      try {
+        if (statSync(full).mtimeMs < cutoff) unlinkSync(full);
+      } catch { /* raced or vanished */ }
     }
   }
 

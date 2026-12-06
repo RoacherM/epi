@@ -370,14 +370,17 @@ function hasCookieInCommand(command: string, cookie: string): boolean {
   return /PI_DISPATCH_COOKIE=([^\s]+)/.exec(command)?.[1]?.split(",").includes(cookie) === true;
 }
 
-function collectCandidatePgids(
-  knownPgids: Map<number, number>,
-  cookie: string,
-  rows: ProcessRow[],
-  currentUid: number,
-  reapAtMs: number,
-  requireCookie = false,
-): Map<number, number> {
+interface CollectCandidatesInput {
+  knownPgids: Map<number, number>;
+  cookie: string;
+  rows: ProcessRow[];
+  currentUid: number;
+  reapAtMs: number;
+  requireCookie: boolean;
+}
+
+function collectCandidatePgids(input: CollectCandidatesInput): Map<number, number> {
+  const { knownPgids, cookie, rows, currentUid, reapAtMs, requireCookie } = input;
   const cookiePgids = new Set<number>();
   if (process.platform === "darwin") {
     for (const row of rows) {
@@ -495,7 +498,9 @@ export async function reapOrphans(
   const targets = rows.length === 0
     ? []
     : selectSafeTargetPgids(
-        collectCandidatePgids(knownPgids, guard.cookie, rows, currentUid, reapAtMs, options?.requireCookie === true),
+        collectCandidatePgids({
+          knownPgids, cookie: guard.cookie, rows, currentUid, reapAtMs, requireCookie: options?.requireCookie === true,
+        }),
         rows,
         {
           currentUid, createdAtMs: guard.createdAtMs, reapAtMs, daemonNames: daemonNameSet(sharedDaemonNames),

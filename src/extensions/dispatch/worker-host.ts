@@ -431,14 +431,7 @@ export class WorkerPool {
     return this.snapshot(job);
   }
 
-  resume(ref: string, task: string, overrides?: ResumeOptions): JobSnapshot {
-    if (this.shuttingDown) throw new Error("dispatch worker pool is shutting down");
-    const job = this.find(ref);
-    if (!job.settled) throw new Error(`${job.id} is ${job.status}; steer it instead`);
-    if (job.request.name !== undefined) this.validateName(job.request.name, job.id);
-    if (task.trim().length === 0) throw new Error("task must be a non-empty string");
-    if (!existsSync(job.sessionPath)) throw new Error(`${job.id} has no session file at ${job.sessionPath}; nothing to resume`);
-    if (job.workspaceRemoved) throw new Error(`${job.id}'s workspace was removed; start a new task`);
+  private applyResumeOverrides(job: Job, overrides: ResumeOptions | undefined): number {
     let timeoutSeconds = job.timeoutSeconds;
     if (overrides?.timeoutSeconds !== undefined) {
       if (!Number.isInteger(overrides.timeoutSeconds) || overrides.timeoutSeconds < 1 || overrides.timeoutSeconds > MAX_TASK_TIMEOUT_SECONDS) {
@@ -455,6 +448,18 @@ export class WorkerPool {
     if (overrides?.model !== undefined) {
       job.request = { ...job.request, model: overrides.model };
     }
+    return timeoutSeconds;
+  }
+
+  resume(ref: string, task: string, overrides?: ResumeOptions): JobSnapshot {
+    if (this.shuttingDown) throw new Error("dispatch worker pool is shutting down");
+    const job = this.find(ref);
+    if (!job.settled) throw new Error(`${job.id} is ${job.status}; steer it instead`);
+    if (job.request.name !== undefined) this.validateName(job.request.name, job.id);
+    if (task.trim().length === 0) throw new Error("task must be a non-empty string");
+    if (!existsSync(job.sessionPath)) throw new Error(`${job.id} has no session file at ${job.sessionPath}; nothing to resume`);
+    if (job.workspaceRemoved) throw new Error(`${job.id}'s workspace was removed; start a new task`);
+    const timeoutSeconds = this.applyResumeOverrides(job, overrides);
     const { promise, resolve } = Promise.withResolvers<void>();
     const startBoardSeq = jobRole(job.request) === "peer" ? this.options.boardSince(job.request.originSessionId) : undefined;
     Object.assign(job, {
@@ -692,24 +697,24 @@ export class WorkerPool {
     job.capsuleDir = undefined;
   }
 
+  private hasCleanResult(job: Job, outcome: { code: number | null }): boolean {
+    return job.workerResult?.ok === true && outcome.code === 0 && job.channel?.protocolError === undefined;
+  }
+
   private failure(job: Job, outcome: { code: number | null; error?: Error }): string | undefined {
     const rewrite = this.options.rewriteOutputText;
     // F07/F23: if the worker already delivered a clean ok result (including partial timeout output)
     // and exited 0, never discard it in favor of a late timeout/cancel error.
-    if (job.workerResult?.ok === true && outcome.code === 0 && job.channel?.protocolError === undefined) {
-      return undefined;
-    }
+    if (this.hasCleanResult(job, outcome)) return undefined;
     if (job.termination === "timeout") return `task timed out after ${job.timeoutSeconds}s`;
     if (outcome.error !== undefined) return `failed to start worker: ${outcome.error.message}`;
     const protocolError = job.channel?.protocolError;
     if (protocolError !== undefined && outcome.code === 0) return protocolError;
     if (outcome.code !== 0) return rewrite(job.workerResult?.error ?? job.stderrTail.trim()) || `worker exited with code ${outcome.code}`;
-    if (job.workerResult?.ok !== true) return rewrite(job.workerResult?.error ?? "worker returned no result");
-    return undefined;
+    return rewrite(job.workerResult?.error ?? "worker returned no result");
   }
 
-  private settle(job: Job, outcome: { code: number | null; error?: Error }): void {
-    const result = job.workerResult;
+  private recordRunMetrics(job: Job, result: WorkerResult | undefined): void {
     job.runUsage = result?.usage;
     job.usage = addUsage(job.usage, job.runUsage);
     const runTurns = result?.turns ?? (job.progressTurns > 0 ? job.progressTurns : undefined);
@@ -717,8 +722,12 @@ export class WorkerPool {
     job.stoppedBy = result?.stopped;
     job.parked = false;
     job.finite = 0;
-    const hasCleanResult = result?.ok === true && outcome.code === 0 && job.channel?.protocolError === undefined;
-    if (job.termination === "cancelled" && !hasCleanResult) {
+  }
+
+  private settle(job: Job, outcome: { code: number | null; error?: Error }): void {
+    const result = job.workerResult;
+    this.recordRunMetrics(job, result);
+    if (job.termination === "cancelled" && !this.hasCleanResult(job, outcome)) {
       job.status = "cancelled";
     } else {
       const error = this.failure(job, outcome);
