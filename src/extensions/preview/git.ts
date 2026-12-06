@@ -17,6 +17,7 @@ function git(cwd: string, args: readonly string[]): GitResult {
     // core.fsmonitor=false keeps a user hook from running as a side effect of these reads.
     const stdout = execFileSync("git", ["-C", cwd, "-c", "core.fsmonitor=false", ...args], {
       maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_PAGER: "cat" },
     });
     return { ok: true, stdout };
@@ -39,15 +40,23 @@ export interface GitChange {
   unmerged: boolean;
 }
 
+/** The repository's top-level work tree, or undefined outside a git work tree (F18). */
+export function gitRepoRoot(cwd: string): string | undefined {
+  const result = git(cwd, ["rev-parse", "--show-toplevel"]);
+  if (!result.ok) return undefined;
+  const root = result.stdout.toString("utf8").trim();
+  return root === "" ? undefined : root;
+}
+
 export function isGitRepo(cwd: string): boolean {
-  const result = git(cwd, ["rev-parse", "--is-inside-work-tree"]);
-  return result.ok && result.stdout.toString("utf8").trim() === "true";
+  return gitRepoRoot(cwd) !== undefined;
 }
 
 /** `git status --porcelain=v2 -z`: one entry per path, renames keep their old path. Throws when git
  * itself fails, so a broken repository is not shown as "no changes". */
 export function statusChanges(cwd: string): GitChange[] {
-  const result = git(cwd, ["status", "--porcelain=v2", "-z", "--untracked-files=all"]);
+  const root = gitRepoRoot(cwd) ?? cwd;
+  const result = git(root, ["status", "--porcelain=v2", "-z", "--untracked-files=all"]);
   if (!result.ok) throw new Error(`git status failed: ${result.error ?? "unknown error"}`);
   const fields = result.stdout.toString("utf8").split("\0");
   const changes: GitChange[] = [];
@@ -81,9 +90,10 @@ export interface IndexBlob {
   stages: number;
 }
 
-/** The index's blob for each path, from `ls-files --stage -z`. */
+/** The index's blob for each path, from `ls-files --stage -z` at the repository root. */
 export function indexBlobs(cwd: string): Map<string, IndexBlob> {
-  const result = git(cwd, ["ls-files", "--stage", "-z"]);
+  const root = gitRepoRoot(cwd) ?? cwd;
+  const result = git(root, ["ls-files", "--stage", "-z"]);
   if (!result.ok) throw new Error(`git ls-files failed: ${result.error ?? "unknown error"}`);
   const blobs = new Map<string, IndexBlob>();
   for (const field of result.stdout.toString("utf8").split("\0")) {
@@ -111,11 +121,24 @@ export function headContent(cwd: string, path: string): Buffer | undefined {
   return result.ok ? result.stdout : undefined;
 }
 
+export type WorktreeReadResult =
+  | { kind: "bytes"; bytes: Buffer }
+  | { kind: "absent" }
+  | { kind: "error"; code: string };
+
+/** Read a work-tree file relative to the repository root, distinguishing ENOENT from read errors (F18). */
+export function readWorktreeContent(repoRoot: string, path: string): WorktreeReadResult {
+  try {
+    return { kind: "bytes", bytes: readFileSync(join(repoRoot, path)) };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT") return { kind: "absent" };
+    return { kind: "error", code: code ?? "EIO" };
+  }
+}
+
 /** The work-tree file as bytes, or undefined when it is gone or unreadable. */
 export function worktreeContent(cwd: string, path: string): Buffer | undefined {
-  try {
-    return readFileSync(join(cwd, path));
-  } catch {
-    return undefined;
-  }
+  const result = readWorktreeContent(cwd, path);
+  return result.kind === "bytes" ? result.bytes : undefined;
 }

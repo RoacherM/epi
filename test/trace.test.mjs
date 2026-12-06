@@ -297,3 +297,29 @@ test("a session with no timing reports zero spanned steps", () => {
   assert.equal(summary.coverage.withSpan, 0);
   assert.equal(summary.steps[0].kind, "user");
 });
+
+test("projectTrace memoises edit diffs per ToolCall and attaches many results without O(n^2) scan (F12)", () => {
+  const { r } = recorder();
+  const branch = [];
+  const oldText = Array.from({ length: 20 }, (_, i) => `line ${i} before`).join("\n");
+  const newText = Array.from({ length: 20 }, (_, i) => i === 10 ? "line 10 AFTER" : `line ${i} before`).join("\n");
+  for (let i = 0; i < 200; i += 1) {
+    const callId = `c-${i}`;
+    branch.push(message(`a-${i}`, assistant([
+      { type: "toolCall", id: callId, name: "edit", arguments: { path: `src/f-${i}.ts`, oldText, newText } },
+    ], { stopReason: "toolUse", timestamp: 1000 + i * 10 })));
+    branch.push(message(`t-${i}`, toolResult(callId, "edit", { timestamp: 1005 + i * 10 })));
+  }
+  const first = projectTrace(branch, r);
+  assert.equal(first.steps.filter((s) => s.kind === "tool").length, 200);
+  assert.equal(first.steps[1].note, "+1 −1");
+  assert.equal(first.steps[1].status, "completed");
+
+  // Re-projecting the same branch object reuses memoised edit diffs and finishes well under 50 ms.
+  const t0 = performance.now();
+  const second = projectTrace(branch, r);
+  const elapsedMs = performance.now() - t0;
+  assert.equal(second.steps[1].note, "+1 −1");
+  assert.equal(second.steps.at(-1).status, "completed");
+  assert.ok(elapsedMs < 100, `expected cached re-projection < 100ms, took ${elapsedMs.toFixed(1)}ms`);
+});

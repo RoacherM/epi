@@ -90,14 +90,22 @@ function clamp(text: string, max = MAX_SUMMARY): string {
   return oneLine.length > max ? `${oneLine.slice(0, max - 1)}…` : oneLine;
 }
 
-/** Added/removed line counts for an edit, from its old/new text when both are present and small. */
-function editNote(args: Record<string, unknown> | undefined): string | undefined {
+/** Added/removed line counts for an edit, memoised per ToolCall object (F12). */
+const editNoteCache = new WeakMap<ToolCall, string | undefined>();
+
+function editNote(call: ToolCall, args: Record<string, unknown> | undefined): string | undefined {
+  if (editNoteCache.has(call)) return editNoteCache.get(call);
   const before = stringArg(args, "oldText", "old_string");
   const after = stringArg(args, "newText", "new_string");
-  if (before === undefined || after === undefined || before.length + after.length > 20_000) return undefined;
-  const diff = diffTexts(before, after);
-  if (diff === undefined || (diff.added === 0 && diff.removed === 0)) return undefined;
-  return `+${diff.added} −${diff.removed}`;
+  let result: string | undefined;
+  if (before !== undefined && after !== undefined && before.length + after.length <= 20_000) {
+    const diff = diffTexts(before, after);
+    if (diff !== undefined && (diff.added !== 0 || diff.removed !== 0)) {
+      result = `+${diff.added} −${diff.removed}`;
+    }
+  }
+  editNoteCache.set(call, result);
+  return result;
 }
 
 function thinkingLevelOf(message: AssistantMessage): string | undefined {
@@ -198,7 +206,7 @@ function toolStep(entry: SessionEntry, parentId: string, call: ToolCall, context
   const { tools, recorder, nowMs } = context;
   const args = argumentsOf(call);
   const target = toolTarget(call.name, args);
-  const note = editNote(args);
+  const note = editNote(call, args);
   const declaration = tools.get(call.name);
   const schema: TraceSchema = declaration === undefined
     ? { source: "session system messages", unavailable: "not declared in this branch at the call point" }
@@ -395,7 +403,7 @@ const TRACE_CUSTOM_TYPES = new Set(["paco.trace.observation.v1"]);
  */
 export function projectTrace(branch: readonly SessionEntry[], recorder: TraceRecorder, nowMs = Date.now()): TraceSummary {
   const steps: TraceStep[] = [];
-  const toolSteps = new Map<string, TraceStep>();
+  const toolSteps = new Map<string, { step: TraceStep; index: number }>();
   const tools = new Map<string, unknown>();
   let groups = 0;
 
@@ -419,24 +427,22 @@ export function projectTrace(branch: readonly SessionEntry[], recorder: TraceRec
           const step = toolStep(entry, model.id, block, { tools, recorder, nowMs });
           // A duplicate call id is ambiguous: the first call keeps the result association, and the
           // later one is kept but marked, rather than silently overwriting the first (docs §5).
-          if (toolSteps.has(block.id)) step.warning = "duplicate call id; the result association is ambiguous";
-          else toolSteps.set(block.id, step);
+          const index = steps.length;
           steps.push(step);
+          if (toolSteps.has(block.id)) step.warning = "duplicate call id; the result association is ambiguous";
+          else toolSteps.set(block.id, { step, index });
         }
         continue;
       }
       if (message.role === "toolResult") {
-        const step = toolSteps.get(message.toolCallId);
+        const tracked = toolSteps.get(message.toolCallId);
         // A second result for the same call (or a result before any call) is shown as its own step.
-        if (step === undefined || step.tool?.result !== undefined) {
+        if (tracked === undefined || tracked.step.tool?.result !== undefined) {
           steps.push(orphanResult(entry, message, nowMs));
         } else {
-          const index = steps.indexOf(step);
-          if (index >= 0) {
-            const attached = attachResult(step, message, nowMs);
-            steps[index] = attached;
-            toolSteps.set(message.toolCallId, attached);
-          }
+          const attached = attachResult(tracked.step, message, nowMs);
+          steps[tracked.index] = attached;
+          tracked.step = attached;
         }
         continue;
       }

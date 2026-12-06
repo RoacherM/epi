@@ -2,8 +2,8 @@
 // git repository is created and removed. Skipped where git is unavailable.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -210,4 +210,95 @@ test("review notes are read under Paco's entry type and under Epi's, and written
   assert.equal(isReviewNoteEntryType("epi.review.note.v1"), true);
   assert.equal(isReviewNoteEntryType("paco.review.note.v2"), false);
   assert.equal(isReviewNoteEntryType("other"), false);
+});
+
+test("ChangeLedger resolves @-prefixed and ~/-prefixed paths the same way Pi's tools do (F15)", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "paco-ledger-resolve-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  mkdirSync(join(dir, "src"), { recursive: true });
+  writeFileSync(join(dir, "src", "a.ts"), "old\n");
+  const ledger = new ChangeLedger();
+  ledger.onAgentStart();
+  ledger.onToolCall("edit", { path: "@src/a.ts" }, dir);
+  writeFileSync(join(dir, "src", "a.ts"), "new\n");
+  const files = loadReview("changes", { ledger, cwd: dir });
+  assert.equal(files.length, 1);
+  assert.equal(files[0].path, "src/a.ts");
+  assert.equal(files[0].oldText, "old\n");
+  assert.equal(files[0].newText, "new\n");
+
+  // Also test ~/ expansion directly via ledger.changes
+  const fakeHomeFile = join(homedir(), ".paco-f15-nonexistent-test-probe");
+  ledger.onToolCall("write", { path: "~/.paco-f15-nonexistent-test-probe" }, dir);
+  assert.ok(ledger.changes("session").some((c) => c.path === fakeHomeFile));
+});
+
+test("/review git sources work from a subdirectory, a linked worktree, and report unreadable files as unreadable (F18)", { skip: !hasGit }, (t) => {
+  const { dir, git } = repo(t);
+  mkdirSync(join(dir, "sub"), { recursive: true });
+  writeFileSync(join(dir, "root.txt"), "r\n");
+  writeFileSync(join(dir, "sub", "a.txt"), "before\n");
+  git("add", "root.txt", "sub/a.txt");
+  git("commit", "-q", "-m", "init");
+  writeFileSync(join(dir, "root.txt"), "r2\n");
+  writeFileSync(join(dir, "sub", "a.txt"), "after\n");
+
+  // Subdirectory cwd: must still see both files with full old/new text, not empty "new" files.
+  const fromSub = loadReview("unstaged", { ledger: new ChangeLedger(), cwd: join(dir, "sub") });
+  const rootFile = fromSub.find((f) => f.path === "root.txt");
+  const subFile = fromSub.find((f) => f.path === "sub/a.txt");
+  assert.equal(rootFile?.status, "modified");
+  assert.equal(rootFile?.oldText, "r\n");
+  assert.equal(rootFile?.newText, "r2\n");
+  assert.equal(subFile?.status, "modified");
+  assert.equal(subFile?.oldText, "before\n");
+  assert.equal(subFile?.newText, "after\n");
+
+  // Linked worktree: subdirectory inside a linked worktree also resolves cleanly.
+  const wt = mkdtempSync(join(tmpdir(), "paco-review-wt-"));
+  t.after(() => rmSync(wt, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  git("worktree", "add", "-q", "-b", "wt-branch", join(wt, "tree"));
+  writeFileSync(join(wt, "tree", "sub", "a.txt"), "wt-after\n");
+  const fromWtSub = loadReview("unstaged", { ledger: new ChangeLedger(), cwd: join(wt, "tree", "sub") });
+  const wtSubFile = fromWtSub.find((f) => f.path === "sub/a.txt");
+  assert.equal(wtSubFile?.status, "modified");
+  assert.equal(wtSubFile?.oldText, "before\n");
+  assert.equal(wtSubFile?.newText, "wt-after\n");
+
+  // Unreadable file (mode 000): must be status "unreadable" with errno, not "deleted".
+  if (process.platform !== "win32" && process.getuid?.() !== 0) {
+    chmodSync(join(dir, "root.txt"), 0o000);
+    t.after(() => { try { chmodSync(join(dir, "root.txt"), 0o644); } catch {} });
+    const withUnreadable = loadReview("unstaged", { ledger: new ChangeLedger(), cwd: dir });
+    const blocked = withUnreadable.find((f) => f.path === "root.txt");
+    assert.equal(blocked?.status, "unreadable");
+    assert.match(blocked?.note ?? "", /EACCES/);
+  }
+});
+
+test("ReviewNoteStore skips other sources on recheck, excludes delivered notes from toDraft, and updates on restore (F32)", () => {
+  const store = new ReviewNoteStore();
+  const changesFile = { source: "changes", path: "a.ts", status: "modified", oldHash: "o1", newHash: "n1", oldText: "a\n", newText: "b\n" };
+  const note = store.add({
+    sessionId: "s", branchAnchor: "l", source: "changes", path: "a.ts",
+    side: "new", startLine: 1, endLine: 1, quote: "b", text: "check this", file: changesFile,
+  });
+
+  // Cycling to "unstaged" (even empty) must NOT mark "changes" notes stale.
+  assert.deepEqual(store.recheck([], "unstaged"), { kept: 0, stale: 0 });
+  assert.equal(note.state, "draft");
+
+  // Delivering marks it delivered and excludes it from later drafts.
+  const delivered = store.markDelivered("changes");
+  assert.equal(delivered.length, 1);
+  assert.equal(note.state, "delivered");
+  assert.equal(store.toDraft("changes"), "");
+
+  // Restoring a newer snapshot of the same note id updates its state (e.g., on reopen from branch).
+  const reopened = new ReviewNoteStore();
+  reopened.restore({ ...note, state: "draft" });
+  reopened.restore({ ...note, state: "delivered" });
+  assert.equal(reopened.all().length, 1);
+  assert.equal(reopened.all()[0].state, "delivered");
+  assert.equal(reopened.toDraft("changes"), "");
 });

@@ -1,9 +1,27 @@
 // The change ledger: what each file was before the agent changed it.
 // Fed by the extension's tool_call and agent_start/agent_end handlers; read by the changes view.
 import { readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { homedir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { MAX_TEXT_BYTES } from "./files.js";
+
+const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
+
+/** Match Pi's `resolveToCwd` (strip leading `@`, expand `~`, normalise Unicode spaces, resolve). */
+export function resolveToolPath(filePath: string, cwd: string): string {
+  let normalized = filePath.replace(UNICODE_SPACES, " ");
+  if (normalized.startsWith("@")) normalized = normalized.slice(1);
+  if (normalized === "~") {
+    normalized = homedir();
+  } else if (normalized.startsWith("~/") || (process.platform === "win32" && normalized.startsWith("~\\"))) {
+    normalized = join(homedir(), normalized.slice(2));
+  } else if (/^file:\/\//.test(normalized)) {
+    try { normalized = fileURLToPath(normalized); } catch { /* keep literal */ }
+  }
+  return isAbsolute(normalized) ? resolve(normalized) : resolve(cwd, normalized);
+}
 
 /** A file before the agent changed it: its text, absent (the agent created it), or not kept. */
 export type Snapshot =
@@ -52,7 +70,7 @@ export class ChangeLedger {
     if (!WRITING_TOOLS.has(toolName)) return;
     const path = (input as { path?: unknown } | undefined)?.path;
     if (typeof path !== "string" || path === "") return;
-    const absolute = resolve(cwd, path);
+    const absolute = resolveToolPath(path, cwd);
     const entry = this.entries.get(absolute);
     if (entry === undefined) {
       const before = snapshot(absolute);

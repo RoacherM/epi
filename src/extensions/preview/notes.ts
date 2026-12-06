@@ -73,10 +73,11 @@ export function isReviewNote(value: unknown): value is ReviewNote {
 export class ReviewNoteStore {
   private readonly notes: ReviewNote[] = [];
 
-  /** Put back a note read from a session entry; used on /reload and /resume. */
+  /** Put back a note read from a session entry; later entries with the same id update earlier state. */
   restore(note: ReviewNote): void {
-    if (this.notes.some((candidate) => candidate.id === note.id)) return;
-    this.notes.push(note);
+    const index = this.notes.findIndex((candidate) => candidate.id === note.id);
+    if (index >= 0) this.notes[index] = { ...note };
+    else this.notes.push({ ...note });
   }
 
   all(): readonly ReviewNote[] {
@@ -125,16 +126,32 @@ export class ReviewNoteStore {
     return true;
   }
 
-  markDelivered(): void {
-    for (const note of this.notes) if (note.state !== "stale") note.state = "delivered";
+  markDelivered(source?: ReviewSourceKind): ReviewNote[] {
+    const updated: ReviewNote[] = [];
+    for (const note of this.notes) {
+      if (source !== undefined && note.source !== source) continue;
+      if (note.state !== "stale" && note.state !== "delivered") {
+        note.state = "delivered";
+        updated.push(note);
+      }
+    }
+    return updated;
   }
 
-  /** Re-check every note against a fresh load. A note relocates only when its quote appears exactly
-   * once on the recorded side now; otherwise it is stale. */
-  recheck(files: readonly ReviewFile[]): { kept: number; stale: number } {
+  /** Re-check notes for the loaded source against a fresh load. Notes belonging to other sources
+   * (or already delivered) are left untouched (F32). A note relocates only when its quote appears
+   * exactly once on the recorded side now; otherwise it is stale. */
+  recheck(files: readonly ReviewFile[], source?: ReviewSourceKind): { kept: number; stale: number } {
     let kept = 0;
     let stale = 0;
+    const loadedSources = source !== undefined
+      ? new Set<ReviewSourceKind>([source])
+      : files.length > 0
+        ? new Set(files.map((file) => file.source))
+        : undefined;
     for (const note of this.notes) {
+      if (note.state === "delivered") continue;
+      if (loadedSources !== undefined && !loadedSources.has(note.source)) continue;
       const file = files.find((candidate) => candidate.source === note.source && candidate.path === note.path)
         ?? files.find((candidate) => candidate.source === note.source && note.oldPath !== undefined && candidate.path === note.oldPath);
       if (file === undefined) {
@@ -171,9 +188,9 @@ export class ReviewNoteStore {
     return { kept, stale };
   }
 
-  /** The notes as a draft to put in the composer. Not sent; the person decides. */
+  /** The notes as a draft to put in the composer. Delivered notes are excluded (F32). */
   toDraft(source: ReviewSourceKind): string {
-    const notes = this.notes.filter((note) => note.source === source);
+    const notes = this.notes.filter((note) => note.source === source && note.state !== "delivered");
     if (notes.length === 0) return "";
     const lines = [`Review notes (${notes.length}) — source: ${source}`];
     for (const note of notes) {

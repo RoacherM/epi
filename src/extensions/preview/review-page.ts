@@ -52,6 +52,7 @@ interface DisplayRow {
   gapIndex?: number;
   gapCount?: number;
   side?: "old" | "new";
+  diffKind?: "add" | "remove" | "context";
   oldNo?: number;
   newNo?: number;
   noteId?: string;
@@ -97,6 +98,7 @@ export class ReviewPage {
     this.source = options.source;
     this.files = this.loadFiles(options.source) ?? [];
     this.loadedThrough = Math.min(this.files.length - 1, 2);
+    this.options.notes.recheck(this.files, this.source);
   }
 
   /** A failed git read is shown as a message, never as "no changes". Undefined means it failed, so
@@ -186,15 +188,16 @@ export class ReviewPage {
           for (let offset = 0; offset < Number(row.text); offset += 1) {
             const oldNo = start + offset;
             const newNo = startNew + offset;
-            const text = cache.oldLines[oldNo - 1] ?? "";
-            out.push({ fileIndex, file, kind: "diff", text, diffIndex, side: "old", oldNo, newNo });
+            const text = cache.newLines[newNo - 1] ?? cache.oldLines[oldNo - 1] ?? "";
+            out.push({ fileIndex, file, kind: "diff", diffKind: "context", text, diffIndex, side: "new", oldNo, newNo });
             this.pushAnnotations(out, fileIndex, file, notes, [{ side: "old", line: oldNo }, { side: "new", line: newNo }]);
           }
           return;
         }
-        const side: "old" | "new" = row.kind === "add" ? "new" : "old";
+        const side: "old" | "new" = row.kind === "remove" ? "old" : "new";
+        const diffKind: "add" | "remove" | "context" = row.kind;
         const line = side === "new" ? row.newNo : row.oldNo;
-        out.push({ fileIndex, file, kind: "diff", text: row.text, diffIndex, side, ...(row.oldNo === undefined ? {} : { oldNo: row.oldNo }), ...(row.newNo === undefined ? {} : { newNo: row.newNo }) });
+        out.push({ fileIndex, file, kind: "diff", diffKind, text: row.text, diffIndex, side, ...(row.oldNo === undefined ? {} : { oldNo: row.oldNo }), ...(row.newNo === undefined ? {} : { newNo: row.newNo }) });
         if (row.kind === "context" && row.oldNo !== undefined && row.newNo !== undefined) {
           this.pushAnnotations(out, fileIndex, file, notes, [{ side: "old", line: row.oldNo }, { side: "new", line: row.newNo }]);
         } else if (line !== undefined && row.kind !== "context") {
@@ -449,7 +452,7 @@ export class ReviewPage {
     this.cursor = 0;
     this.scroll = 0;
     this.loadedThrough = Math.min(this.files.length - 1, 2);
-    this.options.notes.recheck(this.files);
+    this.options.notes.recheck(this.files, this.source);
     this.message = this.files.length === 0 ? `no changes in ${SOURCE_LABEL[next]}` : `source: ${SOURCE_LABEL[next]}`;
   }
 
@@ -461,7 +464,7 @@ export class ReviewPage {
     this.files = files;
     this.diffs.clear();
     this.loadedThrough = Math.min(this.files.length - 1, 2);
-    const outcome = this.options.notes.recheck(this.files);
+    const outcome = this.options.notes.recheck(this.files, this.source);
     // Load the target file first, then find its header on the final row list: an absolute index
     // taken before the diffs load would shift when the earlier files expand.
     const target = currentPath === undefined ? -1 : this.files.findIndex((file) => file.path === currentPath);
@@ -481,17 +484,21 @@ export class ReviewPage {
       this.message = "no notes to bring back yet; press c on a line";
       return;
     }
-    this.options.notes.markDelivered();
+    for (const note of this.options.notes.markDelivered(this.source)) this.options.persist(note);
     this.dispose();
     this.options.done({ draft });
   }
 
   private findNext(backwards: boolean, rows: DisplayRow[]): void {
     if (this.finder.query === "") return;
+    if (this.loadedThrough < this.files.length - 1) {
+      this.loadedThrough = this.files.length - 1;
+      rows = this.rows();
+    }
     const texts = this.rowTexts(rows);
-    const row = this.finder.next(texts, this.scroll, backwards);
+    const row = this.finder.next(texts, this.cursor, backwards);
     if (row === undefined) this.message = `not found: ${this.finder.query}`;
-    else this.scroll = row;
+    else this.cursor = row;
   }
 
   private close(): void {
@@ -540,10 +547,10 @@ export class ReviewPage {
     const numWidth = this.numberWidth ?? 4;
     const oldNo = row.oldNo === undefined ? "" : String(row.oldNo);
     const newNo = row.newNo === undefined ? "" : String(row.newNo);
-    const sign = row.side === "new" ? "+" : "-";
+    const sign = row.diffKind === "context" ? " " : row.side === "new" ? "+" : "-";
     // A context-in-gap row has both numbers; add/remove have one.
     const numbers = th.fg("dim", `${row.oldNo === undefined ? " ".repeat(numWidth) : oldNo.padStart(numWidth)} ${row.newNo === undefined ? " ".repeat(numWidth) : newNo.padStart(numWidth)}`);
-    const color = row.side === "new" ? "toolDiffAdded" : "toolDiffRemoved";
+    const color = row.diffKind === "context" ? "toolDiffContext" : row.side === "new" ? "toolDiffAdded" : "toolDiffRemoved";
     const content = `${numbers} ${th.fg(color, sign)} ${th.fg("toolDiffContext", row.text)}`;
     const body = pad(content, width);
     return selected ? th.style(pad(plainGutter(row, numWidth) + row.text, width), { bg: "selectedBg" }) : body;
@@ -615,7 +622,10 @@ export class ReviewPage {
 
   private statusLine(width: number): string {
     const th = this.options.theme;
-    if (this.prompt) return pad(` ${th.fg("accent", `note▏${this.prompt.text}`)}`, width);
+    if (this.prompt) {
+      const label = this.pendingNoteTarget !== undefined ? `note▏${this.prompt.text}` : `${this.prompt.kind}${this.prompt.text}▏`;
+      return pad(` ${th.fg("accent", label)}`, width);
+    }
     if (this.pending) return ` ${th.fg("accent", this.pending)}${th.fg("dim", "  c: next or previous change")}`;
     const position = this.files.length === 0 ? "0/0" : `${(this.cursorFileIndex() ?? 0) + 1}/${this.files.length}`;
     const left = this.message !== "" ? th.fg("warning", this.message) : th.fg("dim", "j/k move · gg/G ends · ]c/[c change · . , file · enter expand/collapse · c note · m read · s source · R refresh · B to draft · Esc close");
@@ -660,6 +670,6 @@ export class ReviewPage {
 function plainGutter(row: DisplayRow, numWidth: number): string {
   const oldNo = row.oldNo === undefined ? " ".repeat(numWidth) : String(row.oldNo).padStart(numWidth);
   const newNo = row.newNo === undefined ? " ".repeat(numWidth) : String(row.newNo).padStart(numWidth);
-  const sign = row.side === "new" ? "+" : "-";
+  const sign = row.diffKind === "context" ? " " : row.side === "new" ? "+" : "-";
   return `${oldNo} ${newNo} ${sign} `;
 }

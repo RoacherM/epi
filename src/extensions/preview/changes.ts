@@ -35,15 +35,21 @@ export interface PageView {
 
 const HIGHLIGHT_LIMIT = 256 * 1024;
 
-/** The file as it is now: its text, gone, or too large to diff. */
-type Current = { kind: "text"; text: string } | { kind: "gone" } | { kind: "too-large" };
+/** The file as it is now: its text, gone, too large to diff, or unreadable (F18). */
+type Current =
+  | { kind: "text"; text: string }
+  | { kind: "gone" }
+  | { kind: "too-large" }
+  | { kind: "unreadable"; code: string };
 
 function readCurrent(path: string): Current {
   try {
     if (statSync(path).size > MAX_TEXT_BYTES) return { kind: "too-large" };
     return { kind: "text", text: readFileSync(path, "utf8") };
-  } catch {
-    return { kind: "gone" };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT") return { kind: "gone" };
+    return { kind: "unreadable", code: code ?? "EIO" };
   }
 }
 
@@ -52,8 +58,9 @@ function stamp(path: string): string {
   try {
     const stats = statSync(path);
     return `${stats.mtimeMs}|${stats.size}`;
-  } catch {
-    return "gone";
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code;
+    return code === "ENOENT" ? "gone" : `err:${code ?? "EIO"}`;
   }
 }
 
@@ -67,6 +74,7 @@ function compare(path: string, before: Snapshot): Comparison {
   if (before.kind === "not-kept") return { kind: "note", text: `No copy from before the change: the file was ${before.reason}.` };
   const now = readCurrent(path);
   if (now.kind === "too-large") return { kind: "note", text: "The file is larger than 4 MB now." };
+  if (now.kind === "unreadable") return { kind: "note", text: `Could not read file (${now.code}).`, modified: true };
   const beforeText = before.kind === "text" ? before.text : "";
   const afterText = now.kind === "text" ? now.text : "";
   const diff = diffTexts(beforeText, afterText);

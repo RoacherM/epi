@@ -92,3 +92,41 @@ test("R keeps the reader on the same file even when earlier files were not loade
   ], { extension: fauxMany, model: "paco-faux/many" });
   assert.match(shown(screens.refreshed), /6\/6/);
 });
+
+test("/review search shows / prompt, moves cursor to the match, and context rows annotate on the new side without duplicate drafts (F13, F32)", (t) => {
+  const manyTurn = [["waitReady"], ["type", "write them"], ["key", "enter"], ["waitFor", { regex: "MANY-DONE[\\s\\S]*Worked for" }]];
+  const { screens } = runApp(t, [
+    ...manyTurn, ...openReview, ["waitFor", "file-1.ts", { screen: true }],
+    ["type", "/"], ["type", "file-6.ts"], ["waitFor", "/file-6.ts▏", { screen: true }], ["screen", "searchPrompt"],
+    ["key", "enter"], ["waitFor", "6/6", { screen: true }], ["screen", "found"],
+    ["key", "esc"], ["key", "esc"],
+    ["detach"],
+  ], { extension: fauxMany, model: "paco-faux/many" });
+  assert.match(shown(screens.searchPrompt), /\/file-6\.ts▏/);
+  assert.doesNotMatch(shown(screens.searchPrompt), /note▏file-6\.ts/);
+  assert.match(shown(screens.found), /6\/6/);
+});
+
+test("/review context row annotates on the new side and cycling source keeps notes non-stale (F32)", (t) => {
+  const { screens } = runApp(t, [
+    ...firstTurn, ...openReview, ["waitFor", "app.ts", { screen: true }],
+    // Expand first folded gap -> cursor lands on first revealed context line (line 1 of app.ts).
+    ["type", "j"], ["waitFor", "unchanged line", { screen: true }], ["key", "enter"],
+    ["waitFor", "const value1 = 1;", { screen: true }], ["screen", "expandedContext"],
+    // Annotate that context line, then cycle source with 's' twice back to changes, then B to draft.
+    ["type", "c"], ["type", "context note"], ["key", "enter"],
+    ["waitFor", "context note", { screen: true }],
+    ["type", "s"], ["type", "s"], ["type", "s"],
+    ["waitFor", "the agent's ledger changes", { screen: true }],
+    ["type", "B"], ["waitFor", "Review notes (1)", { screen: true }], ["screen", "draft"],
+    // Reopen /review and press B again: delivered note must not be re-exported.
+    ["key", "ctrl+c"],
+    ...openReview, ["waitFor", "app.ts", { screen: true }],
+    ["type", "B"], ["waitFor", "no notes to bring back", { screen: true }], ["screen", "secondDraft"],
+    ["detach"],
+  ]);
+  const draft = shown(screens.draft);
+  assert.match(draft, /app\.ts:2 \(new\)/);
+  assert.doesNotMatch(draft, /STALE/);
+  assert.match(shown(screens.secondDraft), /no notes to bring back/);
+});

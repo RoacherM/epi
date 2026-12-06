@@ -50,9 +50,6 @@ export function createPreviewInlineExtension(): InlineExtension {
     factory: (pi) => {
       // One ledger per session: the factory runs again for /new, /resume, /fork and /reload.
       const ledger = new ChangeLedger();
-      // Review annotations live with the extension, like the ledger: a new session starts empty and
-      // re-reads whatever its own branch recorded.
-      const reviewNotes = new ReviewNoteStore();
       pi.on("tool_call", (event, ctx) => {
         ledger.onToolCall(event.toolName, event.input, ctx.cwd);
       });
@@ -151,8 +148,9 @@ export function createPreviewInlineExtension(): InlineExtension {
             ctx.ui.notify("/review needs the interactive TUI", "error");
             return;
           }
-          // Notes are persisted as custom entries; a /reload or /resume rebuilds the store from the
-          // current branch only, so a note from an abandoned branch is not merged back in.
+          // Rebuild the note store from the current branch on every open so /tree switches drop
+          // notes from abandoned branches and delivered state replays cleanly (F32).
+          const reviewNotes = new ReviewNoteStore();
           for (const entry of ctx.sessionManager.getBranch()) {
             if (entry.type === "custom" && isReviewNoteEntryType(entry.customType) && isReviewNote(entry.data)) {
               reviewNotes.restore(entry.data);
