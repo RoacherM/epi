@@ -47,7 +47,7 @@ export function findNearestProjectManifest(
 
   while (true) {
     const manifestPath = join(current, ".paco", "paco.json");
-    if (canonicalPath(manifestPath) !== excludedManifest && existsSync(manifestPath)) {
+    if (existsSync(manifestPath) && canonicalPath(manifestPath) !== excludedManifest) {
       return { root: current, manifestPath };
     }
 

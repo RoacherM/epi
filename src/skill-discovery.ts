@@ -46,15 +46,22 @@ function canonicalDirectory(dir: string): string | undefined {
 export function canonicalPath(path: string): string {
   const suffix: string[] = [];
   let current = resolve(path);
-  while (!existsSync(current)) {
-    const parent = dirname(current);
-    if (parent === current) {
-      return resolve(path);
+  while (true) {
+    try {
+      return join(realpathSync.native(current), ...suffix);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (code !== "ENOENT" && code !== "ENOTDIR" && code !== "EPERM" && code !== "EACCES") {
+        throw error;
+      }
+      const parent = dirname(current);
+      if (parent === current) {
+        return resolve(path);
+      }
+      suffix.unshift(basename(current));
+      current = parent;
     }
-    suffix.unshift(basename(current));
-    current = parent;
   }
-  return join(realpathSync.native(current), ...suffix);
 }
 
 interface DiscoveryCandidate {
