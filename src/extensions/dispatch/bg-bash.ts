@@ -22,7 +22,7 @@ import { singleLine, tailLines } from "./result.js";
 import { DISPATCH_DEPTH_ENV, type BgStatus, type DispatchItemProvider, type DispatchItemReport, type DispatchItemSummary, type DispatchRole } from "./types.js";
 
 export const BG_LOG_CAP_BYTES = 20 * 1024 * 1024;
-export const DEFAULT_SYNC_WINDOW_MS = 120_000;
+export const DEFAULT_SYNC_WINDOW_MS = 300_000;
 export const DEFAULT_BG_LIFETIME_SECONDS = 1_800;
 export const MAX_BG_LIFETIME_SECONDS = 4 * 3_600;
 const TAIL_BYTES = 64 * 1024;

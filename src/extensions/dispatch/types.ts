@@ -156,7 +156,7 @@ export interface DispatchHostAdapter {
   inboxHint?: string;
   /** Upper bound of the print-mode / worker settle drain. */
   drainMaxMs?: number;
-  /** Sync window before `bash` in `"auto"` mode detaches as `bg_<id>` (default 120000 ms). */
+  /** Sync window before `bash` in `"auto"` mode detaches as `bg_<id>` (default 300000 ms). */
   syncWindowMs?: number;
   /** Additional host-owned finite work participants (e.g. non-persistent monitors) included in the settle drain. */
   settleSources?: () => readonly SettleSource[];
