@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { isConnectionRefused } from "../provider-startup.js";
+import { PACO_VERSION } from "../version.js";
 import type { Api, Model, ModelCost, ModelsStoreEntry, Provider, ProviderStreams, ThinkingLevelMap } from "@earendil-works/pi-ai";
 import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
 import { openAIResponsesApi } from "@earendil-works/pi-ai/api/openai-responses.lazy";
@@ -9,10 +10,28 @@ import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completio
 import { googleGenerativeAIApi } from "@earendil-works/pi-ai/api/google-generative-ai.lazy";
 
 type MagpieProtocol = "anthropic" | "responses" | "openai" | "gemini";
+type MagpieStreamOptions = NonNullable<Parameters<ProviderStreams["stream"]>[2]>;
+type MagpieClientIdentity = NonNullable<MagpieStreamOptions["identity"]>;
 
 const DISCOVERY_TIMEOUT_MS = 2000;
 /** Loopback Magpie accepts any key; `/login` stores a real one in auth.json, which takes precedence. */
 const MAGPIE_DEFAULT_KEY = "magpie";
+const PACO_ATTRIBUTION = { name: "paco", url: "https://github.com/RoacherM/paco", categories: ["cli-agent"] };
+
+function pacoRuntimeDescription(): string {
+  const bunVersion = (process.versions as Record<string, string | undefined>).bun;
+  return bunVersion ? `bun/${bunVersion}` : `node/${process.version}`;
+}
+
+export function pacoUserAgent(): string {
+  return `paco/${PACO_VERSION} (${process.platform}; ${pacoRuntimeDescription()}; ${process.arch})`;
+}
+
+const PACO_CLIENT_IDENTITY: MagpieClientIdentity = {
+  userAgent: { custom: pacoUserAgent() },
+  version: PACO_VERSION,
+  attribution: PACO_ATTRIBUTION,
+};
 
 /** Test seam: PACO_TEST_MAGPIE_URL points Paco at a local fake gateway instead of the real one. */
 export function magpieBaseUrl(): string {
@@ -205,7 +224,13 @@ export function parseMagpieModels(value: unknown, baseUrl: string): Model<Api>[]
 
 async function fetchCatalogPage(url: URL, apiKey: string, signal: AbortSignal): Promise<z.infer<typeof catalogSchema>> {
   const response = await fetch(url, {
-    headers: { "x-api-key": apiKey, Authorization: `Bearer ${apiKey}`, "anthropic-version": "2023-06-01" },
+    headers: {
+      "x-api-key": apiKey,
+      Authorization: `Bearer ${apiKey}`,
+      "anthropic-version": "2023-06-01",
+      "User-Agent": pacoUserAgent(),
+      "X-Magpie-Agent": "paco",
+    },
     signal,
     redirect: "error",
   });
@@ -836,21 +861,21 @@ export function fixGatewayPayload(payload: unknown, model: Pick<Model<Api>, "id"
   return undefined;
 }
 
-/** Applies the gateway workaround before any caller's own onPayload, which still sees the result. */
-function withGatewayFixes<T extends { onPayload?: (payload: unknown, model: Model<Api>) => unknown }>(
-  model: Model<Api>,
-  options: T | undefined,
-): T | undefined {
+/** Identifies Paco (instead of Pi's default SDK identity) to Magpie on every protocol, and
+ * applies gateway payload workarounds before any caller's own onPayload. */
+function withMagpieOptions<T extends MagpieStreamOptions>(model: Model<Api>, options: T | undefined): T {
+  const headers: Record<string, string | null> = { "X-Magpie-Agent": "paco", ...options?.headers };
+  const base = { ...options, headers, identity: PACO_CLIENT_IDENTITY } as T;
   if (model.api !== "anthropic-messages" && model.api !== "google-generative-ai" && !isAntigravityModel(model.id)) {
-    return options;
+    return base;
   }
   return {
-    ...options,
+    ...base,
     onPayload: async (payload: unknown, payloadModel: Model<Api>) => {
       const fixed = fixGatewayPayload(payload, payloadModel);
       return (await options?.onPayload?.(fixed ?? payload, payloadModel)) ?? fixed;
     },
-  } as T;
+  };
 }
 
 /** The tag also keeps a cache from another gateway address out. */
@@ -962,7 +987,7 @@ export function createMagpieProvider(baseUrl: string, writes: WriteTracker = cre
       return apiStreams(resolved.api).stream(
         resolved,
         cleanTranscriptContext(context, resolved),
-        withGatewayFixes(resolved, options),
+        withMagpieOptions(resolved, options),
       );
     },
     streamSimple: (model, context, options) => {
@@ -970,7 +995,7 @@ export function createMagpieProvider(baseUrl: string, writes: WriteTracker = cre
       return apiStreams(resolved.api).streamSimple(
         resolved,
         cleanTranscriptContext(context, resolved),
-        withGatewayFixes(resolved, options),
+        withMagpieOptions(resolved, options),
       );
     },
   };

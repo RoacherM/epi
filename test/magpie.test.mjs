@@ -14,6 +14,7 @@ import {
   createWriteTracker,
   discoverMagpieModels,
   fixGatewayPayload,
+  pacoUserAgent,
   parseMagpieModels,
   renameToolIdsAfterSteer,
   resolveMagpieModel,
@@ -1365,4 +1366,48 @@ test("fixGatewayPayload renames steer tool IDs only on Magpie's claude/ route, n
   );
   assert.equal(glmFixed.messages[2].content[0].tool_use_id, "toolu_1");
 });
+
+test("Magpie requests identify as Paco (X-Magpie-Agent + User-Agent) across catalog and all four protocols, overriding Pi's SDK identity", async (t) => {
+  const server = await serverFor(t);
+  await discoverMagpieModels(server.baseUrl, signal());
+  const catalogReq = catalogRequests(server)[0];
+  assert.equal(catalogReq.headers["x-magpie-agent"], "paco");
+  assert.equal(catalogReq.headers["user-agent"], pacoUserAgent());
+  assert.match(catalogReq.headers["user-agent"], /^paco\//);
+
+  const { provider } = await loadedProvider(server, magpieCatalog);
+  const piDefaultIdentity = {
+    userAgent: "detailed",
+    version: "1.8.0",
+    attribution: { name: "pi", url: "https://pi.dev", categories: ["cli-agent"] },
+  };
+  for (const model of provider.getModels()) {
+    server.state.requests.length = 0;
+    const stream = provider.streamSimple(model, transcript, {
+      apiKey: "magpie",
+      identity: piDefaultIdentity,
+    });
+    const result = await stream.result();
+    assert.equal(result.stopReason, "stop", `${model.api} should complete`);
+    assert.equal(server.state.requests.length, 1, `${model.api} should send one request`);
+    const headers = server.state.requests[0].headers;
+    assert.equal(headers["x-magpie-agent"], "paco", `${model.api} x-magpie-agent`);
+    assert.ok(
+      typeof headers["user-agent"] === "string" && headers["user-agent"].startsWith("paco/"),
+      `${model.api} user-agent should identify as paco, got ${headers["user-agent"]}`,
+    );
+    assert.doesNotMatch(headers["user-agent"], /^pi\//, `${model.api} user-agent must not identify as pi`);
+  }
+
+  // Real CLI path: Pi's sdk.js injects getClientIdentity(), which Magpie provider must override.
+  server.state.requests.length = 0;
+  const fixture = setup(t, server.baseUrl);
+  const out = await cliRun(fixture, ["--model", "magpie/other/chat", ...printArgs]);
+  assert.match(out.stdout, /MAGPIE_OK/);
+  const chatReq = server.state.requests.find((request) => request.url === "/v1/chat/completions");
+  assert.ok(chatReq, "CLI should hit Magpie /v1/chat/completions");
+  assert.equal(chatReq.headers["x-magpie-agent"], "paco");
+  assert.match(chatReq.headers["user-agent"], /^paco\//);
+});
+
 
