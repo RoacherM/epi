@@ -256,7 +256,10 @@ async function runBatch(deps: TaskToolDeps, params: TaskParams, ctx: ExtensionCo
     throw error;
   }
   if (params.background === true) {
-    for (const job of started) deps.notifyOnSettle.set(job.id, true);
+    for (const job of started) {
+      deps.notifyOnSettle.set(job.id, true);
+      deps.onJobBackgrounded?.(job.id);
+    }
     return textResult(started.map(receipt).join("\n"), { jobs: started });
   }
   const budgetMs = foregroundBudgetMs(ctx.mode, deps.host.foregroundBudgetSeconds);

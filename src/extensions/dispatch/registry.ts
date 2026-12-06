@@ -59,9 +59,15 @@ export class DispatchRegistry {
     return `[dispatch] In flight after compaction: ${parts.join("; ")}. task_status({}) lists them.`;
   }
 
-  /** Compact structured snapshot of this session's active items for immediate post-compaction recall. */
+  /** Compact structured snapshot of this session's active items for immediate post-compaction recall.
+   * Prioritizes active subagent jobs and finite bg commands ahead of timers/daemons. */
   inFlightSnapshot(sessionId: string | undefined, now = Date.now()): string | undefined {
-    const active = this.listForSession(sessionId).filter((item) => item.active);
+    const priority = (item: DispatchItemSummary): number => (
+      item.kind === "job" ? 0 : item.kind === "bg" && item.finite ? 1 : item.kind === "bg" ? 2 : 3
+    );
+    const active = this.listForSession(sessionId)
+      .filter((item) => item.active)
+      .sort((a, b) => priority(a) - priority(b) || a.startedAt - b.startedAt);
     if (active.length === 0) return undefined;
     const lines = active.slice(0, 12).map((item) => {
       const handle = item.name !== undefined ? `${item.id} (@${item.name})` : item.id;
@@ -69,6 +75,7 @@ export class DispatchRegistry {
       return `- ${handle} [${item.status}, ${elapsedSec}s]: ${item.label}`;
     });
     const extra = active.length > 12 ? `\n- ... and ${active.length - 12} more` : "";
-    return `[dispatch] Active background items preserved across compaction:\n${lines.join("\n")}${extra}\nUse task_status({}) to inspect full details or task_cancel({ id }) to stop any stuck item.`;
+    const scope = sessionId === undefined ? "" : ` (session ${sessionId})`;
+    return `[dispatch] Active background items preserved across compaction${scope}:\n${lines.join("\n")}${extra}\nUse task_status({}) in this session to inspect full details or task_cancel({ id }) to stop any stuck item.`;
   }
 }

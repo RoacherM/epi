@@ -5,6 +5,7 @@ import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
 
 import type { BgProcessRuntime } from "./bg-bash.js";
+import { normalizeHeartbeatIntervalMs } from "./heartbeat.js";
 import type { NotificationLedger, PollGuard } from "./notify-ledger.js";
 import type { DispatchRegistry } from "./registry.js";
 import { foregroundBudgetMs } from "./task-tool.js";
@@ -19,6 +20,9 @@ export interface StatusToolDeps {
   foregroundWaits?: Set<() => void>;
   /** Default TUI foreground wait budget in seconds (0 disables). */
   foregroundBudgetSeconds?: number | undefined;
+  /** Periodic check-in interval (ms) used to bound unbounded `task_wait` in headless/worker mode so
+   * a worker waiting on a stuck command still regains control to inspect or cancel (0 disables). */
+  heartbeatIntervalMs?: number | undefined;
   unknownRefHint?: ((ref: string) => string | undefined) | undefined;
   /** Worker slices see only their own items; the description says so. */
   scope: "all" | "own";
@@ -113,6 +117,18 @@ function waitNote(end: WaitEnd, reports: readonly DispatchItemReport[]): string 
   }
 }
 
+function effectiveWaitBudgetMs(
+  mode: string | undefined,
+  timeoutSeconds: number | undefined,
+  deps: StatusToolDeps,
+): number | undefined {
+  const tuiBudgetMs = foregroundBudgetMs(mode, deps.foregroundBudgetSeconds);
+  if (tuiBudgetMs !== undefined) return tuiBudgetMs;
+  if (timeoutSeconds !== undefined) return undefined;
+  const checkInMs = normalizeHeartbeatIntervalMs(deps.heartbeatIntervalMs);
+  return checkInMs > 0 ? checkInMs : undefined;
+}
+
 function waitTool(deps: StatusToolDeps): ToolDefinition<typeof WaitParameters> {
   return {
     name: "task_wait",
@@ -130,7 +146,7 @@ function waitTool(deps: StatusToolDeps): ToolDefinition<typeof WaitParameters> {
       signal?.addEventListener("abort", onAbort, { once: true });
       if (signal?.aborted === true) onAbort();
       deps.foregroundWaits?.add(detach);
-      const limit = waitLimit(params.timeoutSeconds, foregroundBudgetMs(ctx?.mode, deps.foregroundBudgetSeconds));
+      const limit = waitLimit(params.timeoutSeconds, effectiveWaitBudgetMs(ctx?.mode, params.timeoutSeconds, deps));
       const timer = limit === undefined ? undefined : setTimeout(() => { end = limit.end; controller.abort(); }, limit.ms);
       try {
         const waits = targets.map((target) => target.provider.wait(target.id, controller.signal));

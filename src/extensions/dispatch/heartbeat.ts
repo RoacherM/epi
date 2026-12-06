@@ -1,6 +1,5 @@
 // Pure helpers for long-running dispatch heartbeats, Prompt Cache keep-warm decisions,
 // and post-compaction in-flight task snapshots (shared by both root and subagent runtimes).
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { CacheWarmingDecisionEvent, CacheWarmingDecisionEventResult } from "@earendil-works/pi-coding-agent";
 
 import { singleLine } from "./result.js";
@@ -10,8 +9,20 @@ import { jobLabel, type JobSnapshot } from "./worker-host.js";
 /** Default periodic heartbeat interval (10 minutes) for long-running background jobs & bg commands. */
 export const DEFAULT_HEARTBEAT_INTERVAL_MS = 600_000;
 
+/** Maximum safe 32-bit Node timer delay (ms). */
+const MAX_NODE_TIMER_MS = 2 ** 31 - 1;
+
 /** Matches @earendil-works/pi-ai CACHE_WARMING_MINIMUM_EXPECTED_SAVINGS ($0.05). */
 export const CACHE_WARMING_MIN_SAVINGS_USD = 0.05;
+
+/** Normalize a host/capsule heartbeat interval: 0 disables; non-finite or negative falls back to
+ * default; values past Node's 32-bit timer ceiling clamp to MAX_NODE_TIMER_MS instead of 1 ms. */
+export function normalizeHeartbeatIntervalMs(raw: number | undefined, fallback = DEFAULT_HEARTBEAT_INTERVAL_MS): number {
+  if (raw === undefined) return fallback;
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0) return fallback;
+  if (raw === 0) return 0;
+  return Math.min(MAX_NODE_TIMER_MS, Math.max(1, Math.floor(raw)));
+}
 
 function formatElapsed(sec: number): string {
   if (sec < 60) return `${sec}s`;
@@ -63,7 +74,7 @@ export function findLatestCompactionCheckpointId(entries: readonly unknown[]): s
 }
 
 /** Whether `messages` already contains the persisted `dispatch:in-flight` snapshot for `checkpointId`. */
-export function hasCompactionSnapshotMessage(messages: readonly AgentMessage[], checkpointId: string): boolean {
+export function hasCompactionSnapshotMessage(messages: readonly unknown[], checkpointId: string): boolean {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const msg = messages[i] as { role?: unknown; customType?: unknown; details?: { checkpointId?: unknown } } | undefined;
     if (msg?.role === "custom" && msg.customType === DISPATCH_IN_FLIGHT_TYPE && msg.details?.checkpointId === checkpointId) {

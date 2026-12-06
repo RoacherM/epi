@@ -64,16 +64,26 @@ export class NotificationGate {
     return originSessionId !== undefined ? !this.abortedSessions.has(originSessionId) : !this.fallbackAborted;
   }
 
+  isEditorDraftPresent(): boolean {
+    const ctx = this.ctx;
+    if (ctx === undefined || !ctx.hasUI || typeof ctx.ui?.getEditorText !== "function") return false;
+    try {
+      return ctx.ui.getEditorText().trim().length > 0;
+    } catch {
+      return false;
+    }
+  }
+
   canWake(originSessionId: string | undefined, lowPriority = false): boolean {
     const ctx = this.ctx;
     if (this.pi === undefined || ctx === undefined || this.compacting || this.uiPromptDepth > 0) return false;
-    if (typeof ctx.isIdle === "function" && !ctx.isIdle()) return false;
-    if (this.sessionId() !== originSessionId) return false;
-    if (lowPriority && ctx.hasUI && typeof ctx.ui?.getEditorText === "function") {
-      try {
-        if (ctx.ui.getEditorText().trim().length > 0) return false;
-      } catch { /* ignore UI draft probe failure */ }
+    try {
+      if (typeof ctx.isIdle === "function" && !ctx.isIdle()) return false;
+    } catch {
+      return false;
     }
+    if (this.sessionId() !== originSessionId) return false;
+    if (lowPriority && this.isEditorDraftPresent()) return false;
     return true;
   }
 
@@ -156,6 +166,8 @@ export interface NotificationLedgerOptions {
   footer?: () => string | undefined;
   /** The one-line summary prepended to the first wake after a compaction. */
   activeSummary?: () => string | undefined;
+  /** Optional gate disabling low-priority heartbeat auto-wakes (e.g. past an explicit drain horizon). */
+  allowLowPriorityWake?: () => boolean;
   /** Extra custom-message details merged ahead of `receipts` and `keys` (never overriding them). */
   payloadDetails?: ((entries: readonly LedgerEntry[]) => Record<string, unknown>) | undefined;
   /** Called with every entry Pi confirmed persisted, or that a pull (`task_status`, `board_read`)
@@ -232,20 +244,34 @@ export class NotificationLedger {
     this.entries.clear();
   }
 
-  hasReady(): boolean {
-    return this.readyEntries(true).length > 0;
+  /** Suppress the legacy one-line post-compaction wake prefix when a full snapshot was already persisted. */
+  suppressNextCompactedSummary(): void {
+    this.compactedSinceWake = false;
+  }
+
+  hasReady(includeLowPriority = true): boolean {
+    return this.readyEntries(true, false, includeLowPriority).length > 0;
   }
 
   hasUnsent(originSessionId = this.gate.sessionId()): boolean {
     return [...this.entries.values()].some((entry) => entry.state === "unsent" && entry.originSessionId === originSessionId);
   }
 
-  private readyEntries(requireAutoWake: boolean, sameSession = false): LedgerEntry[] {
+  private lowPriorityAllowed(includeLowPriority: boolean): boolean {
+    if (!includeLowPriority) return false;
+    if (this.options.allowLowPriorityWake?.() === false) return false;
+    return !this.gate.isEditorDraftPresent();
+  }
+
+  private readyEntries(requireAutoWake: boolean, sameSession = false, includeLowPriority = true): LedgerEntry[] {
     const gate = this.gate;
     const id = gate.sessionId();
+    const allowLow = !requireAutoWake || this.lowPriorityAllowed(includeLowPriority);
     return [...this.entries.values()].filter((entry) =>
-      entry.state === "unsent" && (!requireAutoWake || entry.autoWake) &&
-      (sameSession ? entry.originSessionId === id : gate.canWake(entry.originSessionId, entry.lowPriority === true)));
+      entry.state === "unsent"
+      && (!requireAutoWake || entry.autoWake)
+      && (allowLow || entry.lowPriority !== true)
+      && (sameSession ? entry.originSessionId === id : gate.canWake(entry.originSessionId, entry.lowPriority === true)));
   }
 
   /** Greedy batch under the byte cap; whatever does not fit waits for the next wake. */
@@ -282,10 +308,10 @@ export class NotificationLedger {
     };
   }
 
-  flush = (): boolean => {
+  flush = (includeLowPriority = true): boolean => {
     this.flushTimer = undefined;
     const pi = this.gate.pi;
-    const ready = this.batch(this.readyEntries(true));
+    const ready = this.batch(this.readyEntries(true, false, includeLowPriority));
     if (ready.length === 0 || pi === undefined) return false;
     let sent = false;
     try {
@@ -296,7 +322,7 @@ export class NotificationLedger {
       this.options.onSendError?.(error);
     }
     this.options.onChange?.();
-    if (sent && this.holdCount === 0 && !this.settledWakePending && this.readyEntries(true).length > 0) {
+    if (sent && this.holdCount === 0 && !this.settledWakePending && this.readyEntries(true, false, includeLowPriority).length > 0) {
       this.scheduleFlush();
     }
     return sent;
@@ -317,12 +343,12 @@ export class NotificationLedger {
     };
   }
 
-  flushFromDrain(): boolean {
+  flushFromDrain(includeLowPriority = true): boolean {
     if (this.flushTimer !== undefined) {
       clearTimeout(this.flushTimer);
       this.flushTimer = undefined;
     }
-    const sent = this.flush();
+    const sent = this.flush(includeLowPriority);
     if (sent) {
       this.settledWakePending = true;
       setImmediate(() => { this.settledWakePending = false; });
@@ -586,9 +612,10 @@ export class DrainBarrier {
       for (const off of unsubscribes) off();
       for (const release of releases) release();
     }
+    const expired = Date.now() >= deadline;
     if (this.options.stopWhen?.() !== true) {
       for (const source of sources) {
-        if (source.ledger.flushFromDrain()) break;
+        if (source.ledger.flushFromDrain(!expired)) break;
       }
     }
   }

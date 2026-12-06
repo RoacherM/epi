@@ -39,6 +39,9 @@ function readCapsule(path: string): WorkerCapsule {
   if (capsule.deadlineAt !== undefined && (typeof capsule.deadlineAt !== "number" || !Number.isFinite(capsule.deadlineAt))) {
     throw new Error("dispatch capsule deadlineAt must be a finite number when provided");
   }
+  if (capsule.heartbeatIntervalMs !== undefined && (typeof capsule.heartbeatIntervalMs !== "number" || !Number.isFinite(capsule.heartbeatIntervalMs) || capsule.heartbeatIntervalMs < 0)) {
+    throw new Error("dispatch capsule heartbeatIntervalMs must be a non-negative finite number when provided");
+  }
   return capsule as WorkerCapsule;
 }
 
@@ -459,6 +462,25 @@ class Worker {
     return create(this.capsule, [slice], sdk);
   }
 
+  private armDeadlineGuard(session: AgentSession): (() => void) | undefined {
+    const deadlineAt = this.capsule.deadlineAt;
+    if (deadlineAt === undefined) return undefined;
+    const remainingMs = deadlineAt - Date.now();
+    if (remainingMs <= 0) {
+      this.budgetStop = "timeout";
+      this.stopping = true;
+      return undefined;
+    }
+    const leadMs = Math.min(3_000, Math.max(250, Math.floor(remainingMs * 0.1)));
+    return armAbsoluteTimer(deadlineAt - leadMs, () => {
+      if (this.loopFinished || this.interrupted || this.stopping) return;
+      this.budgetStop = "timeout";
+      this.stopping = true;
+      this.runtime.barrier.wake();
+      void session.abort();
+    });
+  }
+
   async run(): Promise<void> {
     let session: AgentSession | undefined;
     let unsubscribe: (() => void) | undefined;
@@ -469,21 +491,14 @@ class Worker {
       this.usageBaseline = session.sessionManager.getEntries().length;
       for (const item of this.pendingSteers.splice(0)) this.deliverSteer(item.text, item.strategy);
       if (this.interrupted) throw new Error("worker was interrupted");
-      // F07: stop gracefully just before explicit deadlineAt so accumulated work is emitted as partial output.
-      if (this.capsule.deadlineAt !== undefined) {
-        const remainingMs = this.capsule.deadlineAt - Date.now();
-        const leadMs = Math.min(3_000, Math.max(250, Math.floor(remainingMs * 0.1)));
-        cancelDeadlineTimer = armAbsoluteTimer(this.capsule.deadlineAt - leadMs, () => {
-          if (this.loopFinished || this.interrupted || this.stopping) return;
-          this.budgetStop = "timeout";
-          this.stopping = true;
-          this.runtime.barrier.wake();
-          void session?.abort();
-        });
-      }
+      // F07: stop gracefully before explicit deadlineAt; if bootstrap already overran deadlineAt,
+      // skip launching any model request and settle cleanly as partial/timeout.
+      cancelDeadlineTimer = this.armDeadlineGuard(session);
       this.emit({ type: "started", pid: process.pid });
       unsubscribe = this.subscribe(session);
-      await this.drive(session, this.capsule.task, true);
+      if (!this.stopping && !this.interrupted) {
+        await this.drive(session, this.capsule.task, true);
+      }
       let verify = await this.verifyGate(session);
       while (!this.interrupted && !this.stopping && (this.interruptRequested || this.followUps.length > 0)) {
         this.interruptRequested = false;

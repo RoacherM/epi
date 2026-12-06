@@ -6,14 +6,13 @@ import { existsSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { getAgentDir, type ExtensionAPI, type ExtensionContext, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
 import { loadAgents, type AgentDefinition } from "./agents.js";
 import { bgHeartbeatNotice, BgProcessRuntime, createDispatchBashTool, exitNotice, type BgHeartbeatSnapshot, type BgJob } from "./bg-bash.js";
 import { BoardHub, COORDINATOR, createBoardTools, DEFAULT_BOARD_IDLE_MS, PeerBoard } from "./board.js";
-import { DEFAULT_HEARTBEAT_INTERVAL_MS, findLatestCompactionCheckpointId, hasCompactionSnapshotMessage, jobHeartbeatNotice, shouldForceCacheWarm } from "./heartbeat.js";
+import { DEFAULT_HEARTBEAT_INTERVAL_MS, findLatestCompactionCheckpointId, hasCompactionSnapshotMessage, jobHeartbeatNotice, normalizeHeartbeatIntervalMs, shouldForceCacheWarm } from "./heartbeat.js";
 import { InboxSpool, inboxNotice } from "./inbox-spool.js";
 import { DrainBarrier, NotificationGate, NotificationLedger, PollGuard, type LedgerEntry } from "./notify-ledger.js";
 import { createOutboxTool, installApprovalGuard } from "./outbox-guard.js";
@@ -148,6 +147,7 @@ export class DispatchRuntime {
       gate: this.gate,
       footer: () => this.inFlightFooter(),
       activeSummary: () => this.registry.activeSummary(this.gate.sessionId(), true),
+      allowLowPriorityWake: () => this.drainHorizonAt === undefined || Date.now() < this.drainHorizonAt,
       onAcked: (entries) => this.onAcked(entries),
       onChange: () => this.emitUiChange(),
       onSendError: (error) => process.stderr.write(`dispatch: notification failed: ${error instanceof Error ? error.message : String(error)}\n`),
@@ -217,17 +217,24 @@ export class DispatchRuntime {
 
   private settleSource(): SettleSource {
     return {
-      finiteWork: () => this.registry.list().filter((item) => item.active && item.finite),
+      finiteWork: () => this.registry.listForSession(this.gate.sessionId()).filter((item) => item.active && item.finite),
       ledger: this.ledger,
     };
   }
 
   private drainCapMs(): number {
-    const cap = this.host.drainMaxMs ?? DEFAULT_DRAIN_MAX_MS;
     const workerDeadline = this.worker?.capsule.deadlineAt;
-    const workerLeft = workerDeadline === undefined ? cap : workerDeadline - Date.now();
-    const bound = Math.max(0, Math.min(cap, workerLeft));
-    return this.drainHorizonAt === undefined ? bound : Math.max(0, Math.min(bound, this.drainHorizonAt - Date.now()));
+    if (this.host.drainMaxMs !== undefined) {
+      const explicit = this.drainHorizonAt === undefined ? this.host.drainMaxMs : this.drainHorizonAt - Date.now();
+      const bound = workerDeadline === undefined ? explicit : Math.min(explicit, workerDeadline - Date.now());
+      return Math.max(0, bound);
+    }
+    if (workerDeadline !== undefined) return Math.max(0, Math.min(DEFAULT_DRAIN_MAX_MS, workerDeadline - Date.now()));
+    // Open-ended jobs (no deadlineAt) are allowed to run past 4h unless host.drainMaxMs is set.
+    if (this.settleSource().finiteWork().some((work) => work.deadlineAt === undefined)) {
+      return Number.POSITIVE_INFINITY;
+    }
+    return DEFAULT_DRAIN_MAX_MS;
   }
 
   private createPool(sharedDaemonNames: readonly string[]): WorkerPool {
@@ -437,7 +444,7 @@ export class DispatchRuntime {
 
   private armJobHeartbeat(jobId: string): void {
     if (this.jobHeartbeatTimers.has(jobId)) return;
-    const intervalMs = this.host.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
+    const intervalMs = normalizeHeartbeatIntervalMs(this.host.heartbeatIntervalMs, DEFAULT_HEARTBEAT_INTERVAL_MS);
     if (intervalMs <= 0) return;
     const timer = setInterval(() => {
       const pool = this.pool;
@@ -471,7 +478,7 @@ export class DispatchRuntime {
     for (const item of this.registry.listForSession(sessionId)) {
       if (!item.active || !item.finite) continue;
       if (item.kind === "job") {
-        if (!this.notifyOnSettle.has(item.id)) continue;
+        if (this.notifyOnSettle.get(item.id) !== true) continue;
         try {
           if (this.pool?.status(item.id).parked === true) continue;
         } catch { continue; }
@@ -646,6 +653,7 @@ export class DispatchRuntime {
       ...createStatusTools({
         registry: this.registry, ledger: this.ledger, pollGuard: this.pollGuard, bg: this.bg,
         foregroundWaits: this.foregroundWaits, foregroundBudgetSeconds: this.host.foregroundBudgetSeconds,
+        heartbeatIntervalMs: this.host.heartbeatIntervalMs,
         unknownRefHint: this.host.ui?.unknownRefHint,
         scope: this.canDelegate ? "all" : "own",
       }),
@@ -699,6 +707,7 @@ export class DispatchRuntime {
           { customType: DISPATCH_IN_FLIGHT_TYPE, content: snapshot, display: false, details: { checkpointId, sessionId } },
           { triggerTurn: false },
         );
+        this.ledger.suppressNextCompactedSummary();
       } catch { /* best effort; context_with_system still preserves immediate visibility */ }
     });
     pi.on("context_with_system", (event, ctx) => {
@@ -714,15 +723,15 @@ export class DispatchRuntime {
         pending = undefined;
         return undefined;
       }
-      const injected: AgentMessage = {
-        role: "custom",
+      const injected = {
+        role: "custom" as const,
         customType: DISPATCH_IN_FLIGHT_TYPE,
         content: pending.text,
         display: false,
         details: { checkpointId: pending.checkpointId, sessionId },
         timestamp: Date.now(),
-      } as AgentMessage;
-      return { messages: [...event.messages, injected] };
+      };
+      return { messages: [...event.messages, injected as (typeof event.messages)[number]] };
     });
   }
 
@@ -751,13 +760,17 @@ export class DispatchRuntime {
         this.gate.defaultAutoWake(sessionId),
       );
     });
+    pi.on("before_agent_start", (event) => {
+      if (event.messageType === "user") this.drainHorizonAt = undefined;
+    });
     pi.on("agent_settled", async (_event, ctx) => {
       if (!this.shouldDrain(ctx)) return;
       if (this.host.drainMaxMs !== undefined && this.drainHorizonAt === undefined) {
         this.drainHorizonAt = Date.now() + this.host.drainMaxMs;
       }
       await this.barrier.drain();
-      if (this.settleSource().finiteWork().length === 0) this.drainHorizonAt = undefined;
+      const anyFinite = [this.settleSource(), ...(this.host.settleSources?.() ?? [])].some((s) => s.finiteWork().length > 0);
+      if (!anyFinite) this.drainHorizonAt = undefined;
     });
     pi.on("session_shutdown", (event, ctx) => this.onSessionShutdown(event.reason, ctx));
     for (const tool of others) pi.registerTool(tool);
@@ -765,6 +778,7 @@ export class DispatchRuntime {
   }
 
   async shutdown(): Promise<void> {
+    this.gate.onSessionShutdown();
     clearTimeout(this.stallTimer);
     for (const timer of this.jobHeartbeatTimers.values()) clearInterval(timer);
     this.jobHeartbeatTimers.clear();

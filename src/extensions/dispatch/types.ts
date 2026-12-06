@@ -113,10 +113,10 @@ export interface DispatchUiAdapter {
 export interface SettleSource {
   finiteWork(): readonly { deadlineAt?: number | undefined }[];
   ledger: {
-    hasReady(): boolean;
+    hasReady(includeLowPriority?: boolean): boolean;
     flushNow(): void;
     holdFlush(): () => void;
-    flushFromDrain(): boolean;
+    flushFromDrain(includeLowPriority?: boolean): boolean;
     onPut(listener: () => void): () => void;
   };
 }

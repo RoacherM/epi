@@ -17,6 +17,7 @@ import {
   findLatestCompactionCheckpointId,
   hasCompactionSnapshotMessage,
   jobHeartbeatNotice,
+  normalizeHeartbeatIntervalMs,
   shouldForceCacheWarm,
 } from "../dist/extensions/dispatch/heartbeat.js";
 import { DrainBarrier, NotificationGate, NotificationLedger } from "../dist/extensions/dispatch/notify-ledger.js";
@@ -118,6 +119,7 @@ test("heartbeat uses unique per-tick receipt revisions (reconcileFromBranch does
   editorDraft = "user typing a prompt...";
   ledger.put("job_1:hb", { text: "beat 2" }, { run: 2, lowPriority: true, originSessionId: "sess-A" });
   assert.equal(sent.length, 1, "low-priority heartbeat must defer while TUI editor has non-empty draft");
+  assert.equal(ledger.takeUnsentPayload(true), undefined, "agent_before_settle must not continue loop for heartbeat while TUI draft is non-empty");
   ledger.reconcileFromBranch();
   assert.equal(ledger.has("job_1:hb"), true, "tick #2 with distinct run must NOT be dropped by tick #1 receipt");
 
@@ -171,9 +173,9 @@ test("bg-bash emits periodic heartbeats for hung and output-producing background
   });
   t.after(async () => { await bg.shutdown(); });
 
-  // 1. Busy command with ANSI escape sequences -> reports positive deltaBytes and strips ANSI.
+  // 1. Busy command with ANSI, C1 CSI (\u009b), CR, bidi override (\u202e), and >2KiB output -> stripped & strictly <= 2048 B.
   const noisy = bg.spawn({
-    command: "printf '\\033[31mloop-line\\033[0m\\n'; sleep 0.05; printf 'loop-line-2\\n'; sleep 2",
+    command: "node -e 'process.stdout.write(\"\\x1b[31m\\u009b32m\\u202e\" + \"A\".repeat(3000) + \"\\r\\n\"); setTimeout(() => { process.stdout.write(\"loop-2\\n\"); setTimeout(() => {}, 2000); }, 40);'",
     cwd: stateDir, env: process.env, stdin: false, isDaemon: false, lifetimeSeconds: 10, sessionId: "s1",
   });
   bg.background(noisy);
@@ -192,22 +194,33 @@ test("bg-bash emits periodic heartbeats for hung and output-producing background
   });
   bg.background(daemon);
 
+  let resolveBothKinds;
+  const bothKindsSeen = new Promise((resolve) => { resolveBothKinds = resolve; });
+  const origHb = bg.options.onHeartbeat;
+  bg.options.onHeartbeat = (job, snapshot) => {
+    origHb(job, snapshot);
+    const hasNoisy = heartbeats.some((h) => h.id === noisy.id && h.snapshot.deltaBytes > 0);
+    const hasHung = heartbeats.some((h) => h.id === hung.id && h.snapshot.deltaBytes === 0);
+    if (hasNoisy && hasHung) resolveBothKinds();
+  };
+
   await Promise.race([
-    twoBeatsSeen,
-    new Promise((_, reject) => setTimeout(() => reject(new Error("timed out waiting for bg heartbeats")), 3_000).unref()),
+    bothKindsSeen,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("timed out waiting for both noisy and hung bg heartbeats")), 3_000).unref()),
   ]);
 
   assert.equal(heartbeats.some((h) => h.id === daemon.id), false, "daemons must not emit periodic heartbeats");
-  const noisyBeat = heartbeats.find((h) => h.id === noisy.id);
-  const hungBeat = heartbeats.find((h) => h.id === hung.id);
-  assert.ok(noisyBeat || hungBeat, "received bg heartbeat");
-  if (noisyBeat) {
-    assert.equal(noisyBeat.text.includes("\x1b["), false, "heartbeat tail must strip ANSI escape codes");
-    assert.match(noisyBeat.text, /task_cancel/);
-  }
-  if (hungBeat) {
-    assert.match(hungBeat.text, /no new output|still producing output/);
-  }
+  const noisyBeat = heartbeats.find((h) => h.id === noisy.id && h.snapshot.deltaBytes > 0);
+  const hungBeat = heartbeats.find((h) => h.id === hung.id && h.snapshot.deltaBytes === 0);
+  assert.ok(noisyBeat !== undefined, "must observe noisy bg heartbeat with positive deltaBytes");
+  assert.ok(hungBeat !== undefined, "must observe hung bg heartbeat with zero deltaBytes");
+  assert.ok(Buffer.byteLength(noisyBeat.snapshot.tail, "utf8") <= 2048, `tail exceeded 2048 B: ${Buffer.byteLength(noisyBeat.snapshot.tail, "utf8")}`);
+  assert.equal(noisyBeat.snapshot.tail.includes("\x1b["), false, "must strip ANSI CSI");
+  assert.equal(noisyBeat.snapshot.tail.includes("\u009b"), false, "must strip C1 CSI");
+  assert.equal(noisyBeat.snapshot.tail.includes("\u202e"), false, "must strip bidi override");
+  assert.equal(noisyBeat.snapshot.tail.includes("\r"), false, "must strip CR");
+  assert.match(noisyBeat.text, /still producing output/);
+  assert.match(hungBeat.text, /no new output/);
 
   // Exiting a command whose heartbeat already fired MUST still deliver the real exit notification!
   const short = bg.spawn({
@@ -378,6 +391,7 @@ test("dual-side post-compaction snapshot is visible on the VERY NEXT inference r
   assert.equal(persistedSnapshots.length, 1, "exactly one persisted in-flight snapshot on disk");
   assert.equal(hasCompactionSnapshotMessage(reopened.buildSessionProjection().messages, checkpointId), true);
 
+  await runtime.shutdown();
   session.dispose();
 });
 
@@ -486,4 +500,97 @@ if (cap.deadlineAt !== undefined) {
   assert.match(seenHeartbeats[0].text, /\[heartbeat\]/);
   assert.equal(runtime.ledger.has(`${snap.id}:hb`), false, "settle must discard pending heartbeat");
   assert.equal(runtime.ledger.has(snap.id), true, "final completion notification is queued");
+});
+
+test("background batch arms heartbeats with zero progress, per-job notifyOnSettle=false blocks cache warm, unbounded worker task_wait hands back on heartbeat interval, and normalizeHeartbeatIntervalMs guards invalid values", async (t) => {
+  // 1. normalizeHeartbeatIntervalMs guards NaN / negative / >32-bit values and keeps 0 as disabled.
+  assert.equal(normalizeHeartbeatIntervalMs(0), 0);
+  assert.equal(normalizeHeartbeatIntervalMs(Number.NaN), 600_000);
+  assert.equal(normalizeHeartbeatIntervalMs(-5), 600_000);
+  assert.equal(normalizeHeartbeatIntervalMs(2_147_483_648), 2_147_483_647);
+
+  // 2. Background batch (`tasks: [...], background: true`) arms heartbeats even when workers emit ZERO progress!
+  const dir = mkdtempSync(join(tmpdir(), "paco-batch-hb-"));
+  const silentWorker = join(dir, "silent-worker.mjs");
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(silentWorker, `
+import { readFileSync, unlinkSync } from "node:fs";
+import { Socket } from "node:net";
+try { unlinkSync(process.argv[2]); } catch {}
+const sock = new Socket({ fd: 3, readable: true, writable: true });
+sock.write(JSON.stringify({ type: "started", pid: process.pid }) + "\\n");
+setTimeout(() => {
+  sock.write(JSON.stringify({ type: "result", ok: true, turns: 1, output: "SILENT_DONE" }) + "\\n", () => process.exit(0));
+}, 240);
+`);
+  const tools = new Map();
+  const handlers = new Map();
+  const fakePi = {
+    on(ev, fn) { handlers.set(ev, [...(handlers.get(ev) ?? []), fn]); },
+    registerTool(def) { tools.set(def.name, def); },
+    registerCommand() {},
+    registerShortcut() {},
+    sendMessage() {},
+    getAllTools: () => [],
+  };
+  const runtime = new DispatchRuntime({
+    stateDir: join(dir, "dispatch"),
+    heartbeatIntervalMs: 60,
+    workerPath: silentWorker,
+  }, "root");
+  t.after(async () => {
+    await runtime.shutdown();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  });
+  runtime.mount(fakePi);
+  const fakeCtx = {
+    cwd: dir,
+    mode: "print",
+    isIdle: () => true,
+    sessionManager: { getSessionId: () => "sess-batch", getEntries: () => [], getBranch: () => [] },
+    ui: { setStatus() {}, setWidget() {} },
+  };
+  for (const fn of handlers.get("session_start") ?? []) fn({ reason: "startup" }, fakeCtx);
+
+  const hbKeys = new Set();
+  const origPut = runtime.ledger.put.bind(runtime.ledger);
+  runtime.ledger.put = (key, data, opts) => {
+    if (key.endsWith(":hb")) hbKeys.add(key);
+    return origPut(key, data, opts);
+  };
+
+  const batchRes = await tools.get("task").execute("call-batch", {
+    background: true,
+    tasks: [
+      { task: "silent one", name: "one" },
+      { task: "silent two", name: "two" },
+    ],
+  }, undefined, undefined, fakeCtx);
+  const batchJobs = batchRes.details.jobs;
+  assert.equal(batchJobs.length, 2);
+  await Promise.all(batchJobs.map((j) => runtime.pool.wait(j.id)));
+  assert.equal(hbKeys.has(`${batchJobs[0].id}:hb`), true, "batch job 1 must emit heartbeat without progress");
+  assert.equal(hbKeys.has(`${batchJobs[1].id}:hb`), true, "batch job 2 must emit heartbeat without progress");
+
+  // 3. Per-job notifyOnSettle=false must NOT trigger cache_warming_decision override!
+  const bgSilent = runtime.bg.spawn({
+    command: "sleep 10",
+    cwd: dir, env: process.env, stdin: false, isDaemon: false, lifetimeSeconds: 20, sessionId: "sess-wait",
+  });
+  runtime.bg.background(bgSilent);
+  // Headless unbounded task_wait hands back on heartbeatIntervalMs (60ms) without cancelling bgSilent!
+  const waitStarted = Date.now();
+  const waitRes = await tools.get("task_wait").execute("tw-1", { ids: [bgSilent.id] }, undefined, undefined, { ...fakeCtx, mode: "print" });
+  const waitElapsed = Date.now() - waitStarted;
+  assert.equal(waitRes.details.waitEnd, "budget", "headless unbounded task_wait must hand back on check-in interval");
+  assert.ok(waitElapsed < 1_000, `headless task_wait returned promptly (${waitElapsed}ms)`);
+  assert.equal(runtime.bg.summary(bgSilent.id).active, true, "bg job keeps running after check-in handback");
+
+  // Per-job notifyOnSettle=false check on cache_warming_decision.
+  const cwHandler = (handlers.get("cache_warming_decision") ?? [])[0];
+  const quietJob = await runtime.pool.startAsync({ task: "quiet", cwd: dir, originSessionId: "sess-quiet" });
+  runtime.notifyOnSettle.set(quietJob.id, false);
+  const idleStop = { type: "cache_warming_decision", action: "stop", continuationProbability: 0.15, missCost: 0.35, warmCost: 0.03 };
+  assert.equal(cwHandler(idleStop, { sessionManager: { getSessionId: () => "sess-quiet" } }), undefined, "per-job notifyOnSettle=false must not force paid warming");
+  await runtime.pool.cancel(quietJob.id, true);
 });

@@ -16,6 +16,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
 
+import { normalizeHeartbeatIntervalMs } from "./heartbeat.js";
 import { prepareExecutionGuard, reapOrphans, isPidAlive, isPgidAlive, snapshotDescendantPgids, terminateGroup, type ExecutionGuard } from "./reaper.js";
 import { newItemId, resolvePrefix } from "./registry.js";
 import { singleLine, tailLines } from "./result.js";
@@ -341,7 +342,7 @@ export class BgProcessRuntime {
 
   private armHeartbeat(job: BgJob): void {
     if (job.isDaemon || job.status !== "running" || job.heartbeatTimer !== undefined) return;
-    const intervalMs = this.options.heartbeatIntervalMs ?? DEFAULT_BG_HEARTBEAT_MS;
+    const intervalMs = normalizeHeartbeatIntervalMs(this.options.heartbeatIntervalMs, DEFAULT_BG_HEARTBEAT_MS);
     if (intervalMs <= 0 || this.options.onHeartbeat === undefined) return;
     job.lastHeartbeatRawBytes = job.rawOutputBytes;
     const timer = setInterval(() => {
@@ -740,20 +741,25 @@ export function exitNotice(report: DispatchItemReport): string {
 }
 
 function stripTerminalControl(text: string): string {
-  // Remove ANSI escape sequences and non-printable control chars (keeping \n and \t).
+  // Remove ANSI CSI/OSC, 8-bit C1 CSI (\u009b), CR, bidi overrides, and non-printable control chars.
   return text
     .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
+    .replace(/\u009b[0-?]*[ -/]*[@-~]/g, "")
     .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
-    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(/\r/g, "")
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, "");
 }
 
 function clampHeartbeatTail(text: string, maxBytes: number): string {
   const clean = stripTerminalControl(text).trimEnd();
   if (Buffer.byteLength(clean, "utf8") <= maxBytes) return clean;
+  const prefix = "...";
+  const budget = Math.max(0, maxBytes - prefix.length);
   const buf = Buffer.from(clean, "utf8");
-  let start = buf.length - maxBytes;
+  let start = buf.length - budget;
   while (start < buf.length && (buf[start]! & 0xc0) === 0x80) start += 1;
-  return `...${buf.subarray(start).toString("utf8")}`;
+  return `${prefix}${buf.subarray(start).toString("utf8")}`;
 }
 
 function formatDurationShort(sec: number): string {
