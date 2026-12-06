@@ -1,4 +1,4 @@
-// The /preview page (docs/preview-design.md §3): a full-screen view with two sides, the agent's
+// The /preview page: a full-screen view with two sides, the agent's
 // changes and the file browser, switched with Tab, and the agent's state on the last line.
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { TUI, TuiMouseEvent, TuiMouseEventResult } from "@earendil-works/pi-tui";

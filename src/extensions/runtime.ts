@@ -58,7 +58,7 @@ function reloadableAssembly(initial: ResolvedAssembly, next: ResolvedAssembly): 
   };
 }
 
-/** `--verbose` in Paco's TUI (docs/cli-design.md §2): the startup details Pi's own verbose startup
+/** `--verbose` in Paco's TUI: the startup details Pi's own verbose startup
  * shows (dist/modes/interactive/interactive-mode.js), reduced to what Paco tracks -- loaded
  * resources, model, session -- shown as transcript notices via `context.ui.notify`, the same path
  * `/paco`'s manifest-reload notice uses. Non-interactive runs (`-p`, `--mode json/rpc`) never build
@@ -379,7 +379,7 @@ export function createPacoRuntimeExtensions(
   // The last valid assembly: replaced only by a successful Manifest refresh, read by the runtime
   // and system-prompt extensions. It lives outside the factories on purpose: Pi re-runs them on
   // /reload, /new, session switch and fork, and a refresh that then fails must keep the last valid
-  // assembly (docs/development.md §9.3), not fall back to the startup one.
+  // assembly, not fall back to the startup one.
   let activeAssembly = initialAssembly;
   let activeIdentity = initialIdentity;
   // The project this process was launched in; a switch may never leave it (see below). Read at

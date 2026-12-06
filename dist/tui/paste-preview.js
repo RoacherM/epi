@@ -4,8 +4,7 @@ const { truncateToWidth, visibleWidth } = piTui;
 function fit(text, width) {
     return truncateToWidth(text, Math.max(0, width), "…");
 }
-// grok's popup reads roughly 40 columns against a much wider input box (item 7, docs/tui-design.md
-// 4.3): never narrower than the content needs, but widened toward (not capped at -- min() below
+// grok's popup reads roughly 40 columns against a much wider input box (item 7): never narrower than the content needs, but widened toward (not capped at -- min() below
 // still bounds it by whatever space the caller actually has) 60% of that space so a short hint or
 // title doesn't sit in an oddly cramped box.
 const WIDTH_FRACTION = 0.6;
@@ -30,7 +29,7 @@ function borderRow(theme, left, right, label, width) {
     return `${color(left)}${color("─".repeat(fill))}${theme.fg("muted", text)}${color("─")}${color(right)}`;
 }
 /** Rounded box; either edge can carry a label (image popups put their title on top, text popups
- * put their hint on the bottom -- docs/tui-design.md 4.3). */
+ * put their hint on the bottom --). */
 function box(theme, width, bodyLines, topLabel, bottomLabel) {
     const color = (text) => theme.fg("border", text);
     const rows = bodyLines.map((line) => {

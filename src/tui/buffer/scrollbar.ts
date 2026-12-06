@@ -1,5 +1,5 @@
 // A one-column vertical scrollbar beside a scrolling body, and the scroll position a click or drag
-// on it means (docs/tui-buffer-components.md). Shared by /preview, /review, /trace and the block
+// on it means. Shared by /preview, /review, /trace and the block
 // inspector, which differ only in how the column looks.
 import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 

@@ -28,7 +28,7 @@ export const PI_ENV_RULES = {
     PI_SELF_UPDATE_COMMAND: { kind: "cleared" },
     PI_PROGRAM_STATUS: { kind: "cleared" },
     // Pi 1.4: remote clipboard (OSC 52) and the codemode worker limit. Both are user-facing knobs, so
-    // Paco's own names bridge them like every other user-facing switch (docs/cli-design.md §2.1).
+    // Paco's own names bridge them like every other user-facing switch.
     PI_CLIPBOARD_OSC52: { kind: "bridged", paco: "PACO_CLIPBOARD_OSC52" },
     PI_CODEMODE_MAX_WORKERS: { kind: "bridged", paco: "PACO_CODEMODE_MAX_WORKERS" },
 };
@@ -41,8 +41,8 @@ export const PI_ENV_RULES = {
  * parent-to-child protocol, not configuration, and passes through so a parent still reaps a nested
  * paco's children. `PI_DISPATCH_DEPTH` is part of that protocol when it comes with the cookie every
  * worker's environment carries (worker-host.ts `prepareExecutionGuard`): a `paco` started inside a
- * worker, Paco's or a standalone dispatch one, keeps it and still cannot delegate
- * (docs/dispatch-design.md §2.2). Without a cookie it is a leftover and is cleared.
+ * worker, Paco's or a standalone dispatch one, keeps it and still cannot delegate.
+ * Without a cookie it is a leftover and is cleared.
  */
 export const DISPATCH_ENV_RULES = {
     PI_DISPATCH_DEPTH: { kind: "cleared" },
@@ -55,7 +55,7 @@ export const DISPATCH_ENV_RULES = {
  * them apart from an unclassified read.
  */
 export const PI_ENV_NOT_READ = [
-    // Process marker Pi's CLI/RPC entry sets for children (docs/environment-variables.md).
+    // Process marker Pi's CLI/RPC entry sets for children.
     "PI_CODING_AGENT",
     // Set by the bash tool for the commands it runs; it deletes inherited values itself.
     "PI_SESSION_ID",

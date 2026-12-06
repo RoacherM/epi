@@ -1,4 +1,4 @@
-// A scrolling, searchable view over lines of already-styled text (docs/tui-buffer-components.md):
+// A scrolling, searchable view over lines of already-styled text:
 // line-number gutter, optional wrapping, and TextNavigation's keys (motions, `/`, `n`/`N`, `:N`).
 // It draws only the body rows and reports the position; the host draws the frame around them.
 import { piTui } from "../pi-tui.js";

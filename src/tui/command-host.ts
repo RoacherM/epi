@@ -1,4 +1,4 @@
-// What built-in commands and key actions may touch in the app (docs/tui-design.md 4.6, 4.7).
+// What built-in commands and key actions may touch in the app.
 import type { ImageContent } from "@earendil-works/pi-ai";
 import type { AgentSession, AgentSessionRuntime, Theme } from "@earendil-works/pi-coding-agent";
 import type { Component, TUI } from "@earendil-works/pi-tui";
@@ -30,7 +30,7 @@ export interface CommandHost {
   flash(text: string): void;
   /** Append a block to the transcript (command output, info panels). */
   addBlock(component: Component): void;
-  /** Opens a block's full content in the floating inspector (docs/tui-buffer-overlay-design.md). */
+  /** Opens a block's full content in the floating inspector. */
   inspect(target: InspectTarget): void;
   getEditorText(): string;
   /** Whether the editor's autocomplete list is open (it takes Esc to close itself). */
@@ -43,17 +43,16 @@ export interface CommandHost {
    * chips (`[Image #N]`) keep their label in the text (D11); use this, not `getEditorText`, for anything actually sent
    * (submit, steer, external editor). Pair with `getEditorImages()` to also carry attachments. */
   getExpandedEditorText(): string;
-  /** Image attachments currently represented by `[Image #N]` chips in the editor (docs/tui-design.md
-   * 4.3); pass alongside `getExpandedEditorText()`'s result to `session.prompt`/`steer`/`followUp`. */
+  /** Image attachments currently represented by `[Image #N]` chips in the editor; pass alongside `getExpandedEditorText()`'s result to `session.prompt`/`steer`/`followUp`. */
   getEditorImages(): ImageContent[];
   /** Insert text at the editor's cursor without folding it into a chip, e.g. an extension's
    * programmatic snippet insertion. Ctrl+V's text case uses `pasteText` instead. */
   insertEditorText(text: string): void;
   /** Ctrl+V with text on the clipboard: same fold-or-not decision as a terminal bracketed paste
-   * (docs/tui-design.md 4.3), so a large clipboard paste chips exactly like a large terminal one. */
+   * so a large clipboard paste chips exactly like a large terminal one. */
   pasteText(text: string): void;
   /** Ctrl+V with an image on the clipboard, or an image file path dropped/pasted in: adds an
-   * `[Image #N]` chip at the cursor (docs/tui-design.md 4.3). */
+   * `[Image #N]` chip at the cursor. */
   insertImage(bytes: Uint8Array, mimeType: string): void;
   /** Record text in the editor's up-arrow history without submitting it. */
   addToHistory(text: string): void;
@@ -79,13 +78,13 @@ export interface CommandHost {
   clearTurnStatus(): void;
   /** Ctrl+O: opens or closes the most recent tool block (Transcript.toggleLastToolBlock). */
   toggleLastToolBlock(): void;
-  /** Ctrl+T (docs/tui-design.md 4.2/4.6, `app.thinking.toggle`): expands/collapses every finished
+  /** Ctrl+T (`app.thinking.toggle`): expands/collapses every finished
    * thinking block, independent of Ctrl+O's tool/user-message toggle. */
   toggleThinkingExpanded(): void;
   exit(code?: number): Promise<void>;
   /** `session.reload()` rebuilds resources and the extension runtime in place; it does not go
    * through AgentSessionRuntime, so it skips setBeforeSessionInvalidate/setRebindSession. This
-   * redoes the host-owned parts of docs/tui-design.md 6.3 (widgets, autocomplete, keybindings). */
+   * redoes the host-owned parts (widgets, autocomplete, keybindings). */
   reloadSession(): Promise<void>;
   /** Re-read the settings Paco's interface honours (cursor, scrollbar, mouse, autocomplete rows,
    * HTTP timeout) and apply them: Pi's applyRuntimeSettings. /settings calls it after a change;
@@ -96,6 +95,6 @@ export interface CommandHost {
   resetAutocomplete(): void;
   /** Clear the transcript and replay `session.messages` from scratch. `session.navigateTree()`
    * (unlike /new, /resume, /reload) moves the leaf without going through AgentSessionRuntime, so
-   * it never triggers `setRebindSession`; /tree calls this itself afterward (docs/tui-design.md §15). */
+   * it never triggers `setRebindSession`; /tree calls this itself afterward. */
   resetTranscript(): void;
 }

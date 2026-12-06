@@ -47,7 +47,7 @@ export function configureHttp(settingsManager) {
     configureHttpDispatcher(settingsManager.getHttpIdleTimeoutMs());
 }
 function createSettingsManager(cwd, agentDir) {
-    // Project .pi/settings.json is Pi's config, never Paco's (docs/decisions.md C1).
+    // Project .pi/settings.json is Pi's config, never Paco's.
     return SettingsManager.create(cwd, agentDir, { projectTrusted: false });
 }
 /**
@@ -177,7 +177,7 @@ function refuseCrossProjectSession(argument, sessionPath, projectIdentity) {
 /** Pi's own resolution order (main.js ~536-539): --session-dir, then its ENV_SESSION_DIR
  * (PI_CODING_AGENT_SESSION_DIR), then the sessionDir setting. Paco never reads Pi's variable here --
  * a Pi user's own PI_CODING_AGENT_SESSION_DIR must not silently redirect Paco's sessions (no shared
- * config, docs/cli-design.md §2) -- so this is PACO_SESSION_DIR instead, same semantics. `~` is
+ * config) -- so this is PACO_SESSION_DIR instead, same semantics. `~` is
  * expanded here; SessionManager's own statics expand it again (harmless). */
 function startupSessionDir(parsed, settingsManager) {
     const envSessionDir = process.env.PACO_SESSION_DIR;
@@ -243,7 +243,7 @@ const OFF_SWITCHABLE = new Set(BUILT_IN_EXTENSION_NAMES);
  * Two extensions may not register the same command. Pi would rename both to "/name:1" and
  * "/name:2", so the name the user types and the documentation gives silently stops working, or runs
  * the other extension's command. Paco refuses that at startup and says which extensions clash. Same
- * rule for every extension, built-in or not (docs/architecture.md §3.5).
+ * rule for every extension, built-in or not.
  */
 function duplicateCommandDiagnostics(services, assembly) {
     const owners = new Map();

@@ -22,7 +22,7 @@ export declare class AssistantBlock implements Component, SpineMember, ClockGate
     private lastStreaming;
     private readonly timing;
     private readonly expandedOverride;
-    /** Completion flash per thinking run, keyed like `timing` (docs/tui-design.md 4.2 "完成闪烁"). */
+    /** Completion flash per thinking run, keyed like `timing` ("完成闪烁"). */
     private readonly flashes;
     /** The run drawn as live "Thinking…" by the last rebuild. Only a run seen active here flashes
      * when it ends, so replayed history (never streamed in this process) never does -- the same
@@ -34,7 +34,7 @@ export declare class AssistantBlock implements Component, SpineMember, ClockGate
      * into, so a run built from several adjacent `thinking` content parts still gets one timer. */
     private recordEvent;
     updateContent(message: AssistantMessage, streaming: boolean, event?: AssistantMessageEvent): void;
-    /** Ctrl+T (docs/tui-design.md 4.2/4.6's `app.thinking.toggle`): sets every run in this message to
+    /** Ctrl+T (`app.thinking.toggle`): sets every run in this message to
      * the same state and drops any run a click had individually overridden, mirroring Pi's own
      * `setHideThinkingBlock` clearing `thinkingVisibilityOverrides`. */
     setGlobalExpanded(expanded: boolean): void;

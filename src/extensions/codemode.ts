@@ -11,7 +11,7 @@ import {
 
 /**
  * The `codemode` tool, with its `models` helper on, pointing the model at Paco's own reference
- * (docs/mcp-design.md §2, decision NM5). The SDK's description ends its `models` line with
+ * (decision NM5). The SDK's description ends its `models` line with
  * "Read <SDK package>/docs/codemode.md first.": a path inside node_modules to a document written
  * for the SDK's own harness. Paco ships its own copy (docs/model/codemode.md, packed into the
  * release bundle by scripts/release.mjs) and swaps the path in both places the description comes

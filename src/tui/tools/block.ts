@@ -1,6 +1,6 @@
-// grok tool block frame (docs/tui-design.md 4.2): a marker before the call line and result rows
+// grok tool block frame: a marker before the call line and result rows
 // indented under it. The marker is the rotating x while the call runs, then `$` for shell commands and
-// `◆` for the rest (docs/tui-glyphs-design.md, src/tui/glyphs.ts). While a call runs, its result shows
+// `◆` for the rest (src/tui/glyphs.ts). While a call runs, its result shows
 // as the running slice: the newest RUNNING_SLICE_ROWS rows, whatever renderer drew them (codemode's
 // nested calls, an MCP tool's progress, an extension's own rows). Replaces Pi's background box
 // (`renderShell: "self"`).

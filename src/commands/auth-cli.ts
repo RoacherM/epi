@@ -1,4 +1,4 @@
-// `paco auth print-api-key|print-bearer-token|check` (docs/cli-design.md §3), mirroring Pi's own
+// `paco auth print-api-key|print-bearer-token|check`, mirroring Pi's own
 // `runAuthCommand`/`resolveCredentialForPrint`/`checkProviderAuth` (dist/main.js,
 // dist/cli/credential-print.js, dist/cli/auth-check.js -- none of the three are exported) using
 // only ModelRuntime and resolveCliModel, which are. Credentials are read from Paco's own agent

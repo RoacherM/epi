@@ -1,4 +1,4 @@
-// `paco mcp add|remove|list|login|logout` (docs/mcp-design.md §6): usage aligned to Pi's own
+// `paco mcp add|remove|list|login|logout`: usage aligned to Pi's own
 // `pi mcp` (extensions/mcp/cli.js), but Paco parses its own arguments and reads/writes its own
 // files -- Pi's `runMcpCommand` can't be reused directly: its project config path is hardcoded to
 // `join(cwd, CONFIG_DIR_NAME, "mcp.json")` (`.pi/mcp.json`, cli.js:127) and its trust check uses

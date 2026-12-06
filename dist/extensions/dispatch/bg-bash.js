@@ -1,4 +1,4 @@
-// Managed async `bash` (docs/dispatch-design.md §3.3). The tool is Pi's own bash definition with
+// Managed async `bash`. The tool is Pi's own bash definition with
 // custom operations: a command that finishes inside its sync window returns exactly what Pi's bash
 // returns (same `BashToolDetails`, same renderers); one that outlives the window, is a daemon, or is
 // detached by hand stays in this process's registry as `bg_<id>` and reports its exit once through
@@ -432,7 +432,7 @@ export class BgProcessRuntime {
             .filter((meta) => meta !== undefined);
     }
     /** ① reap every dead host's non-detached `running` record and mark it `lost`; ② return this session's
-     * terminal, unnotified records for the ledger (docs/dispatch-design.md §3.3.2). */
+     * terminal, unnotified records for the ledger. */
     reconcile(sessionId) {
         const now = Date.now();
         const pending = [];

@@ -3,7 +3,7 @@ import { BUILT_IN_SOURCES, loadWebConfig, MAX_COUNT, sourceKey, updateWebConfig 
 import { webRenderers } from "../web/render.js";
 import { chooseSources, fetchPage, hybridSearch, resolveRange, SeenDates, WebParamError } from "../web/search.js";
 import { createSource } from "../web/sources.js";
-/** The extension's own version, apart from Paco's (docs/architecture.md §3.6). */
+/** The extension's own version, apart from Paco's. */
 export const WEB_VERSION = "0.1.0";
 /** The sources that can run now, in configuration order: enabled, and with a key for a built-in. */
 function usableSources(pacoHome, config, callTool) {

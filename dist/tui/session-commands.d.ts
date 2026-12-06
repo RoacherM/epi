@@ -45,6 +45,6 @@ export declare function runCopy(host: CommandHost, options?: {
     fromKey?: boolean;
 }): Promise<void>;
 /** `/reload`: like Pi, refuse while a turn or compaction is running, then `session.reload()` and
- * rebuild the host state it doesn't cover (docs/tui-design.md 6.3) via `host.reloadSession`. */
+ * rebuild the host state it doesn't cover via `host.reloadSession`. */
 export declare function runReload(host: CommandHost): Promise<void>;
 //# sourceMappingURL=session-commands.d.ts.map

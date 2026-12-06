@@ -1,4 +1,4 @@
-// External event inbox (docs/dispatch-design.md §3.1.2): `<stateDir>/inbox/<target>/{tmp,pending,done}/`.
+// External event inbox: `<stateDir>/inbox/<target>/{tmp,pending,done}/`.
 // Producers (a webhook bridge, a CLI) write `tmp/<uuid>.tmp`, fsync, then hard-link it to
 // `pending/<sha256(dedupKey)>.json`: `link()` fails atomically on a duplicate, and a key already in
 // `done/` is a replay. One live host owns a target (`owner.lock`); it re-checks ownership before

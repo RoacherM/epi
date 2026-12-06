@@ -42,8 +42,7 @@ for (let y = 0; y + 1 < LOGO_PIXELS.length; y += 2) {
     }
 }
 // The welcome page plays a short intro, then rests on the static frame: an endless shimmer would
-// redraw ~8 rows 24 times a second for as long as the page sits idle (docs/tui-motion-design.md §1:
-// no idle cost). Full strength for the first 3s, then an ease-out to nothing at 4s.
+// redraw ~8 rows 24 times a second for as long as the page sits idle (no idle cost). Full strength for the first 3s, then an ease-out to nothing at 4s.
 const INTRO_FULL_MS = 3000;
 const INTRO_MS = 4000;
 /** How strongly the welcome page animates `elapsedMs` after it was first drawn; 0 once settled. */

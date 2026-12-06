@@ -1,4 +1,4 @@
-// The parent <-> worker JSONL protocol on `fd 3` (docs/dispatch-design.md §2.1). Using a dedicated
+// The parent <-> worker JSONL protocol on `fd 3`. Using a dedicated
 // descriptor instead of stdout means a plugin or MCP server printing to fd 1 can never corrupt it,
 // and no Pi-internal stdout takeover is needed. Both directions share the one socket pair.
 import type { Socket } from "node:net";

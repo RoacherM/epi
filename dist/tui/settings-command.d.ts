@@ -9,7 +9,7 @@ interface PacoSetting {
 /**
  * Paco's show-hardware-cursor value. Pi's getShowHardwareCursor falls back to the PI_HARDWARE_CURSOR
  * environment variable when settings.json has no value; Paco never honours a user's Pi environment
- * (like PACO_SESSION_DIR instead of PI_CODING_AGENT_SESSION_DIR, docs/cli-design.md), so unset is
+ * (like PACO_SESSION_DIR instead of PI_CODING_AGENT_SESSION_DIR), so unset is
  * off. Global settings are all of Paco's settings: its SettingsManager never loads a project's
  * .pi/settings.json (services.ts, `projectTrusted: false`).
  */

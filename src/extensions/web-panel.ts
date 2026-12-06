@@ -1,4 +1,4 @@
-// `/web` (docs/web-search-design.md §6.1): one row per source -- on/off, key and where it comes from,
+// `/web`: one row per source -- on/off, key and where it comes from,
 // the last test -- and per source: enter a key (masked), copy the DeepSeek model's key, turn it on or
 // off, remove the stored key, run a test search. Loaded only when the command runs.
 import type { ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";

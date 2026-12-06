@@ -1,4 +1,4 @@
-// Web search configuration (docs/web-search-design.md §5): `<pacoHome>/web.json` names the sources and
+// Web search configuration: `<pacoHome>/web.json` names the sources and
 // their settings, `<pacoHome>/web-auth.json` (0600) holds their keys, apart from any model provider's
 // key. Global only: a key must not travel with a repository. A broken file fails startup visibly.
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";

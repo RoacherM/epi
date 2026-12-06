@@ -42,7 +42,7 @@ function loadRulesText(rules) {
     return `# Paco Rules\n\n${contents.join("\n\n")}`;
 }
 /** Built-in extensions allowed in a child session and their defaults when omitted in preset scope.
- * `paco:task` is excluded: subagents may not spawn subagents (docs/development.md §12.3). */
+ * `paco:task` is excluded: subagents may not spawn subagents. */
 const CHILD_BUILTINS = {
     "paco:mcp": { scopeKey: "mcp", defaultOn: false },
     "paco:hooks": { scopeKey: "hooks", defaultOn: true },
@@ -161,7 +161,7 @@ function extensionAliases(value) {
     return [...aliases];
 }
 /**
- * Extensions are matched more loosely than skills (docs/subagents-design.md §7): a Manifest may
+ * Extensions are matched more loosely than skills: a Manifest may
  * declare `npm:pkg`, `git:...` or a path, and a caller naturally writes the short name. An exact
  * value always wins; a short name that fits two extensions is an error, not a guess.
  */

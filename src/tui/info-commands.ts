@@ -1,4 +1,4 @@
-// /name, /session, /hotkeys, /scoped-models (docs/tui-design.md 4.6); registered in builtins.ts.
+// /name, /session, /hotkeys, /scoped-models; registered in builtins.ts.
 // Mirrors Pi's handleNameCommand, handleSessionCommand, handleHotkeysCommand, showModelsSelector
 // (interactive-mode.js).
 import { dirname, join } from "node:path";
@@ -128,7 +128,7 @@ export async function runSession(host: CommandHost): Promise<void> {
 // ── /hotkeys ─────────────────────────────────────────────────────────────────
 
 /** Paco's own app-level actions (src/tui/keys.ts), with the wording Paco actually implements: three
- * of these read differently from Pi's table because docs/tui-design.md 4.7 deliberately remaps
+ * of these read differently from Pi's table because Paco deliberately remaps
  * them (Ctrl+P is kept for the command palette, so model cycling is unbound by default,
  * Enter/Alt+Enter swap follow-up/steer, Ctrl+C also aborts/quits). The rest of the wording tracks
  * Pi's own KEYBINDINGS descriptions. */

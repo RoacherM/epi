@@ -8,12 +8,12 @@ import { durationBar, fitCallRow } from "./common.js";
 import { createFlashState, disposeFlash, isFlashing, startFlash } from "./flash.js";
 const GROUP_KINDS = new Set(["read", "grep", "find", "ls"]);
 /** Only a built-in read/grep/find/ls tool groups; an extension overriding one of these names (or any
- * other extension tool) never does (docs/tui-design.md 4.2: "Only built-in read-only tools group"). */
+ * other extension tool) never does ("Only built-in read-only tools group"). */
 export function asGroupKind(toolName, isBuiltIn) {
     return isBuiltIn && GROUP_KINDS.has(toolName) ? toolName : undefined;
 }
 /** grok observed verb ("Read"); noun counts calls, not results, matching the observed
- * `Read 2 files, Searched 1 pattern, Listed 1 dir` (docs/tui-design.md 4.2, grok notes 4.4). Neither
+ * `Read 2 files, Searched 1 pattern, Listed 1 dir` (grok notes 4.4). Neither
  * source gives `find` a verb. "Found N files" was tried first and rejected on review: it reads as a
  * *result* count ("N files were found") when it's actually a *call* count (find was invoked N times,
  * each returning anywhere from 0 to many files) -- the same trap `grep`'s "matches" wording avoids by
@@ -150,8 +150,8 @@ function summarize(members) {
 }
 /** Pure text+layout for the collapsed group line, split out from `GroupedMessages` so widths
  * 40/80/120 can be checked without a real `Transcript`/`ToolEntry`. While a member runs, the marker is
- * the rotating x, read at `now`; once all settled it shakes twice and becomes `◈`
- * (docs/tui-glyphs-design.md §3). The turn spine's carriage sits on it while it runs. */
+ * the rotating x, read at `now`; once all settled it shakes twice and becomes `◈`.
+ * The turn spine's carriage sits on it while it runs. */
 export function verbGroupLine(members, theme, width, now = displayNow()) {
     const { running, failed, completed, breakdown } = summarize(members);
     const anyRunning = running > 0;
@@ -170,8 +170,8 @@ export function verbGroupLine(members, theme, width, now = displayNow()) {
         endedAt: ended.length > 0 ? Math.max(...ended) : undefined,
     }, now)} `;
     const contentWidth = Math.max(1, width - PREFIX - 2);
-    // The group's bar is the sum of its members' times, in the same column as single calls
-    // (docs/tui-one-column-design.md §2.2); none while one runs or when a time is missing.
+    // The group's bar is the sum of its members' times, in the same column as single calls,
+    // none while one runs or when a time is missing.
     const times = members.map((member) => member.durationMs);
     const total = !anyRunning && times.every((ms) => ms !== undefined) ? times.reduce((sum, ms) => sum + ms, 0) : undefined;
     const bar = total === undefined ? "" : durationBar(theme, total);

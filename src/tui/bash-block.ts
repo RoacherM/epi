@@ -1,4 +1,4 @@
-// User `!` / `!!` shell commands (docs/tui-design.md 4.2, 7). Behaviour mirrors Pi's
+// User `!` / `!!` shell commands. Behaviour mirrors Pi's
 // `handleBashCommand` (interactive-mode.js): emit `user_bash` so extensions can intercept, then
 // `session.executeBash`, which already records the result into session history and LLM context
 // (excluded when `excludeFromContext`). Paco draws its own frame instead of reusing Pi's exported
@@ -137,7 +137,7 @@ export class UserBashBlock implements Component, SpineMember, ClockGated {
     const marker = this.marker(running);
     const { text, extraLines } = shortenCommand(this.command, undefined);
     const extra = extraLines > 0 ? this.theme.fg("dim", ` · +${extraLines} lines`) : "";
-    // The same column and bar as a collapsed model's call row (docs/tui-one-column-design.md §2.2): the
+    // The same column and bar as a collapsed model's call row: the
     // time so far while it runs, the final time once done; a failure or a cancel draws none. A `!cmd`
     // has no expanded state (Ctrl+O opens tool blocks), so it never shows the number there.
     const ms = this.status === "done" ? this.durationMs : running && this.startedAt !== undefined ? Math.max(0, displayNow() - this.startedAt) : undefined;

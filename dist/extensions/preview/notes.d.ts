@@ -32,7 +32,7 @@ export interface NewNote {
     text: string;
     file: ReviewFile;
 }
-/** Custom session entry type for a persisted review note (docs/review-design.md §4). */
+/** Custom session entry type for a persisted review note. */
 export declare const REVIEW_NOTE_ENTRY = "paco.review.note.v1";
 /** Whether a custom session entry of this type holds a review note. */
 export declare function isReviewNoteEntryType(customType: string): boolean;

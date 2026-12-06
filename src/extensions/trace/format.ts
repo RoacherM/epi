@@ -1,4 +1,4 @@
-// Small, dependency-free formatters for /trace (docs/trace-design.md §3): durations, times,
+// Small, dependency-free formatters for /trace: durations, times,
 // JSON and usage. Every value is presentation only; the raw record is kept elsewhere.
 
 /** A duration the way the list and the inspector show it: sub-millisecond, milliseconds, seconds,
@@ -61,7 +61,7 @@ export interface UsageLine {
   subset?: boolean;
 }
 
-/** Usage and cost broken into named lines (docs/trace-design.md §5): `reasoning` is a subset of
+/** Usage and cost broken into named lines: `reasoning` is a subset of
  * `output`, `cacheWrite1h` a subset of `cacheWrite`; both are labelled rather than re-added. */
 export function usageLines(usage: unknown): UsageLine[] {
   if (typeof usage !== "object" || usage === null) return [];

@@ -1,4 +1,4 @@
-// The /trace page (docs/trace-design.md §2, §3, §9): a full-screen view over the current branch,
+// The /trace page: a full-screen view over the current branch,
 // with a two-lane timeline, a one-line-per-step list and a five-section inspector. It never leaves
 // the TUI and never touches the composer: Esc closes it and the existing draft is untouched.
 import type { SessionEntry, Theme } from "@earendil-works/pi-coding-agent";
@@ -25,7 +25,7 @@ type DetailLine = Segment[];
 const SECTIONS = ["Summary", "Payload", "Result", "Schema", "Timing"] as const;
 type Section = (typeof SECTIONS)[number];
 
-// The transcript's glyphs (docs/tui-glyphs-design.md §4): a step looks like what it is in the chat.
+// The transcript's glyphs: a step looks like what it is in the chat.
 const KIND_GLYPH: Record<string, string> = { model: GLYPHS.model, tool: GLYPHS.tool, user: GLYPHS.user, event: GLYPHS.event, unknown: "?" };
 
 /** A step's icon: the rotating x while it runs, a `×` once it failed, else its kind (`$` for bash). */
@@ -106,7 +106,7 @@ export class TracePage {
   private summary(): TraceSummary {
     // The leaf is the branch's change signal: every append advances it, as does a branch move. The
     // recorder generation covers the gap before an observation is persisted as an entry (a running
-    // tool), and any other observation update (docs/trace-design.md §6.2).
+    // tool), and any other observation update.
     const signature = `${this.options.session.getLeafId() ?? "∅"}|${this.options.recorder.generation}`;
     if (this.cache?.signature === signature) return this.cache.summary;
     const summary = projectTrace(this.options.session.getBranch(), this.options.recorder);

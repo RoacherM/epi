@@ -1,4 +1,4 @@
-// Paco's thin host adapter for the portable dispatch extension (docs/dispatch-design.md §2.1): the
+// Paco's thin host adapter for the portable dispatch extension: the
 // Paco state dir, `.paco/agents` presets, PacoConfigError, Pi-text rewriting, the task hook bridge,
 // the Paco worker bootstrap (Manifest scope + Magpie), Paco's grok TUI renderers, and `todo`.
 import { dirname, join } from "node:path";

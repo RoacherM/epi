@@ -77,9 +77,9 @@ export function buildInlineExtensions(
   assembly: ResolvedAssembly,
   pacoHome: string,
   runtimeIdentity: PacoRuntimeIdentity,
-  /** A subagent's own process (src/worker.ts): `{ mcpServerFilter: ["name"] }` narrows the MCP
-   * servers it connects to (docs/subagents-design.md §3), `{ child: true }` drops the hook handlers
-   * a child may not run (docs/subagents-design.md §9.4). A bare array is the pre-`child` shorthand
+  /** A subagent's own process: `{ mcpServerFilter: ["name"] }` narrows the MCP
+   * servers it connects to, `{ child: true }` drops the hook handlers
+   * a child may not run. A bare array is the pre-`child` shorthand
    * for `{ mcpServerFilter: array }`. Undefined in a normal run. */
   ...optional: [
     resolveAssembly?: () => ResolvedAssembly,
@@ -107,7 +107,7 @@ export function buildInlineExtensions(
           // --dry-run and startup immediately. Pi's own createMcpExtension only surfaces
           // LoadedMcpConfig.errors as a soft `ctx.ui.notify(..., "warning")` after session_start
           // (extensions/mcp/index.js's reportProblems) -- not visible enough for AGENTS.md's "failures
-          // must be visible" (docs/mcp-design.md; this repo's existing --dry-run contract predates the
+          // must be visible" (this repo's existing --dry-run contract predates the
           // Pi 0.99 upgrade and is kept here rather than downgraded to Pi's softer default).
           const mcpConfigSource = { pacoHome, resolveAssembly };
           const preflight = loadNativeMcpConfig(mcpConfigSource, process.cwd());
@@ -119,7 +119,7 @@ export function buildInlineExtensions(
           // child run with a silently empty server set (stage-1 review P1-1).
           filterMcpServers(preflight, mcpServerFilter);
           extensions.push(createPacoMcpExtension(mcpConfigSource, mcpServerFilter));
-          // Both required alongside paco:mcp (docs/mcp-design.md §2): codemode for the default
+          // Both required alongside paco:mcp: codemode for the default
           // exposure: "codemode" servers, tool-search for "deferred" exposure. Neither is Pi's own
           // builtin (those are never loaded -- Paco always runs with noExtensions, which in 0.99 also
           // disables builtins, and never adds `-e builtin:*`); these are plain inline copies, so there

@@ -141,7 +141,7 @@ export async function runPacoUpdate(options) {
 /** Mirrors Pi's `printPackageCommandHelp("update")` (dist/package-manager-cli.js), in Paco's own
  * words: `--extensions`/`<source>` clears the Manifest's extension package cache instead of
  * updating settings.json entries, and there's no `--force` (Paco's own update always re-verifies
- * the installer's checksum; see docs/cli-design.md §3). */
+ * the installer's checksum; see). */
 export function renderUpdateHelp() {
     return `Usage:
   paco update [--self|--extensions|--models|--all] [<source>]
@@ -174,7 +174,7 @@ function stripUpdatePrefixFlags(argv) {
     }
     return argv.filter((argument) => !UPDATE_PREFIX_FLAGS.has(argument));
 }
-/** `paco update [--self|--extensions|--models|--all] [<source>]` (docs/cli-design.md §3). A bare
+/** `paco update [--self|--extensions|--models|--all] [<source>]`. A bare
  * `<source>` with no flag is the same as `--extensions <source>`: it does not scope the clear to
  * that one extension (there is no per-source cache to target -- see clearExtensionPackageCache's
  * doc comment), it just gets echoed in the printed message. */

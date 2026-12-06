@@ -1,4 +1,4 @@
-// Live observations for /trace (docs/trace-design.md §4.1, §6.2): the SDK only records a tool's
+// Live observations for /trace: the SDK only records a tool's
 // execute() time, so the wall-clock lifecycle span comes from the tool_execution_start/end events
 // this process sees. The recorder keeps those spans and the in-flight tools; the projection
 // reconciles them with the session branch by call id.

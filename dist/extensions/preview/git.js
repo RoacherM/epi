@@ -1,4 +1,4 @@
-// Git reads for /review (docs/review-design.md §3): argv arrays, machine output, no shell and no
+// Git reads for /review: argv arrays, machine output, no shell and no
 // user-configured diff or textconv program. Path listings use -z so paths are literal, never quoted
 // or re-encoded; blob reads use an explicit object name and never a path that could look like a
 // flag. Status and index failures throw, so the page shows them instead of "no changes".

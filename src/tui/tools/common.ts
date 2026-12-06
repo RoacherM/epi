@@ -32,7 +32,7 @@ export class LinesComponent implements Component {
 
   /** `inspectable` row indices count the rows as split here, one per "\n"-separated part.
    * `columnRows` are rows of the turn's column -- a failure row -- cut at the reply's measure;
-   * every other row is data and keeps the full width (docs/tui-one-column-design.md §2.1). */
+   * every other row is data and keeps the full width. */
   setLines(lines: string[] | string, inspectable?: Inspectable, columnRows: readonly number[] = []): void {
     if (typeof lines === "string") {
       this.lines = lines ? lines.split("\n") : [];
@@ -78,7 +78,7 @@ export function isErrorResult(result: AgentToolResult<unknown>, context: ToolRen
 }
 
 /**
- * grok truncation rule (docs/tui-design.md 4.2): up to 5 lines in full, otherwise the first 2, an
+ * grok truncation rule: up to 5 lines in full, otherwise the first 2, an
  * ellipsis row, and the last 3. `ellipsis` styles that row; callers pick its colour (8.4 keeps the
  * model's bash block `muted` and the `!cmd` block `toolOutput`).
  */
@@ -87,8 +87,8 @@ export function truncateOutputLines(lines: string[], ellipsis: (text: string) =>
   return [...lines.slice(0, 2), ellipsis(`… +${lines.length - 5} lines`), ...lines.slice(-3)];
 }
 
-/** A running tool's output under its call row, newest rows last (docs/tui-ctrl-o-per-block-design.md
- * §9.1): the call row and these fit in the spine's tip (TIP_ROWS = 8), where the carriage moves. */
+/** A running tool's output under its call row, newest rows last:
+ * the call row and these fit in the spine's tip (TIP_ROWS = 8), where the carriage moves. */
 export const RUNNING_SLICE_ROWS = 5;
 
 /** A tool's run time on its call line: `2.1s`, `2m20s`; under a second in milliseconds, since
@@ -107,10 +107,10 @@ export function fitWithTail(body: string, tail: string, width: number, ellipsis:
   return piTui.truncateToWidth(body, width - tailWidth, ellipsis) + tail;
 }
 
-// A duration bar (docs/tui-one-column-design.md §2.2): four cells, one decade each -- 10ms–100ms,
+// A duration bar: four cells, one decade each -- 10ms–100ms,
 // 100ms–1s, 1s–10s, 10s–100s -- filled in eighths at the log position. Tool run times span four or
 // five decades; on a linear scale everything but the slowest would be a sliver. A collapsed row shows
-// only the bar, an expanded one only the number (docs/tui-ctrl-o-per-block-design.md §9.2).
+// only the bar, an expanded one only the number.
 const BAR_CELLS = 4;
 const EIGHTHS = ["▏", "▎", "▍", "▌", "▋", "▊", "▉", "█"];
 // Below this many columns for the whole call row there is no room for a column: the time stays a
@@ -119,7 +119,7 @@ const MIN_COLUMN_FOR_BAR = 16;
 
 /** `ms` as a bar: dim filled cells, then `·` for the empty ones; full from 100s on. Under
  * 10ms nothing is filled (`····`, all but instant): a `▏` there, drawn full-height by terminals, lined
- * up with the next fast call's into what read as a divider (docs/tui-one-column-design.md §2.2). */
+ * up with the next fast call's into what read as a divider. */
 export function durationBar(theme: Theme, ms: number): string {
   const position = Math.min(BAR_CELLS, Math.max(0, Math.log10(Math.max(ms, 1) / 10)));
   const full = Math.floor(position);
@@ -145,7 +145,7 @@ interface CallRowParts {
 }
 
 /**
- * A call row in the turn's one column (docs/tui-one-column-design.md §2.1): the body and its tail
+ * A call row in the turn's one column: the body and its tail
  * fill the column up to the bar, and the bar ends at the terminal's right edge on every row, so a
  * group of calls lines its bars up. A number in its place (an expanded row) ends at the same edge.
  * `width` is the row's width after the marker.
@@ -163,7 +163,7 @@ export function fitCallRow({ body, tail, bar, fallbackTime = "" }: CallRowParts,
 export type CallMarker = "$" | "◆";
 
 /**
- * A built-in tool's one-row call line (docs/tui-transcript-layout-implementation.md W3): the body
+ * A built-in tool's one-row call line: the body
  * (`read src/a.ts`, the command) cut to fit, then a dim tail that is never cut -- a summary the
  * result renderer leaves in `context.state.callSummary` (`· 120 lines`, `· +3 −1`) and the run
  * time. The tail is read at render time, after Pi's updateDisplay() has run the result renderer
@@ -238,7 +238,7 @@ export function failureRow(theme: Theme, text: string): string {
 }
 
 /**
- * The command as a call line shows it (docs/tui-transcript-layout-design.md §4-C): its first line,
+ * The command as a call line shows it (-C): its first line,
  * without a leading `cd <session cwd> &&` / `cd <session cwd>;` (the cwd is already the session's),
  * and with the home directory written `~`. `extraLines` counts the lines left out (a heredoc), for
  * the `· +N lines` tail. Display only: the inspector and copying still use the real command.

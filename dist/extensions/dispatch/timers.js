@@ -1,4 +1,4 @@
-// Timers (docs/dispatch-design.md §3.2): a one-shot `follow_up` alarm a session sets for itself
+// Timers: a one-shot `follow_up` alarm a session sets for itself
 // and, for a root bound to a named target, recurring `schedule`s that survive across sessions.
 // A root follow-up is persisted with `pi.appendEntry("dispatch:timer", ...)` and folded back on
 // `session_start` only for the session that set it (a `/fork` copy never fires twice); a worker's

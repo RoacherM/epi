@@ -59,7 +59,7 @@ function layOut(source, width) {
         }
     }
     catch (error) {
-        // Visible, not swallowed (docs/dev-workflow.md §5): the source shows, and the note says why.
+        // Visible, not swallowed: the source shows, and the note says why.
         const message = (error instanceof Error ? error.message : String(error)).split("\n")[0].slice(0, 80);
         result = { error: `could not be drawn (${message}): showing source` };
     }

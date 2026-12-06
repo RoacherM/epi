@@ -22,7 +22,7 @@ export interface ResolveAssemblyOptions {
   agentDir: string;
   globalManifestPath: string;
   /** Paco's own home (parent of `state/` and `paco.json`); `<pacoHome>/skills` is one of the three fixed
-   * auto-discovery roots (docs/decisions.md S1). */
+   * auto-discovery roots. */
   pacoHome: string;
   cwd: string;
   noProject: boolean;
@@ -93,7 +93,7 @@ function loadRulesText(rules: readonly ResolvedResource[]): string {
   return `# Paco Rules\n\n${contents.join("\n\n")}`;
 }
 
-/** What a subagent asked for of the parent's resources (docs/subagents-design.md §3). Each field
+/** What a subagent asked for of the parent's resources. Each field
  * is one orthogonal capability; `undefined` means "take the default for a subagent", which is off
  * for everything the child does not need, so a plain `task({ task })` starts with no skills, no
  * MCP connections and no extra prompt text. */
@@ -115,7 +115,7 @@ export interface TaskAssemblyScope {
 }
 
 /** Built-in extensions allowed in a child session and their defaults when omitted in preset scope.
- * `paco:task` is excluded: subagents may not spawn subagents (docs/development.md §12.3). */
+ * `paco:task` is excluded: subagents may not spawn subagents. */
 const CHILD_BUILTINS: Record<string, { scopeKey: "mcp" | "hooks" | "web"; defaultOn: boolean }> = {
   "paco:mcp": { scopeKey: "mcp", defaultOn: false },
   "paco:hooks": { scopeKey: "hooks", defaultOn: true },
@@ -246,7 +246,7 @@ function extensionAliases(value: string): string[] {
 }
 
 /**
- * Extensions are matched more loosely than skills (docs/subagents-design.md §7): a Manifest may
+ * Extensions are matched more loosely than skills: a Manifest may
  * declare `npm:pkg`, `git:...` or a path, and a caller naturally writes the short name. An exact
  * value always wins; a short name that fits two extensions is an error, not a guess.
  */

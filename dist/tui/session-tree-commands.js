@@ -1,4 +1,4 @@
-// /tree, /fork, /clone (docs/tui-design.md 4.6); registered in builtins.ts.
+// /tree, /fork, /clone; registered in builtins.ts.
 // Mirrors Pi's showTreeSelector, showUserMessageSelector, handleCloneCommand
 // (interactive-mode.js) built from the components Pi exports.
 import { TreeSelectorComponent, UserMessageSelectorComponent } from "@earendil-works/pi-coding-agent";

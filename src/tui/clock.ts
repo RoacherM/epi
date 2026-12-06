@@ -1,4 +1,4 @@
-// The time a running duration bar shows (docs/tui-one-column-design.md §2.2). Outside the transcript's
+// The time a running duration bar shows. Outside the transcript's
 // last TIP_ROWS rows a running block is drawn at the time it last showed inside them, so the bar holds
 // still while everything else about the block (arguments, output, the result) still redraws
 // (spine.ts ClockGated). Only the clock is held: nothing is cached, so no event can be missed.

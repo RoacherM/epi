@@ -1,5 +1,5 @@
 // The turn's width. 0.1.23 ended reply text, tool rows, failure rows and the user message at a 76-column
-// reading measure (docs/tui-one-column-design.md §2.1); from 0.1.24 everything uses the terminal's
+// reading measure; from 0.1.24 everything uses the terminal's
 // full width (user, 2026-10-22: "都应该支持终端全宽吧"), so the call rows' duration bars line up on
 // the terminal's right edge with tables, code, the status row and the prompt.
 /** Columns of body text per row: no limit, the terminal's width. */

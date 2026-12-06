@@ -55,7 +55,7 @@ export interface PacoStartupPageOptions {
   modelId?: string;
 }
 
-/** One frame of the welcome-page motion (docs/tui-motion-design.md M1): `t` in seconds,
+/** One frame of the welcome-page motion: `t` in seconds,
  * `strength` 0..1 scales the parrot's shimmer. */
 interface Motion {
   theme: MotionTheme;
@@ -64,8 +64,7 @@ interface Motion {
 }
 
 // The welcome page plays a short intro, then rests on the static frame: an endless shimmer would
-// redraw ~8 rows 24 times a second for as long as the page sits idle (docs/tui-motion-design.md §1:
-// no idle cost). Full strength for the first 3s, then an ease-out to nothing at 4s.
+// redraw ~8 rows 24 times a second for as long as the page sits idle (no idle cost). Full strength for the first 3s, then an ease-out to nothing at 4s.
 const INTRO_FULL_MS = 3000;
 const INTRO_MS = 4000;
 

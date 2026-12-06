@@ -1,4 +1,4 @@
-// Paste/image preview popup (docs/tui-design.md 4.3): shown right above the prompt frame whenever
+// Paste/image preview popup: shown right above the prompt frame whenever
 // the caret sits on a chip. A grok-style rounded box, styled like chrome.ts's PromptFrame border.
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { Component, TuiMouseEvent, TuiMouseEventResult } from "@earendil-works/pi-tui";
@@ -12,8 +12,7 @@ function fit(text: string, width: number): string {
   return truncateToWidth(text, Math.max(0, width), "…");
 }
 
-// grok's popup reads roughly 40 columns against a much wider input box (item 7, docs/tui-design.md
-// 4.3): never narrower than the content needs, but widened toward (not capped at -- min() below
+// grok's popup reads roughly 40 columns against a much wider input box (item 7): never narrower than the content needs, but widened toward (not capped at -- min() below
 // still bounds it by whatever space the caller actually has) 60% of that space so a short hint or
 // title doesn't sit in an oddly cramped box.
 const WIDTH_FRACTION = 0.6;
@@ -40,7 +39,7 @@ function borderRow(theme: Theme, left: string, right: string, label: string | un
 }
 
 /** Rounded box; either edge can carry a label (image popups put their title on top, text popups
- * put their hint on the bottom -- docs/tui-design.md 4.3). */
+ * put their hint on the bottom --). */
 function box(theme: Theme, width: number, bodyLines: string[], topLabel: string | undefined, bottomLabel: string | undefined): string[] {
   const color = (text: string) => theme.fg("border", text);
   const rows = bodyLines.map((line) => {

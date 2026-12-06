@@ -43,7 +43,7 @@ export async function readClipboardForPaste(
 ): Promise<ClipboardPaste> {
   const file = testFile();
   if (file !== undefined) {
-    // An image path means "image on clipboard" for tests (docs/tui-design.md 4.3's Ctrl+V row);
+    // An image path means "image on clipboard" for tests (Ctrl+V row);
     // anything else is read as plain clipboard text, as before.
     const bytes = readFileSync(file);
     const mimeType = detectSupportedImageMimeType(bytes.subarray(0, 4100));

@@ -1,4 +1,4 @@
-// The video player as a drawn pane (docs/preview-design.md §5.3): the caller gives a source and
+// The video player as a drawn pane: the caller gives a source and
 // gets back drawn rows, and hands it keys and mouse events. /preview's own video viewer uses it, and
 // other extensions get it over pi.events (preview.ts), so Player's internals stay private.
 import type { Theme } from "@earendil-works/pi-coding-agent";

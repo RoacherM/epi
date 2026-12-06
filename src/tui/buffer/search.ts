@@ -1,5 +1,5 @@
 // Search (/, n, N) and go to line (:) for the views that show lines of text: /preview's diff and
-// file viewer, /review, /trace, and the block inspector (docs/tui-buffer-overlay-design.md §2). All
+// file viewer, /review, /trace, and the block inspector. All
 // work on the rows as drawn, so wrapped and rendered text is found as seen.
 import { piTui } from "../pi-tui.js";
 

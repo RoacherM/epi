@@ -130,8 +130,7 @@ function modelInputModalities(model: CatalogModel): ("text" | "image")[] {
   return model.modalities?.input?.includes("image") ? ["text", "image"] : ["text"];
 }
 
-/** Pi warms a prompt cache only for models that declare a lifetime (docs/models.md "Prompt cache
- * lifetimes"), and the gateway publishes none. Anthropic Messages caches for five minutes, the
+/** Pi warms a prompt cache only for models that declare a lifetime, and the gateway publishes none. Anthropic Messages caches for five minutes, the
  * conservative end of the published range; a catalog that prices cache writes means the same
  * kind of cache, so it gets the same lifetime. `long` stays unset: Magpie advertises no 1-hour
  * tier, and guessing one would have Pi warm an entry it cannot keep. */

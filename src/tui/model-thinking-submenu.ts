@@ -1,4 +1,4 @@
-// /settings' "Default thinking level per model" item (docs/tui-design.md 4.6, dogfood D29): Pi's
+// /settings' "Default thinking level per model" item (dogfood D29): Pi's
 // model-thinking submenu (settings-selector.js) rebuilt from pi-tui parts, because the
 // SelectSubmenu/SteppedSubmenu it is made of (settings-submenu.js) aren't exported. Two steps like
 // Pi's: pick a model, then its level. Esc on the levels goes back to the models, Esc on the models

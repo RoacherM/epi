@@ -7,7 +7,7 @@ export function trackRequestOutcome(): {
   extension: InlineExtension;
   error: (messages: AgentSession["messages"]) => string | undefined;
   /** True when that failed request was a context overflow, which a child reports as a partial run
-   * rather than a failure (docs/development.md §12.4): the session file survives and can resume. */
+   * rather than a failure: the session file survives and can resume. */
   overflow: (messages: AgentSession["messages"], maxOutputTokens?: number) => boolean;
   /** The last request's finish reason. A context overflow Pi could not compact away does not always
    * surface as an error: a recoverable `length` stop is one too, and it carries no errorMessage

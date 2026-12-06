@@ -1,4 +1,4 @@
-// Orphan process-group reaper (ported from src/worker-reaper.ts): a BASH_ENV hook records every
+// Orphan process-group reaper: a BASH_ENV hook records every
 // bash's PGID in a per-run ledger, a cookie env var marks every descendant, and the reaper kills
 // only groups whose members all started inside the run's lifetime window. Plus ref-counted
 // SIGINT/SIGTERM/SIGHUP cleanup hooks, so a plain `pi -p -e` exits without leaving children behind.

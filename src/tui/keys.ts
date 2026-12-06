@@ -1,4 +1,4 @@
-// App-level key actions of Paco TUI v2 (docs/tui-design.md 4.7). Keys are Pi's keybinding ids, so
+// App-level key actions of Paco TUI v2. Keys are Pi's keybinding ids, so
 // Pi's defaults and the user's ~/.paco/state/keybindings.json both apply. The first matching action
 // whose `when` holds consumes the key; otherwise it goes to the focused component (editor, dialog).
 import type { CommandHost } from "./command-host.js";

@@ -1,4 +1,4 @@
-// grok-build chrome (docs/tui-design.md 4.1, grok notes 2.1-2.2): header bar, user message block,
+// grok-build chrome (grok notes 2.1-2.2): header bar, user message block,
 // turn status row, framed prompt, shortcuts bar. Pure render functions of the state they are given.
 import { homedir } from "node:os";
 import { basename, sep } from "node:path";
@@ -61,7 +61,7 @@ export function formatDuration(ms: number): string {
   const seconds = ms / 1000;
   const tenths = seconds.toFixed(1);
   if (seconds < 60 && tenths !== "60.0") return `${tenths}s`;
-  // From a minute on, only h, m and s (docs/tui-one-column-design.md §2.2), zero parts left out.
+  // From a minute on, only h, m and s, zero parts left out.
   const total = Math.max(60, Math.floor(seconds));
   const parts: Array<[number, string]> = [[Math.floor(total / 3600), "h"], [Math.floor((total % 3600) / 60), "m"], [total % 60, "s"]];
   return parts.filter(([value]) => value > 0).map(([value, unit]) => `${value}${unit}`).join("");
@@ -125,7 +125,7 @@ export function messageText(content: unknown): string {
 
 /** A user message's own display text: `<file name="...">...</file>` blocks (file-arguments.ts's
  * `@file` inlining) collapse to `[File: name]` and Pi's image notes are hidden (D9); this only
- * affects what's drawn in the transcript (item 5, docs/tui-design.md 4.3's 发送 row). An image
+ * affects what's drawn in the transcript (item 5, 发送 row). An image
  * sent from the editor already has its `[Image #N]` label in the text, which the model sees too
  * (D11). Image parts beyond the text's labels (an extension's `sendUserMessage`, the `@pic.png`
  * startup message, sessions from before D11) show as `[Image]`, unnumbered; a label written twice
@@ -182,7 +182,7 @@ export function splitPromptZone(line: string): { marker: string; rest: string } 
 
 /** Full-width `userMessageBg` block with one row of padding, `❯ text` and the time on the right.
  * Collapses past `COLLAPSED_LINES` *logical* lines (not wrapped rows) to `… +N lines` -- observed in
- * grok 1.0.44 (docs/tui-design.md 4.2/4.3): a sent 12-line paste renders as its first 3 lines then
+ * grok 1.0.44: a sent 12-line paste renders as its first 3 lines then
  * `…`. Counting logical lines, not wrapped rows, means a single long line never collapses just
  * because a narrow terminal wraps it into more than 3 screen rows. A click on that row opens the
  * whole message in the inspector; the extensions' all-blocks toggle expands it in place. */
@@ -214,7 +214,7 @@ export class UserMessageBlock implements Component {
   }
 
   render(fullWidth: number): string[] {
-    // The bar spans the turn's column, not the terminal (docs/tui-one-column-design.md §2.1).
+    // The bar spans the turn's column, not the terminal.
     const width = Math.min(fullWidth, TURN_COLUMNS);
     const paint = (content: string) => this.theme.bg("userMessageBg", content + " ".repeat(Math.max(0, width - visibleWidth(content))));
     const clock = this.theme.fg("muted", this.time.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
@@ -242,11 +242,11 @@ export class UserMessageBlock implements Component {
 
 // Frame interval for an extension's custom frames that don't set one.
 const SPINNER_MS = 133;
-// docs/tui-motion-design.md §3.2: one tick for the status row and every running rail it redraws.
+// One tick for the status row and every running rail it redraws.
 const MOTION_TICK_MS = 80;
 
 /** Pi's WorkingIndicatorOptions (ui.setWorkingIndicator): custom frames drawn verbatim, `[]` hides
- * the indicator. Undefined means Paco's built-in rotating x (docs/tui-glyphs-design.md §7). */
+ * the indicator. Undefined means Paco's built-in rotating x. */
 export interface WorkingIndicator {
   frames?: string[];
   intervalMs?: number;
@@ -320,7 +320,7 @@ export class TurnStatus implements Component {
 }
 
 // ── status line (prompt frame's bottom-right label) ─────────────────────────
-// docs/statusbar-design.md: session token stats next to the model label. The formatter is a slot
+// Session token stats next to the model label. The formatter is a slot
 // (app.ts): defaultStatusLine is what ships, but an extension can replace it wholesale through
 // ui.setStatusLine -- the built-in is one formatter among equals, not privileged code.
 
@@ -427,7 +427,7 @@ function isBorderRule(text: string): boolean {
   return plain.includes("─") && /^[─↑↓\d\s a-z]+$/.test(plain);
 }
 
-/** Item 4 (docs/tui-design.md 4.1/4.2): at ≤12 rows, crop the editor's content down to the row
+/** Item 4: at ≤12 rows, crop the editor's content down to the row
  * holding the cursor (its reverse-video marker, same as the Editor itself emits it) instead of an
  * arbitrary window -- the point of the cap is to keep editing visible, not just short. Falls back to
  * the last row (unfocused editors don't mark a cursor at all) so this never returns nothing. Returns
@@ -525,7 +525,7 @@ export class PromptFrame implements Component {
   }
 
   /** Forwards a click/double-click inside the content rows to the editor, translated into its own
-   * coordinate space (docs/tui-design.md 4.3: double-click on a chip expands it). Clicks on the
+   * coordinate space (double-click on a chip expands it). Clicks on the
    * border or the autocomplete dropdown below it are left unhandled, matching prior behavior. At the
    * ≤12-row cap (`maxContentRows`), a click's `y` is shifted by the same crop-window offset
    * `render()` used, so a double-click on a chip on a row *within the drawn window* still lands on

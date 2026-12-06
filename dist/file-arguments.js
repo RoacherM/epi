@@ -1,4 +1,4 @@
-// `@file` arguments (docs/cli-design.md §2), mirroring Pi's processFileArguments/buildInitialMessage
+// `@file` arguments, mirroring Pi's processFileArguments/buildInitialMessage
 // (dist/cli/file-processor.js, dist/cli/initial-message.js -- neither is exported). Used by Paco's
 // TUI to build its initial message (src/tui/start.ts) and by print/json (src/noninteractive.ts).
 import { existsSync, readFileSync, statSync } from "node:fs";

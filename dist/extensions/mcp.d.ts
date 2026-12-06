@@ -6,8 +6,7 @@ export interface McpConfigSource {
     /** Only `projectManifest` is ever read (never the rest of `ResolvedAssembly`), so `paco mcp`
      * (src/commands/mcp-cli.ts) can build one without the full session assembly. Called fresh on
      * every invocation (session_start, /reload, /trust) -- never a captured value, so a project that
-     * becomes trusted mid-run, or a Manifest reload, is picked up (docs/mcp-design.md §2 "如何复用 Pi
-     * 的解析"). */
+     * becomes trusted mid-run, or a Manifest reload, is picked up. */
     resolveAssembly: () => Pick<ResolvedAssembly, "projectManifest">;
 }
 /**
@@ -44,7 +43,7 @@ export declare function emptyStateMessage(pacoHome: string, cwd: string): string
  *     process open until its request timeout (dogfood D3, `trackingTransportFactory`).
  *   - outside the TUI, Pi's own MCP notifies reach stderr when there is no UI, and a failed or
  *     needs-sign-in server Pi had not reported by the end of the session is reported then
- *     (hard rule 3; docs/mcp-design.md §7).
+ *     (hard rule 3).
  *
  * `credentials` is intentionally left to Pi's default rather than passed explicitly: its type is
  * `McpOAuthCredentialStore` (a class instance with a private `AuthStorageBackend`, not a path --
@@ -58,7 +57,7 @@ export declare function emptyStateMessage(pacoHome: string, cwd: string): string
  */
 export declare function createPacoMcpExtension(source: McpConfigSource, 
 /** A subagent's `mcp: ["name"]`: only these servers connect in the child, so a task that needs
- * one server does not pay for every configured one (docs/subagents-design.md §3). An unknown
+ * one server does not pay for every configured one. An unknown
  * name is an error at load, not a silently missing tool. */
 serverFilter?: readonly string[]): InlineExtension;
 //# sourceMappingURL=mcp.d.ts.map

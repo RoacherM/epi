@@ -14,7 +14,7 @@ interface FlagTableEntry {
     help: string;
 }
 /**
- * The one table of every flag `paco` accepts (docs/cli-design.md §2): drives parsing (this file),
+ * The one table of every flag `paco` accepts: drives parsing (this file),
  * validation, and `paco --help` (renderHelp, below). A short flag (`-x`) not in this table, not a
  * reserved resource flag, and not in UNSUPPORTED_FLAGS is rejected outright. A long flag (`--foo`)
  * in none of those is held back instead (Pi's own `parseArgs` `unknownFlags`, cli/args.js) and
@@ -50,7 +50,7 @@ export interface ExtensionFlagLike {
     extensionPath: string;
 }
 /** `paco --help`: Paco's own help text, generated from PACO_FLAG_TABLE plus its subcommands. Covers
- * every table flag; never mentions Pi's own CLI or appends Pi's own help (docs/cli-design.md §2).
+ * every table flag; never mentions Pi's own CLI or appends Pi's own help.
  * `extensionFlags` (Pi's `resourceLoader.getExtensions().extensions[].flags`, gathered by host.ts
  * before calling this, since collecting them means loading extensions) adds an "Extension options"
  * section the same way Pi's own `--help` does -- omitted when no loaded extension registered one. */

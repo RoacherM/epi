@@ -1,7 +1,6 @@
 // The portable dispatch extension's shared contracts. Everything under `src/extensions/dispatch/`
-// imports only Node built-ins, the public Pi SDK, pi-tui, typebox and its own siblings
-// (docs/dispatch-design.md §2.1); a host such as Paco plugs its own wiring in through
-// `DispatchHostAdapter`.
+// imports only Node built-ins, the public Pi SDK, pi-tui, typebox and its own siblings.
+// A host such as Paco plugs its own wiring in through `DispatchHostAdapter`.
 import type { ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 
 import type { JobSnapshot } from "./worker-host.js";
@@ -13,7 +12,7 @@ export const DISPATCH_EXT_VERSION = "0.1.0";
 export const DISPATCH_RUNTIME_SYMBOL = Symbol.for("pi.dispatch.runtime.v1");
 
 /** Inherited by every worker and every command a worker runs; `>= 1` seals the single-layer
- * topology (docs/dispatch-design.md §2.2). */
+ * topology. */
 export const DISPATCH_DEPTH_ENV = "PI_DISPATCH_DEPTH";
 export const DISPATCH_INBOX_ENV = "PI_DISPATCH_INBOX";
 

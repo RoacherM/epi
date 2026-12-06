@@ -1,4 +1,4 @@
-// `agents/*.md` preset loader (ported from src/task-agents.ts). Frontmatter keys outside the
+// `agents/*.md` preset loader. Frontmatter keys outside the
 // documented set fail loudly; errors are built through the host's error factory so Paco reports
 // them as its own config errors.
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";

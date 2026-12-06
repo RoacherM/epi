@@ -1,4 +1,4 @@
-// Dates for web search (docs/web-search-design.md §4.3). Three times are kept apart: today (the local
+// Dates for web search. Three times are kept apart: today (the local
 // clock), a page's publication date (what a source says, or unknown), and how fresh fetched content
 // is (Exa's maxAgeHours, which filters nothing by date). Every comparison is in local calendar days,
 // so "after 2026-09-15" means the same thing to the user, the sources and the local recheck.

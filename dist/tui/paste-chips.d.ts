@@ -43,8 +43,8 @@ export type ChipInfo = {
  * the two never disagree. Only ONE trailing newline is dropped; a genuine blank line before it
  * (two or more trailing newlines) still counts. */
 export declare function dropTrailingNewline(text: string): string;
-/** A paste triggers a chip at >=4 lines OR >1000 characters (docs/tui-design.md 4.3); lines wins
- * the label when both are true, matching grok's own priority (docs/notes/research-grok-build-tui.md:323). */
+/** A paste triggers a chip at >=4 lines OR >1000 characters; lines wins
+ * the label when both are true, matching grok's own priority. */
 export declare function decidePasteChip(text: string): {
     label: string;
     lines: number;
@@ -145,11 +145,11 @@ export declare class ChipEditor {
     setText(text: string): void;
     insertTextAtCursor(text: string): void;
     /** Ctrl+V with text on the clipboard: goes through the same fold-or-not decision as a terminal
-     * bracketed paste (docs/tui-design.md 4.3), unlike `insertTextAtCursor` (used for programmatic,
+     * bracketed paste, unlike `insertTextAtCursor` (used for programmatic,
      * not-a-paste insertions, e.g. an extension's `pasteToEditor`), which never folds. */
     pasteText(text: string): void;
     /** Text chips expanded to their full content; image chips keep their `[Image #N]` label in the
-     * text and their data goes out as attachments (docs/tui-design.md 4.3's 发送 row, D11). Non-destructive: safe to
+     * text and their data goes out as attachments (发送 row, D11). Non-destructive: safe to
      * call more than once before the caller decides what to do with the result (e.g. keys.ts reads
      * this and `getImageAttachments()` separately for Alt+Enter). */
     getExpandedText(): string;
@@ -171,7 +171,7 @@ export declare class ChipEditor {
      * end`, no longer "in" it -- see below); (2) only if nothing does, an image chip's own `end` still
      * counts (no Enter-conflict, they never expand, so there's nothing to protect there) -- but never
      * a text chip's, whose `end` right after a fresh paste is deliberately not "on the chip" (item 2,
-     * docs/tui-design.md 4.3): Enter there must send like grok, not expand. Drives Enter-to-expand,
+     *): Enter there must send like grok, not expand. Drives Enter-to-expand,
      * the footer's `Enter:expand` shortcut, and double-click. */
     chipAtCursor(): ChipInfo | undefined;
     /** `chipAtCursor()`, or -- if the caret is still exactly where the most recent paste left it --

@@ -1,4 +1,4 @@
-// The search sources (docs/web-search-design.md §4.1, §4.5): DeepSeek and Exa over their HTTP APIs,
+// The search sources: DeepSeek and Exa over their HTTP APIs,
 // and any MCP search tool through a caller-supplied `callTool`. Each turns Paco's request into its own
 // wording -- DeepSeek puts filters in the query string, Exa in request fields -- and returns hits in
 // its own rank order. A failure throws a SourceError whose message the result shows as is.

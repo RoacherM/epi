@@ -1,7 +1,7 @@
-// `paco install/remove/uninstall/list/config` (docs/cli-design.md §3): every one of these reads or
+// `paco install/remove/uninstall/list/config`: every one of these reads or
 // writes a Manifest (~/.paco/paco.json, or the project's .paco/paco.json with -l) through the existing
 // manifest code (../manifest.ts), never through Pi's own settings.json or package manager --
-// Rules/Skills/Extensions are declared by the Manifest alone (docs/cli-design.md §0).
+// Rules/Skills/Extensions are declared by the Manifest alone.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
@@ -212,7 +212,7 @@ function isOffline(): boolean {
  * separator is `@`, not `#` (a reviewer caught the earlier version splitting on the wrong
  * character -- `git:github.com/user/repo@v1` would have checked the unreachable
  * ".../repo@v1" instead of ".../repo"). Only the repo part is used for the reachability check below;
- * the ref itself isn't checked (docs/cli-design.md §3 only promises the repo is reachable). */
+ * the ref itself isn't checked (we only promise the repo is reachable). */
 function splitPathAtRef(pathWithMaybeRef: string): { repoPath: string; ref: string } | undefined {
   const refSeparator = pathWithMaybeRef.indexOf("@");
   if (refSeparator < 0) return undefined;
@@ -265,7 +265,7 @@ function hasInvalidGitPath(path: string): boolean {
 
 /**
  * Parses and validates a `git:<spec>` source (the part after the `git:` prefix), scoped to the
- * shapes Paco's own docs show (docs/cli-design.md §3): a bare `host/path`, an explicit
+ * shapes Paco's own docs show: a bare `host/path`, an explicit
  * `https/http/ssh/git` URL, or `git@host:path` scp syntax, each optionally with an `@ref`. Mirrors
  * the structural checks Pi's own parseGitUrl/buildGitSource (utils/git.js, not exported) apply --
  * host present (a dot, or "localhost", for the bare form), only those four schemes, at least an
@@ -318,7 +318,7 @@ function parseGitSpec(spec: string): { url: string } {
 }
 
 /**
- * Validates the source before it's ever written to the Manifest (docs/cli-design.md §3), and
+ * Validates the source before it's ever written to the Manifest, and
  * returns the value to actually store. An `npm:`/`git:` source needs a non-empty package spec that
  * actually resolves (checked via `checkSourceExists`); it's stored as-is. A local path is resolved
  * against the current directory -- where the user typing `paco install ./ext.mjs` is standing, same
@@ -635,7 +635,7 @@ export async function runConfigCommand(argv: readonly string[]): Promise<number>
   try {
     resolveManifest(target.path, target.source);
   } catch (error) {
-    // Invalid result: restore the file exactly as it was before the edit (docs/cli-design.md §3).
+    // Invalid result: restore the file exactly as it was before the edit.
     writeFileSync(target.path, before);
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write(`paco: ${message}\n${target.path} left unchanged.\n`);

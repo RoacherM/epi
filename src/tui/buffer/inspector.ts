@@ -1,4 +1,4 @@
-// Floating viewer for a block's full content (docs/tui-buffer-components.md): the transcript cuts
+// Floating viewer for a block's full content: the transcript cuts
 // long tool output to a few rows; clicking the `… N more lines` row opens this overlay with every
 // line, read-only. A frame (title, close button, scrollbar edge, footer) around a BufferViewport.
 import type { Theme } from "@earendil-works/pi-coding-agent";

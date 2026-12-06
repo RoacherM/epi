@@ -1,5 +1,5 @@
 // Dispatch: async bash, subagents, named peers on a shared board, timers and an outbox as one
-// portable Pi extension (docs/dispatch-design.md). Two entries:
+// portable Pi extension. Two entries:
 //  - `export default` for `pi -e dist/extensions/dispatch/index.js`: zero configuration; the
 //    runtime is kept on `globalThis` per agent dir, so `/reload` finds the children it owns.
 //  - `createDispatchExtension(host)` for a host (Paco) that injects its state dir, worker

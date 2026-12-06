@@ -1,4 +1,4 @@
-// How web_search and web_fetch calls look in the transcript (docs/web-search-design.md §6.2): one call
+// How web_search and web_fetch calls look in the transcript: one call
 // row -- the query, the range or the results' date span, the count, a failed source -- and, expanded
 // (Ctrl+O), one row per result with its date first. Built on the transcript's own call row so the bar
 // and the tail line up with every other tool.

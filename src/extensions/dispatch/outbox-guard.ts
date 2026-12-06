@@ -1,4 +1,4 @@
-// Silent-first outbox and the in-memory `/approve` guard (docs/dispatch-design.md §3.6). An
+// Silent-first outbox and the in-memory `/approve` guard. An
 // unattended run that has nothing to say ends silently; `outbox` is how it notifies or asks
 // (hard de-duplicated by `dedupKey`). When the host classifies a tool call as `defer`, a worker is
 // refused outright and the root parks the exact call until a trusted `/approve <id>` grants it once.

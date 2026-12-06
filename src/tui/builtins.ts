@@ -1,4 +1,4 @@
-// Built-in slash commands of Paco TUI v2 (docs/tui-design.md 4.6). Pi implements its built-ins inside
+// Built-in slash commands of Paco TUI v2. Pi implements its built-ins inside
 // its own interactive mode, which Paco replaces, so each one is re-wired here. Like Pi, a built-in
 // wins over an extension command with the same name.
 import type { AgentSession } from "@earendil-works/pi-coding-agent";

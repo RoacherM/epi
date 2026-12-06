@@ -1,4 +1,4 @@
-// Paste chips and image attachments (docs/tui-design.md 4.3's "粘贴标签和预览浮窗" table).
+// Paste chips and image attachments ("粘贴标签和预览浮窗" table).
 //
 // Pi's own `Editor` (pi-tui components/editor.ts) already folds a big paste into an atomic
 // `[paste #N +N lines]` marker (see `handlePaste`, `segmentWithMarkers`, `handleBackspace`,
@@ -204,8 +204,8 @@ export function dropTrailingNewline(text: string): string {
   return text.endsWith("\n") ? text.slice(0, -1) : text;
 }
 
-/** A paste triggers a chip at >=4 lines OR >1000 characters (docs/tui-design.md 4.3); lines wins
- * the label when both are true, matching grok's own priority (docs/notes/research-grok-build-tui.md:323). */
+/** A paste triggers a chip at >=4 lines OR >1000 characters; lines wins
+ * the label when both are true, matching grok's own priority. */
 export function decidePasteChip(text: string): { label: string; lines: number; bytes: number } | undefined {
   const lines = dropTrailingNewline(text).split("\n").length;
   const bytes = Buffer.byteLength(text, "utf8");
@@ -456,14 +456,14 @@ export class ChipEditor {
   }
 
   /** Ctrl+V with text on the clipboard: goes through the same fold-or-not decision as a terminal
-   * bracketed paste (docs/tui-design.md 4.3), unlike `insertTextAtCursor` (used for programmatic,
+   * bracketed paste, unlike `insertTextAtCursor` (used for programmatic,
    * not-a-paste insertions, e.g. an extension's `pasteToEditor`), which never folds. */
   pasteText(text: string): void {
     this.handlePaste(text);
   }
 
   /** Text chips expanded to their full content; image chips keep their `[Image #N]` label in the
-   * text and their data goes out as attachments (docs/tui-design.md 4.3's 发送 row, D11). Non-destructive: safe to
+   * text and their data goes out as attachments (发送 row, D11). Non-destructive: safe to
    * call more than once before the caller decides what to do with the result (e.g. keys.ts reads
    * this and `getImageAttachments()` separately for Alt+Enter). */
   getExpandedText(): string {
@@ -512,7 +512,7 @@ export class ChipEditor {
    * end`, no longer "in" it -- see below); (2) only if nothing does, an image chip's own `end` still
    * counts (no Enter-conflict, they never expand, so there's nothing to protect there) -- but never
    * a text chip's, whose `end` right after a fresh paste is deliberately not "on the chip" (item 2,
-   * docs/tui-design.md 4.3): Enter there must send like grok, not expand. Drives Enter-to-expand,
+   *): Enter there must send like grok, not expand. Drives Enter-to-expand,
    * the footer's `Enter:expand` shortcut, and double-click. */
   chipAtCursor(): ChipInfo | undefined {
     const cursor = this.inner.getCursor();
@@ -542,7 +542,7 @@ export class ChipEditor {
       return;
     }
     // Any key other than a fresh paste ends the "just pasted" window: pasting again right after
-    // expands that chip (docs/tui-design.md 4.3), but arrowing away and back to the same column
+    // expands that chip, but arrowing away and back to the same column
     // is "cursor landed on it later", not "still fresh from the paste" -- a different popup hint.
     this.lastPastedChip = undefined;
     if (this.interceptChipKey(data)) return;
@@ -671,14 +671,13 @@ export class ChipEditor {
     const filtered = [...normalized].filter((ch) => ch === "\n" || ch.charCodeAt(0) >= 32).join("");
 
     // "paste again while the just-pasted popup is shown" expands that chip instead of pasting a
-    // second one (docs/tui-design.md 4.3); consumed either way so a third paste behaves normally.
+    // second one; consumed either way so a third paste behaves normally.
     const cursor = this.inner.getCursor();
     const justPasted = this.lastPastedChip;
     this.lastPastedChip = undefined;
     if (justPasted && justPasted.line === cursor.line && justPasted.col === cursor.col) {
       // The caret sits right at the chip's end here (that's what "just pasted" means), which
-      // chipAtCursor() alone no longer treats as "on the chip" for text (docs/tui-design.md 4.3's
-      // Enter row) -- match inclusively instead. Can't reuse chipForPopup(): it reads
+      // chipAtCursor alone no longer treats as "on the chip" for text -- match inclusively instead. Can't reuse chipForPopup(): it reads
       // this.lastPastedChip, which was just cleared above (`justPasted` is the local copy).
       const match = this.findChip(cursor.line, (_start, end) => cursor.col === end);
       const chip = match && this.chipInfo(cursor.line, match);

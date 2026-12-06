@@ -61,7 +61,7 @@ export interface PacoRuntimeIdentity {
     discovery: "manifest-and-fixed-skill-roots";
     relativePaths: "declaring-manifest-directory";
     /** The only three directories skills are auto-discovered from beyond the Manifest
-     * (docs/decisions.md S1); entries actually loaded from them are tagged `discovered` in
+     * Entries actually loaded from them are tagged `discovered` in
      * `skillRoots` below. Never a project's .agents/skills, and never a root inside or containing
      * the state dir (`<pacoHome>/state`: auth, sessions, model catalog, settings). */
     fixedSkillRoots: readonly [string, string, string];

@@ -1,4 +1,4 @@
-// The warm worker pool (docs/dispatch-design.md §2.2, §3.4, §3.5), ported from src/task-runtime.ts:
+// The warm worker pool, ported from:
 // one detached `pi-worker.js` process per running job, talking JSONL over fd 3, kept alive until
 // it settles (a worker exit is the job's end, and its orphan tree is reaped right there). Jobs
 // are addressed as `job_<id>` or by `name`; a named job is a `peer-worker` on the session board.
@@ -197,7 +197,7 @@ function unfinishedToolCallIndex(entries: readonly unknown[]): number {
 /**
  * The entries a fork child may start from: the branch minus the open assistant tool call (and the
  * prompt that led to it), minus `system` messages, with the `parentId` chain relinked so Pi's
- * leaf-to-root walk reaches every survivor (ported from src/task-runtime.ts).
+ * leaf-to-root walk reaches every survivor.
  */
 export function forkableBranch(entries: readonly unknown[]): unknown[] {
   const cut = unfinishedToolCallIndex(entries);

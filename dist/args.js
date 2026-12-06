@@ -1,5 +1,5 @@
 import { PacoArgumentError } from "./errors.js";
-// ── Resource flags: only the Manifest may declare Rules/Skills/Extensions (docs/cli-design.md §2) ──
+// ── Resource flags: only the Manifest may declare Rules/Skills/Extensions ──
 const RESERVED_RESOURCE_FLAGS = {
     "--extension": true,
     "-e": true,
@@ -32,7 +32,7 @@ function findReservedResourceFlag(argument) {
     }
     return RESERVED_RESOURCE_VALUE_FLAGS.find((flag) => argument.startsWith(`${flag}=`));
 }
-// ── Flags Paco has decided not to expose, with the reason (docs/cli-design.md §2) ──
+// ── Flags Paco has decided not to expose, with the reason ──
 const UNSUPPORTED_FLAGS = {
     "--use-theme": "Paco's interface is grok-styled, full-screen only, with a single theme Paco manages",
     "--tui-mode": "Paco's TUI is full-screen only",
@@ -48,7 +48,7 @@ function findUnsupportedFlagReason(argument) {
     return flag === undefined ? undefined : UNSUPPORTED_FLAGS[flag];
 }
 /**
- * The one table of every flag `paco` accepts (docs/cli-design.md §2): drives parsing (this file),
+ * The one table of every flag `paco` accepts: drives parsing (this file),
  * validation, and `paco --help` (renderHelp, below). A short flag (`-x`) not in this table, not a
  * reserved resource flag, and not in UNSUPPORTED_FLAGS is rejected outright. A long flag (`--foo`)
  * in none of those is held back instead (Pi's own `parseArgs` `unknownFlags`, cli/args.js) and
@@ -210,7 +210,7 @@ function renderExtensionOptions(extensionFlags) {
     return `\nExtension options:\n${lines}\n`;
 }
 /** `paco --help`: Paco's own help text, generated from PACO_FLAG_TABLE plus its subcommands. Covers
- * every table flag; never mentions Pi's own CLI or appends Pi's own help (docs/cli-design.md §2).
+ * every table flag; never mentions Pi's own CLI or appends Pi's own help.
  * `extensionFlags` (Pi's `resourceLoader.getExtensions().extensions[].flags`, gathered by host.ts
  * before calling this, since collecting them means loading extensions) adds an "Extension options"
  * section the same way Pi's own `--help` does -- omitted when no loaded extension registered one. */

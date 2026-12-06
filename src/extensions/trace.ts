@@ -1,4 +1,4 @@
-// `/trace`: the session's execution trace in a full-screen page (docs/trace-design.md). This is the
+// `/trace`: the session's execution trace in a full-screen page. This is the
 // registration half: it observes SDK events into a recorder and wires the page to the current
 // session. The page, projection and formats are separate modules. Nothing here changes what the
 // model sees; the command is a bundled interface feature, so it loads only in the interactive TUI.
@@ -7,7 +7,7 @@ import type { InlineExtension } from "@earendil-works/pi-coding-agent";
 import { readGitBranch } from "../git-branch.js";
 import { TraceRecorder } from "./trace/record.js";
 
-/** The extension's own version, apart from Paco's (docs/architecture.md §3.6). */
+/** The extension's own version, apart from Paco's. */
 export const TRACE_VERSION = "0.1.0";
 
 export function createTraceInlineExtension(): InlineExtension {
@@ -15,7 +15,7 @@ export function createTraceInlineExtension(): InlineExtension {
     name: "paco:trace",
     factory: (pi) => {
       // One recorder per session: the factory runs again for /new, /resume, /fork and /reload, so
-      // observations never leak across sessions (docs/trace-design.md §9).
+      // observations never leak across sessions.
       const recorder = new TraceRecorder();
       pi.on("agent_start", () => recorder.agentStart());
       pi.on("agent_end", () => recorder.agentEnd());

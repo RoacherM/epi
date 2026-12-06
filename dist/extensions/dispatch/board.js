@@ -1,4 +1,4 @@
-// The session board (docs/dispatch-design.md §3.5): named peers hand work to each other with
+// The session board: named peers hand work to each other with
 // `@name` instead of relaying through the root. The root is the single writer of the
 // append-only `<stateDir>/boards/<sessionId>.jsonl` (seq assigned there) and pushes each new
 // message over fd 3 to running peers; a peer posts through fd 3 and reads the file directly.

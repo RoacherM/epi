@@ -4,7 +4,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 
 /**
- * Paco's own system prompt (docs/development.md §9.3, decision NM5). The SDK's default prompt
+ * Paco's own system prompt (decision NM5). The SDK's default prompt
  * introduces the model as running inside the SDK's own harness, tells it about the SDK's `PI_*`
  * environment variables and points it at the SDK package's README/docs/examples. None of that is
  * true of Paco, so it must reach neither the model nor anything else that shows the prompt:

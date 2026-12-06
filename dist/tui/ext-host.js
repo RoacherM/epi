@@ -1,4 +1,4 @@
-// ExtensionUIContext for Paco's host: all members exist (docs/tui-design.md 6.1). Members the v0
+// ExtensionUIContext for Paco's host: all members exist. Members the v0
 // layout cannot place yet report that plainly instead of silently doing nothing.
 import { ExtensionInputComponent } from "@earendil-works/pi-coding-agent";
 import { confirmInEditorSlot, dialog, editInEditorSlot, selectInEditorSlot } from "./dialogs.js";

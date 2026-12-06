@@ -1,4 +1,4 @@
-// A text chip's full content (docs/tui-design.md 4.3): the inspector shows every line, and `e` edits
+// A text chip's full content: the inspector shows every line, and `e` edits
 // it in a dialog that puts the result back in place of the chip, still folded when it is long.
 import type { Component, TUI } from "@earendil-works/pi-tui";
 

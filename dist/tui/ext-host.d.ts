@@ -29,7 +29,7 @@ export interface HostSurface {
     setToolsExpanded(expanded: boolean): void;
     notify(message: string, tone: "info" | "warning" | "error"): void;
 }
-/** Paco's addition on top of Pi's ExtensionUIContext (docs/statusbar-design.md §3): the prompt
+/** Paco's addition on top of Pi's ExtensionUIContext: the prompt
  * frame's bottom-right label is a slot any extension can reformat; `setStatusLine(undefined)`
  * restores the built-in default. */
 export interface PacoExtensionUIContext extends ExtensionUIContext {

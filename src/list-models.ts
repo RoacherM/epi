@@ -9,7 +9,7 @@
 // paths, and main.js's diagnostics list) and its `-p` handling of them: every diagnostic on stderr as `Error: ` /
 // `Warning: `, exit 1 when any is an error. The table itself is cli/list-models.js's, unchanged.
 // Not loaded, as on the TUI path: Pi's built-in llama.cpp provider extension (`builtInExtensions`
-// is not exported; docs/tui-design.md).
+// is not exported).
 import {
   type InlineExtension,
   createAgentSessionServices,

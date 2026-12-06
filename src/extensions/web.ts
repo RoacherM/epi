@@ -1,4 +1,4 @@
-// `paco:web` (docs/web-search-design.md): hybrid web search as two model tools, `web_search` and
+// `paco:web`: hybrid web search as two model tools, `web_search` and
 // `web_fetch`, over every configured source at once. Sources and keys are Paco's own (`web.json`,
 // `web-auth.json`), apart from the model providers. The tools exist only while a source can run, so
 // a user who configured nothing gives the model the same tool list as before. `/web` sets sources up;
@@ -11,7 +11,7 @@ import { webRenderers } from "../web/render.js";
 import { chooseSources, fetchPage, hybridSearch, resolveRange, SeenDates, type SearchParams, WebParamError } from "../web/search.js";
 import { type CallTool, createSource, type WebSource } from "../web/sources.js";
 
-/** The extension's own version, apart from Paco's (docs/architecture.md §3.6). */
+/** The extension's own version, apart from Paco's. */
 export const WEB_VERSION = "0.1.0";
 
 interface WebExtensionOptions {

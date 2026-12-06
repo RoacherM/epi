@@ -1,7 +1,7 @@
 /**
  * Pi's own `PI_*` environment variables, isolated from the user's Pi environment (dogfood D63,
- * docs/cli-design.md §2.1). A value a user set for their Pi install must never change paco (no shared
- * config, docs/dev-workflow.md §5): every `PI_*` name Pi reads is cleared at startup, and the
+ *). A value a user set for their Pi install must never change paco (no shared
+ * config): every `PI_*` name Pi reads is cleared at startup, and the
  * user-facing ones are re-set from Paco's own `PACO_*` name.
  *
  * The table covers every `PI_*` name Pi's runtime code mentions; test/pi-internals.test.mjs
@@ -32,8 +32,8 @@ export declare const PI_ENV_RULES: Readonly<Record<string, PiEnvRule>>;
  * parent-to-child protocol, not configuration, and passes through so a parent still reaps a nested
  * paco's children. `PI_DISPATCH_DEPTH` is part of that protocol when it comes with the cookie every
  * worker's environment carries (worker-host.ts `prepareExecutionGuard`): a `paco` started inside a
- * worker, Paco's or a standalone dispatch one, keeps it and still cannot delegate
- * (docs/dispatch-design.md §2.2). Without a cookie it is a leftover and is cleared.
+ * worker, Paco's or a standalone dispatch one, keeps it and still cannot delegate.
+ * Without a cookie it is a leftover and is cleared.
  */
 export declare const DISPATCH_ENV_RULES: Readonly<Record<string, PiEnvRule>>;
 /**
