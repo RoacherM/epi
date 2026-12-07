@@ -26,7 +26,7 @@ import { DispatchRuntime } from "../dist/extensions/dispatch/runtime.js";
 import { DISPATCH_IN_FLIGHT_TYPE } from "../dist/extensions/dispatch/types.js";
 import { armAbsoluteTimer } from "../dist/extensions/dispatch/worker-host.js";
 import { createMagpieProvider } from "../dist/providers/magpie.js";
-import { startMagpieServer } from "./fixtures/magpie-server.mjs";
+import { selectMagpieModel, startMagpieServer } from "./fixtures/magpie-server.mjs";
 
 function sseText(model, id, text, usage = { input_tokens: 100, output_tokens: 15 }) {
   const events = [
@@ -360,8 +360,7 @@ test("dual-side post-compaction snapshot is visible on the VERY NEXT inference r
     settingsManager,
   });
   await session.bindExtensions({ mode: "tui" });
-  await session.modelRuntime.refresh({ allowNetwork: true });
-  await session.setModel(session.modelRuntime.getModel("magpie", "claude/claude-opus-test"));
+  await selectMagpieModel(session, "claude/claude-opus-test");
 
   // Start a background command owned by this session so it is in flight across compaction.
   const sid = sessionManager.getSessionId();

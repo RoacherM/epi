@@ -25,7 +25,7 @@ import requestBudgetExtension, {
   resolveEffectiveInputLimits,
 } from "../dist/extensions/request-budget/index.js";
 import { createMagpieProvider } from "../dist/providers/magpie.js";
-import { startMagpieServer } from "./fixtures/magpie-server.mjs";
+import { selectMagpieModel, startMagpieServer } from "./fixtures/magpie-server.mjs";
 
 const IMG_A = Buffer.alloc(6000, 0x41).toString("base64");
 const IMG_B = Buffer.alloc(6000, 0x42).toString("base64");
@@ -470,8 +470,7 @@ test("standalone native Pi extension works end-to-end: preserves turn_end drafts
     sessionManager,
     settingsManager,
   });
-  await session.modelRuntime.refresh({ allowNetwork: true });
-  await session.setModel(session.modelRuntime.getModel("magpie", "claude/claude-opus-test"));
+  await selectMagpieModel(session, "claude/claude-opus-test");
 
   // First user prompt (with tool calls): NO prior user turn to compact yet -> 0 compaction_start.
   await session.prompt("check two frames");
@@ -558,8 +557,7 @@ test("undelivered image A survives across two consecutive turns and disk reopens
     sessionManager,
     settingsManager,
   });
-  await session.modelRuntime.refresh({ allowNetwork: true });
-  await session.setModel(session.modelRuntime.getModel("magpie", "claude/claude-opus-test"));
+  await selectMagpieModel(session, "claude/claude-opus-test");
 
   // Turn 1: submit A and B under maxPerRequest=1 -> HTTP sends ONLY B; reopen preserves undelivered A!
   await session.prompt("turn 1", {
@@ -653,8 +651,7 @@ test("imageFingerprint uses full SHA-256 (same-size/same-header images never col
     sessionManager,
     settingsManager,
   });
-  await session.modelRuntime.refresh({ allowNetwork: true });
-  await session.setModel(session.modelRuntime.getModel("magpie", "claude/claude-opus-test"));
+  await selectMagpieModel(session, "claude/claude-opus-test");
 
   await session.prompt("filtered downstream", {
     images: [{ type: "image", data: IMG_A, mimeType: "image/png" }],
@@ -714,8 +711,7 @@ test("agent_settled respects compaction.enabled=false, skips single-turn zero-re
     sessionManager: disabledSm,
     settingsManager: disabledSettings,
   });
-  await sA.modelRuntime.refresh({ allowNetwork: true });
-  await sA.setModel(sA.modelRuntime.getModel("magpie", "claude/claude-opus-test"));
+  await selectMagpieModel(sA, "claude/claude-opus-test");
   await sA.prompt("x".repeat(8_000));
   await sA.prompt("y".repeat(8_000));
   assert.equal(disabledCompacts, 0, "compaction.enabled=false must prevent settle compaction");
@@ -756,8 +752,7 @@ test("agent_settled respects compaction.enabled=false, skips single-turn zero-re
     sessionManager: singleTurnSm,
     settingsManager: enabledSettings,
   });
-  await sB.modelRuntime.refresh({ allowNetwork: true });
-  await sB.setModel(sB.modelRuntime.getModel("magpie", "claude/claude-opus-test"));
+  await selectMagpieModel(sB, "claude/claude-opus-test");
   await sB.prompt("z".repeat(20_000));
   assert.equal(singleTurnCompacts, 0, "single-turn spike with no older history must not trigger settle compaction");
   sB.dispose();

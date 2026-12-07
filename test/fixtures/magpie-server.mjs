@@ -85,3 +85,28 @@ export async function startMagpieServer() {
     close: () => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); }),
   };
 }
+
+/**
+ * Refreshes the Magpie provider catalog and selects `modelId` on `session`.
+ *
+ * `ModelRuntime.registerNativeProvider` fires an un-awaited `refresh({ allowNetwork: false })`
+ * whose `beginProviderRefresh("magpie")` can supersede and abort an immediately following
+ * `refresh({ allowNetwork: true })` (see `src/provider-startup.ts`). Retrying when the model is
+ * not yet populated makes test setup deterministic under CI load.
+ */
+export async function selectMagpieModel(session, modelId = "claude/claude-opus-test", attempts = 6) {
+  for (let i = 0; i < attempts; i += 1) {
+    const result = await session.modelRuntime.refresh({ allowNetwork: true, providers: ["magpie"] });
+    const model = session.modelRuntime.getModel("magpie", modelId);
+    if (model) {
+      await session.setModel(model);
+      return model;
+    }
+    if (!result.aborted && result.errors.size > 0) {
+      const [firstError] = result.errors.values();
+      throw firstError;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(`Magpie model magpie/${modelId} not available after ${attempts} refresh attempts`);
+}
