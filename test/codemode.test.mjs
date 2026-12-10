@@ -18,8 +18,10 @@ function registered() {
   const pi = {
     registerTool(definition) { tools.push(definition); },
     getAllTools() { return tools; },
+    getActiveTools() { return []; },
     getSettings() { return {}; },
     appendEntry() {},
+    on() {},
   };
   createPacoCodemodeExtension()(pi);
   assert.equal(tools.length, 1);
@@ -28,14 +30,16 @@ function registered() {
 
 const loadout = { declared: [], callable: [], getExposure: () => "codemode", getNamespace: () => undefined, getPromptGuidelines: () => [] };
 
-test("codemode keeps the models helper and points at Paco's reference, in both descriptions", () => {
+test("codemode keeps the models helper and points at Paco's reference", () => {
   const tool = registered();
   assert.equal(tool.name, "codemode");
-  for (const description of [tool.description, tool.prepareLoadout(loadout).descriptions.codemode]) {
-    assert.match(description, /- `models`: classifiers and image generation\. Read (.+) first\./);
-    assert.ok(description.includes(`Read ${PACO_CODEMODE_DOCS} first.`), description);
-    assert.equal(description.includes(sdkDocs), false, description);
-  }
+  assert.match(tool.description, /\n`models`: classifiers and image generation, described in the same file\./);
+  assert.ok(tool.description.includes(`When a script does not work as described: ${PACO_CODEMODE_DOCS}.`), tool.description);
+  assert.equal(tool.description.includes(sdkDocs), false, tool.description);
+  // Since Pi 1.9 prepareLoadout leaves codemode's own description alone; none it returns names the SDK docs.
+  const descriptions = tool.prepareLoadout(loadout)?.descriptions ?? {};
+  assert.equal("codemode" in descriptions, false);
+  assert.equal(JSON.stringify(descriptions).includes(sdkDocs), false);
 });
 
 test("the reference the model is pointed at exists and is Paco's own", () => {
@@ -53,6 +57,8 @@ test("the wrapped API passes every other member through, bound to the real one",
   const pi = {
     registerTool(definition) { this.tool = definition; },
     getAllTools() { return []; },
+    getActiveTools() { return []; },
+    on() { seen.push(this === pi); },
     // The SDK reads codemode.mode through the API it was given, on every prepareLoadout.
     getSettings() { seen.push(this === pi); return { codemode: { mode: "only" } }; },
     appendEntry() {},

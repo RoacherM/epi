@@ -98,6 +98,8 @@ export const PI_ENV_NOT_READ: readonly string[] = [
   "PI_CLIENT_METADATA_DOCUMENTS",
   // Set by Pi 1.8's bash/shell tool for Windows Git Bash env command transport (SHELL_COMMAND_ENV_VAR).
   "PI_BASH_COMMAND",
+  // Module constant in Pi 1.9's core/client-identity.js (the Google AI Ultra OAuth client), not process.env.
+  "PI_GOOGLE_AI_ULTRA_CLIENT",
 ];
 
 /**

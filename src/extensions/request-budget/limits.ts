@@ -42,6 +42,8 @@ const KNOWN_CLOUD_PROVIDERS = new Set([
   "amazon-bedrock",
   "google",
   "google-vertex",
+  // Pi 1.9's Google AI Ultra plan sign-in (api google-interactions, generativelanguage.googleapis.com).
+  "google-ai-ultra",
   "openai",
   "openai-codex",
   "xai",

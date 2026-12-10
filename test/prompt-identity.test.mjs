@@ -76,7 +76,7 @@ test("an extension that wraps event.systemPrompt wraps Paco's prompt, with its t
 test("with an MCP server, no tool description points the model at the SDK or its docs", (t) => {
   const { tools, toolText, events, session } = run(t, {}, { mcp: true });
   assert.ok(tools.includes("codemode"), tools.join(","));
-  assert.match(toolText, /docs\/model\/codemode\.md first\./);
+  assert.match(toolText, /When a script does not work as described: [^"]*docs\/model\/codemode\.md\./);
   assert.equal(toolText.includes(getDocsPath()), false);
   assert.doesNotMatch(toolText, SDK_IDENTITY);
   assert.doesNotMatch(toolText, /\bpi\b|\bPi\b/);

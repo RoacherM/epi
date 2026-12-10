@@ -125,6 +125,11 @@ test("resolveEffectiveInputLimits honors explicit Model.inputLimits, fixes Claud
   assert.equal(proxyGemini?.maxImagesPerRequest, 3600);
   assert.equal(proxyGemini?.source, "fallback");
 
+  // Google AI Ultra plan sign-in (Pi 1.9, google-interactions API) -> Gemini's 20 MiB.
+  const ultra = resolveEffectiveInputLimits({ provider: "google-ai-ultra", api: "google-interactions", id: "gemini-4-carbon" });
+  assert.equal(ultra?.maxRequestBytes, 20 * MIB);
+  assert.equal(ultra?.maxImagesPerRequest, 3600);
+
   // xAI Grok -> 10 images/req cap.
   const grok = resolveEffectiveInputLimits({ provider: "xai", api: "openai-responses", id: "grok-4.6" });
   assert.equal(grok?.maxImagesPerRequest, 10);
