@@ -4,6 +4,7 @@
 
 | 版本 | 内容 |
 |---|---|
+| [0.3.7](0.3.7/README.md) | Pi SDK 升级至 `1.9.0`：新增 `/login google-ai-ultra`（Google AI Ultra 订阅登录，Gemini 4 系列），codemode 描述与参考文档对齐 Pi 1.9 的 `api()` 查询与 `codemode` 段落。无界面变化 |
 | [0.3.6](0.3.6/README.md) | 新增可移植 `request-budget` 尽力保真减载扩展、全局前台 `bash` 5 分钟自动转后台窗口、子代理默认开放时长与 10 分钟 `[heartbeat]` 死循环/卡死巡检、Prompt Cache TTL 智能续温，以及主会话/子代理双侧压缩后在途任务保活。无界面变化 |
 | [0.3.5](0.3.5/README.md) | 修复 Magpie 路由将 Paco 误识别为 `pi` 的问题：在目录发现与全部 4 种协议请求中显式发送 `X-Magpie-Agent: paco` 与 `User-Agent: paco/<版本>`。无界面变化 |
 | [0.3.4](0.3.4/README.md) | Pi SDK 升级至 `1.8.0`：同步锁定全部 `@earendil-works/pi-*` 包，适配 `PI_BASH_COMMAND`（`commandTransport: "env"`）、移除已下线的 `PI_TELEMETRY`/`PACO_TELEMETRY`，对齐 `/settings` 与思考等级子菜单快捷键提示。无界面变化 |

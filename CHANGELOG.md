@@ -2,6 +2,14 @@
 
 记录 Paco（0.2.10 及以前叫 Epi）各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.zh-CN.md#benchmarkfrontierharness-eval-v11)。
 
+**0.3.7：Pi SDK 升级至 1.9.0，支持 Google AI Ultra 订阅登录**
+
+[→ 特性展示](docs/showcase/0.3.7/README.md)
+
+- **Pi SDK 升级（`1.8.0 → 1.9.0`）**：同步锁定全部 `@earendil-works/pi-*` 包至 `1.9.0`。
+- **Google AI Ultra 订阅登录**：`/login google-ai-ultra` 用 Google 账号登录，按订阅月度额度使用 Gemini 4 Hydrogen / Neon / Carbon 与 Gemini 3.5 Flash-Lite；`request-budget` 对该 provider 套用 Gemini 的 20 MiB 请求上限。
+- **codemode 适配 Pi 1.9**：描述末句改为指向 Paco 自带的 `docs/model/codemode.md`（Pi 1.9 改写了该句，旧的替换会失效并把模型引向 `node_modules` 内的 SDK 文档）；`docs/model/codemode.md` 补充 `api()` 查询、系统提示词中的 `codemode` 段落与工具名大小写容错；`PI_GOOGLE_AI_ULTRA_CLIENT` 归入非环境变量名单。
+
 **0.3.6：可移植 `request-budget` 减载扩展、前台 `bash` 5 分钟窗口、长任务 10 分钟心跳与 Prompt Cache 保温**
 
 [→ 特性展示](docs/showcase/0.3.6/README.md)
