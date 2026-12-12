@@ -20,8 +20,8 @@ import {
  *   skills, cwd, and sections added by earlier handlers such as MCP's `mcp_servers`), and forces it.
  *
  * Section order and tag format follow the SDK's own rendering so the cache-stable prefix keeps its
- * shape: preamble, <tools>, <rules>, <addendum>, <project_context>, <skills>, <cwd>, then the
- * custom sections in insertion order.
+ * shape: preamble, <tools>, <rules>, <addendum>, <project_context>, <skills>, <model>, <cwd>, then
+ * the custom sections in insertion order.
  */
 
 export const PACO_PREAMBLE =
@@ -78,6 +78,13 @@ function skillReadTool(
 
 const tag = (name: string, content: string): string => `<${name}>\n${content}\n</${name}>`;
 
+/** The SDK's `model` section text (core/system-prompt.js renderModel, not exported): names the
+ * model the request goes to, which the SDK adds because some models reason less without it. */
+function renderModel({ id, name, provider }: NonNullable<NormalizedBuildSystemPromptOptions["model"]>): string {
+  const details = name === id ? `provider: ${provider}` : `id: ${id}, provider: ${provider}`;
+  return `You are powered by the model ${name} (${details}).`;
+}
+
 function toolAndRuleSections(options: NormalizedBuildSystemPromptOptions, declaredTools: readonly string[]): string[] {
   const visibleTools = declaredTools.filter((name) => (options.toolSnippets[name] ?? "").length > 0);
   const tools = visibleTools.length > 0
@@ -105,6 +112,7 @@ function pacoSections(
     const skills = formatSkillsForPrompt(options.skills, readTool).trim();
     if (skills.length > 0) sections.set("skills", tag("skills", skills));
   }
+  if (options.model !== undefined) sections.set("model", tag("model", renderModel(options.model)));
   sections.set("cwd", tag("cwd", options.cwd.replace(/\\/g, "/")));
   for (const [name, content] of Object.entries(options.sections)) {
     if (content) sections.set(name, tag(name, content));

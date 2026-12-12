@@ -31,6 +31,7 @@ function options(overrides = {}) {
     contextFiles: [{ path: "/fixture/work/RULES.md", content: "Project rule." }],
     skills: [skill],
     sections: { mcp_servers: "- docs: documentation server" },
+    model: { id: "fixture-model-1", name: "Fixture Model", provider: "fixture" },
     ...overrides,
   });
 }
