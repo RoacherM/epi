@@ -2,6 +2,14 @@
 
 记录 Paco（0.2.10 及以前叫 Epi）各版本的主要变更与特性展示链接。四模型综合评测数据见 [README · Benchmark（FrontierHarness Eval v1.1）](README.zh-CN.md#benchmarkfrontierharness-eval-v11)。
 
+**0.3.8：Pi SDK 升级至 1.10.0，新增 GPT-6.3 Astra，系统提示词注明当前模型**
+
+[→ 特性展示](docs/showcase/0.3.8/README.md)
+
+- **Pi SDK 升级（`1.9.0 → 1.10.0`）**：同步锁定全部 `@earendil-works/pi-*` 包至 `1.10.0`。新增 GPT-6.3 Astra（`openai` / `openai-codex`），长对话渲染更快，llama.cpp 模型按聊天模板提供思考档位。
+- **系统提示词新增 `<model>` 段**：对齐 Pi 1.10，在 `<skills>` 与 `<cwd>` 之间写明请求所用模型；修复 Manifest 扩展包装 `event.systemPrompt` 时 Paco 认不出自身提示词、丢失 `<tools>` / `<rules>` 的问题。
+- **codemode 适配 Pi 1.10**：`docs/model/codemode.md` 说明仍在连接的 MCP 服务器以 `connecting` 列出，脚本可直接调用其工具并最多等待一分钟。
+
 **0.3.7：Pi SDK 升级至 1.9.0，支持 Google AI Ultra 订阅登录**
 
 [→ 特性展示](docs/showcase/0.3.7/README.md)

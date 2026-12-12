@@ -110,7 +110,7 @@ On [FrontierHarness Eval v1.1](https://frontierharness.org) (62 tasks: 45 from T
 
 The user guide and design documents are written in Chinese.
 
-- [Changelog](CHANGELOG.md): what changed in each release (latest: `0.3.7`)
+- [Changelog](CHANGELOG.md): what changed in each release (latest: `0.3.8`)
 - [User guide](docs/guide/README.md): [install and upgrade](docs/guide/install.md) · [command line](docs/guide/cli.md) · [configuration](docs/guide/configuration.md) · [Preview](docs/guide/preview.md) · [Review](docs/guide/review.md) · [Trace](docs/guide/trace.md) · [Task](docs/guide/task.md) · [MCP](docs/guide/mcp.md) · [Hooks](docs/guide/hooks.md)
 - [Showcase](docs/showcase/README.md): recordings and screenshots for each release
 - Development: [the Pi internals Paco relies on](docs/pi-internals.md) · [user guide](docs/guide/) · [release history](CHANGELOG.md). Coding agents start at [AGENTS.md](AGENTS.md).
